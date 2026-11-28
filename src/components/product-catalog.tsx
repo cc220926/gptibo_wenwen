@@ -5,7 +5,7 @@ import { CodexCreditsScene } from './codex-credits-scene'
 import '@/styles/service-product.css'
 import { isGptAccountOffer, isMuseOffer, serviceProductRoute } from '../../shared/service-presentation'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
-import { normalizeProductOrder } from '../../shared/product-order'
+import { normalizeProductOrder, type StorefrontProductId } from '../../shared/product-order'
 import { XPremiumScene } from './x-premium'
 import { MembershipScene } from './membership-scene'
 import { EMAIL_PRODUCTS } from '../../shared/email-products'
@@ -31,6 +31,9 @@ const categories = [
   { id: 'tool', name: '工具服务', icon: Terminal },
 ]
 
+// Filter group of each built-in card, matching the `matches(group, …)` calls below.
+const PRODUCT_GROUP: Record<StorefrontProductId, string> = { chatgpt: 'ai', 'codex-credits': 'tool', gemini: 'ai', duolingo: 'learning', 'x-premium': 'tool', gmail: 'mail', claude: 'ai', grok: 'ai', 'codex-sms': 'tool' }
+
 function CatalogSkeleton() {
   return <div className="store-featured store-catalog-skeleton" aria-hidden="true">
     {[0, 1, 2, 3, 4, 5].map(index => <div key={index} className="store-product store-skeleton-card">
@@ -52,6 +55,9 @@ export function ProductCatalog({ onHelp, onOrders, onNavigate, onGeminiContact, 
   const smsOffer = offers.filter(p => p.supply_kind === 'codex-sms').sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
   const serviceCategory = (name: string) => categories.find(c => c.name === name)?.id ?? 'service:' + name
   const categoryOptions = [...categories, ...[...new Set(serviceOffers.map(p => p.category ?? '其他商品'))].filter(name => !categories.some(c => c.name === name)).map(name => ({ id: serviceCategory(name), name, icon: Package }))]
+  // Only offer filters that lead somewhere in this store; keep every filter while the catalog loads, and keep the active one.
+  const filledGroups = new Set(['all', ...normalizeProductOrder(productOrder).filter(id => !hiddenProductIds.includes(id) && !(id === 'gemini' && onGeminiContact)).map(id => PRODUCT_GROUP[id]), ...serviceOffers.filter(p => !hiddenProductIds.includes(p.product_id)).map(p => serviceCategory(p.category ?? '其他商品')), ...(onGeminiContact ? ['ai', 'tool'] : [])])
+  const visibleCategories = catalogReady ? categoryOptions.filter(c => filledGroups.has(c.id) || c.id === category) : categoryOptions
   const plans = catalogSubscriptionPlans(offers)
   const startingPrice = catalogStartingPrice(offers)
   const matches = (group: string, text: string) => (category === 'all' || category === group) && text.toLowerCase().includes(query.trim().toLowerCase())
@@ -110,7 +116,7 @@ export function ProductCatalog({ onHelp, onOrders, onNavigate, onGeminiContact, 
     <div className="store-content" aria-busy={!catalogReady && !error}>
       <div className="store-toolbar"><h2>{t(query ? '搜索结果' : category === 'all' ? '为你精选。' : categoryOptions.find(c => c.id === category)?.name ?? '商品')}</h2><label className="store-search"><Search size={15} /><Input aria-label={t('搜索商品')} placeholder={t('搜索商品')} value={query} onChange={e => setQuery(e.target.value)} /></label></div>
       <div className="store-category-bar">
-        <div className="store-categories" role="group" aria-label={t('按品类筛选')}>{categoryOptions.map(({ id, name, icon: Icon }) => <Button key={id} variant="ghost" aria-pressed={category === id} onClick={() => setCategory(id)}><Icon size={16} />{t(name)}</Button>)}</div>
+        <div className="store-categories" role="group" aria-label={t('按品类筛选')}>{visibleCategories.map(({ id, name, icon: Icon }) => <Button key={id} variant="ghost" aria-pressed={category === id} onClick={() => setCategory(id)}><Icon size={16} />{t(name)}</Button>)}</div>
         <Button variant="ghost" className="store-help-link" onClick={onHelp}><CircleHelp size={15} />{t('购买帮助')}</Button>
       </div>
       {!catalogReady ? error ? <p className="store-empty" role="status">{t('商品暂时加载失败，请点击上方重试。')}</p> : <>
