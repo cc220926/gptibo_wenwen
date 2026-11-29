@@ -263,14 +263,16 @@ h1 { font-size:clamp(30px,3.4vw,43px); line-height:1.35; font-weight:600; letter
   .mobile-purchase-bar>div>strong>small { font-size:14px; }
   .mobile-purchase-bar>div>span { font-size:11px; line-height:1.45; color:var(--muted-foreground); }
   .mobile-purchase-bar>button { height:43px; padding-inline:19px; font-size:12px; }
-  /* Sits under the plan line instead of taking a full-width row of its own. */
-  .mobile-purchase-bar .checkout-presence--compact { flex-direction:row; align-items:flex-start; gap:4px; margin:0; padding:0; border:0; border-radius:0; background:transparent; }
-  .mobile-purchase-bar .checkout-presence--compact>svg { width:12px; height:12px; margin-top:2px; }
+  /* Live-visitor note (partner stores): full-width row under the price and button. */
+  .mobile-purchase-bar>.checkout-presence--compact { grid-column:1/-1; flex-direction:row; gap:6px; margin:0; padding:7px 0 0; border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; }
+  .mobile-purchase-bar>.checkout-presence--compact>span { font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
+  .mobile-purchase-bar>.checkout-presence--compact small { margin-top:1px; font-size:9px; }
+  /* Short order metric (main store): sits under the plan line instead of taking a row of its own. */
+  .mobile-purchase-bar>div>.checkout-presence--compact { flex-direction:row; align-items:flex-start; gap:4px; margin:0; padding:0; border:0; border-radius:0; background:transparent; }
+  .mobile-purchase-bar>div>.checkout-presence--compact>svg { width:12px; height:12px; margin-top:2px; }
+  .mobile-purchase-bar>div>.checkout-presence--compact>span { font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
   .mobile-purchase-bar { transition:transform 220ms ease; }
   .mobile-purchase-bar.is-covered { transform:translateY(calc(100% + 1px)); }
-  @media(prefers-reduced-motion:reduce) { .mobile-purchase-bar { transition:none; } }
-  .mobile-purchase-bar .checkout-presence--compact>span { font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
-  .mobile-purchase-bar .checkout-presence--compact small { margin-top:1px; font-size:10px; }
   .header-actions .theme-button { min-width:36px; min-height:44px; }
 }
 @media(max-width:380px) {
