@@ -5,7 +5,7 @@ import { CodexCreditsScene } from './codex-credits-scene'
 import '@/styles/service-product.css'
 import { isGptAccountOffer, isMuseOffer, serviceProductRoute } from '../../shared/service-presentation'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
-import { normalizeProductOrder, type StorefrontProductId } from '../../shared/product-order'
+import { normalizeProductOrder } from '../../shared/product-order'
 import { XPremiumScene } from './x-premium'
 import { MembershipScene } from './membership-scene'
 import { EMAIL_PRODUCTS } from '../../shared/email-products'
@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { UPCOMING_PRODUCTS } from '@/lib/products'
 import { storefrontHref } from '@/lib/storefront-routing'
 import { catalogSubscriptionPlans, catalogStartingPrice, formatCatalogPrice } from '@/lib/catalog-display'
-import { placeMuseBelowSms, swapGeminiWithCodexCredits } from '@/lib/catalog-layout'
+import { CARD_GROUP, filledCategoryGroups, placeMuseBelowSms, swapGeminiWithCodexCredits, visibleCategoryOptions } from '@/lib/catalog-layout'
 import type { CatalogPlan } from '@/lib/api'
 import '@/styles/storefront-home.css'
 
@@ -30,9 +30,6 @@ const categories = [
   { id: 'mail', name: '邮箱账号', icon: Mail },
   { id: 'tool', name: '工具服务', icon: Terminal },
 ]
-
-// Filter group of each built-in card, matching the `matches(group, …)` calls below.
-const PRODUCT_GROUP: Record<StorefrontProductId, string> = { chatgpt: 'ai', 'codex-credits': 'tool', gemini: 'ai', duolingo: 'learning', 'x-premium': 'tool', gmail: 'mail', claude: 'ai', grok: 'ai', 'codex-sms': 'tool' }
 
 function CatalogSkeleton() {
   return <div className="store-featured store-catalog-skeleton" aria-hidden="true">
@@ -56,21 +53,21 @@ export function ProductCatalog({ onHelp, onOrders, onNavigate, onGeminiContact, 
   const serviceCategory = (name: string) => categories.find(c => c.name === name)?.id ?? 'service:' + name
   const categoryOptions = [...categories, ...[...new Set(serviceOffers.map(p => p.category ?? '其他商品'))].filter(name => !categories.some(c => c.name === name)).map(name => ({ id: serviceCategory(name), name, icon: Package }))]
   // Only offer filters that lead somewhere in this store; keep every filter while the catalog loads, and keep the active one.
-  const filledGroups = new Set(['all', ...normalizeProductOrder(productOrder).filter(id => !hiddenProductIds.includes(id) && !(id === 'gemini' && onGeminiContact)).map(id => PRODUCT_GROUP[id]), ...serviceOffers.filter(p => !hiddenProductIds.includes(p.product_id)).map(p => serviceCategory(p.category ?? '其他商品')), ...(onGeminiContact ? ['ai', 'tool'] : [])])
-  const visibleCategories = catalogReady ? categoryOptions.filter(c => filledGroups.has(c.id) || c.id === category) : categoryOptions
+  const filled = filledCategoryGroups({ productIds: normalizeProductOrder(productOrder), hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onGeminiContact) })
+  const visibleCategories = visibleCategoryOptions(categoryOptions, filled, category, catalogReady)
   const plans = catalogSubscriptionPlans(offers)
   const startingPrice = catalogStartingPrice(offers)
   const matches = (group: string, text: string) => (category === 'all' || category === group) && text.toLowerCase().includes(query.trim().toLowerCase())
-  const chatgpt = matches('ai', 'ChatGPT Plus Pro')
-  const gmail = matches('mail', 'Gmail 邮箱账号 email accounts 2FA')
-  const upcoming = UPCOMING_PRODUCTS.filter(p => matches('ai', p.name))
-  const memberships = Object.entries(EMAIL_PRODUCTS).filter(([, p]) => p.productId !== 'gmail' && !(p.productId === 'gemini' && onGeminiContact) && matches(p.productId === 'gemini' ? 'ai' : 'learning', p.name + (p.productId === 'duolingo' ? ' Duolingo' : '')))
-  const xgift = matches('tool', 'X Premium 推特 Twitter 会员赠送')
+  const chatgpt = matches(CARD_GROUP.chatgpt, 'ChatGPT Plus Pro')
+  const gmail = matches(CARD_GROUP.gmail, 'Gmail 邮箱账号 email accounts 2FA')
+  const upcoming = UPCOMING_PRODUCTS.filter(p => matches(CARD_GROUP[p.id], p.name))
+  const memberships = Object.entries(EMAIL_PRODUCTS).filter(([, p]) => p.productId !== 'gmail' && !(p.productId === 'gemini' && onGeminiContact) && matches(CARD_GROUP[p.productId as 'gemini' | 'duolingo'], p.name + (p.productId === 'duolingo' ? ' Duolingo' : '')))
+  const xgift = matches(CARD_GROUP['x-premium'], 'X Premium 推特 Twitter 会员赠送')
   const xOffers = offers.filter(p => p.product_id === 'x-premium')
   const xAvailable = xOffers.some(p => p.enabled)
   const xOffer = [...xOffers].sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
-  const sms = matches('tool', 'Codex 接码 SMS verification')
-  const credits = matches('tool', 'Codex 点数 credits 250 500')
+  const sms = matches(CARD_GROUP['codex-sms'], 'Codex 接码 SMS verification')
+  const credits = matches(CARD_GROUP['codex-credits'], 'Codex 点数 credits 250 500')
   const creditOffers = offers.filter(p => p.product_id === 'codex-credits')
   const creditPrice = [...creditOffers].sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
   const navigate = (event: MouseEvent<HTMLAnchorElement>, page: string) => {
@@ -100,9 +97,9 @@ export function ProductCatalog({ onHelp, onOrders, onNavigate, onGeminiContact, 
     const card = cards.find(item => item.id === id)
     return card?.node && !hiddenProductIds.includes(id) ? [card] : []
   })
-  if (onGeminiContact && matches('ai', 'Gemini Pro 谷歌 Google 人工交付')) ordered.push({ id: 'gemini-contact', node: <GeminiContactCard onContact={onGeminiContact} /> })
+  if (onGeminiContact && matches(CARD_GROUP['gemini-contact'], 'Gemini Pro 谷歌 Google 人工交付')) ordered.push({ id: 'gemini-contact', node: <GeminiContactCard onContact={onGeminiContact} /> })
   const arranged = swapGeminiWithCodexCredits(placeMuseBelowSms(ordered, serviceOffers.find(isMuseOffer)?.product_id))
-  if (onGeminiContact && matches('tool', 'Claude API 中转')) {
+  if (onGeminiContact && matches(CARD_GROUP['claude-api-card'], 'Claude API 中转')) {
     arranged.splice(2, 0, { id: 'claude-api-card', node: <article id="claude-api-card" className="store-claude-api-card"><a href="https://aisvip1688.com/products/Claude-100"><img src="/products/claude-api-original-motion.webp" alt="Claude API 中转" width="576" height="384" loading="lazy" decoding="async" /></a></article> })
   }
   const groups: typeof arranged[] = []
