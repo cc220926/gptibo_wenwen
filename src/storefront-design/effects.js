@@ -1,3 +1,6 @@
+import { checkoutSession } from '../lib/checkout-session.ts'
+import { credentialExpiryAt } from '../../shared/credential-expiry.ts'
+
 export function startEffects(root, get) {
 
   const $ = selector => root.querySelector(selector)
@@ -37,7 +40,7 @@ export function startEffects(root, get) {
   let shown = null
   let flip = null
   const setPlan = (id, animate) => {
-    if (!Object.hasOwn(PLANS, id)) return
+    if (!Object.prototype.hasOwnProperty.call(PLANS, id)) return
     if (flip) { flip.onfinish = null; flip.cancel(); flip = null }
     const card = $('#galleryCard')
     if (animate && shown && shown !== id && !matchMedia('(prefers-reduced-motion: reduce)').matches && card.animate) {
@@ -78,13 +81,14 @@ export function startEffects(root, get) {
     $('#home').hidden = detail
     $('#detail').hidden = !detail
     if (changed) {
+      if (!detail) resetSessionGuide()
       const page = detail ? $('#detail') : $('#home')
       page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter')
     }
     $('#crumb').textContent = detail ? 'ChatGPT' : '商店'
     if (detail) {
       const tier = location.hash.slice(1).replace(/^plan-/, '')
-      const selected = Object.hasOwn(PLANS, tier) ? tier : state.selected
+      const selected = Object.prototype.hasOwnProperty.call(PLANS, tier) ? tier : state.selected
       if (selected !== state.selected) state.select(selected)
       setPlan(selected)
     }
@@ -100,7 +104,11 @@ export function startEffects(root, get) {
       return
     }
     if (el.hasAttribute('data-buy')) {
-      if (!el.disabled) { if (flip) setPlan(get().selected); get().buy() }
+      if (!el.disabled) {
+        if (flip) setPlan(get().selected)
+        resetSessionGuide()
+        get().buy()
+      }
       return
     }
     if (el.hasAttribute('data-copy-wx')) {
@@ -214,37 +222,60 @@ export function startEffects(root, get) {
   const mask = email => { const [n, d] = String(email).split('@'); if (!d) return email; return (n.length <= 2 ? n[0] + '*' : n.slice(0, 2) + '***' + n.slice(-1)) + '@' + d }
   const b64 = str => { try { return JSON.parse(decodeURIComponent(escape(atob(str.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(str.length / 4) * 4, '='))))) } catch { return null } }
   const verdict = (cls, title, body) => { $('#verdict').className = 'verdict ' + cls; $('#verdict').innerHTML = `<h3>${cls === 'v-ok' ? okIcon : badIcon}${title}</h3>${body}` }
-  const check = raw => {
-    checked = null; $('#bagOk').hidden = true; $('#bagSub').hidden = false
-    const t = raw.trim()
-    if (!t) { $('#verdict').innerHTML = ''; renderGuide(); return }
-    if (/^<|<html|<!doctype/i.test(t)) return verdict('v-bad', '粘贴的是网页代码，不是 Session', '<p>打开 chatgpt.com/api/auth/session 后，复制页面上显示的文字，不要复制网页源代码。</p>')
-    if (/^eyJ[\w-]+\.[\w-]+/.test(t)) return verdict('v-bad', '只复制了其中一段', '<p>这看起来只是 accessToken。请复制页面上的全部内容，从 { 开始到 } 结束。</p>')
-    let data
-    try { data = JSON.parse(t) } catch {
-      if (t.startsWith('{')) return verdict('v-bad', '没复制完整', '<p>结尾少了一部分。回到 Session 页面，全选后重新复制，再粘贴到这里。</p>')
-      return verdict('v-bad', '这不像 Session 内容', '<p>Session 页面的内容以 { 开头。按第 2、3 步重新打开并复制。</p>')
-    }
-    if (!data || typeof data !== 'object' || !data.accessToken || !data.user) return verdict('v-bad', '这个浏览器还没登录 ChatGPT', '<p>页面只显示 {} 或缺少账号信息。先在同一个浏览器登录 chatgpt.com，再打开 Session 页面复制。</p>')
-    const payload = b64(String(data.accessToken).split('.')[1] || '')
-    const exp = Date.parse(data.expires) || (payload?.exp ? payload.exp * 1000 : NaN)
-    if (exp && exp < Date.now()) return verdict('v-bad', '这段 Session 已过期', '<p>刷新 Session 页面，重新复制一次。</p>')
-    const address = data.user.email || payload?.['https://api.openai.com/profile']?.email
-    const email = typeof address === 'string' ? address : ''
-    const plan = data.account?.planType || data.planType || payload?.['https://api.openai.com/auth']?.chatgpt_plan_type
-    const days = exp ? Math.max(1, Math.round((exp - Date.now()) / 864e5)) : null
-    checked = true
-    const rows = `<dl class="v-rows"><div><dt>充值账号</dt><dd>${email ? escapeText(mask(email)) : '未显示邮箱'}</dd></div>${days ? `<div><dt>有效期</dt><dd>还有约 ${days} 天</dd></div>` : ''}${plan ? `<div><dt>当前套餐</dt><dd>${escapeText(String(plan).toUpperCase())}</dd></div>` : ''}</dl>`
-    const active = plan && !/free/i.test(plan)
-    verdict(active ? 'v-warn' : 'v-ok', active ? '格式正确，但这个账号已有订阅' : '格式正确，可以付款',
-      rows + (active ? '<p>网页订阅要到期后才能续费。不确定的话，付款前先问客服。</p>' : '') +
-      '<p class="v-note">付款后还会再检测一次账号能不能充。另外，如果你的订阅是在 iPhone 或 Google Play 里买的，到期后要等 72 小时才能充。</p>' +
-      `<div class="v-actions"><button type="button" class="pill" data-go-buy>是这个账号，去选套餐</button><button type="button" class="link" data-clear>不是，换一个</button></div>`)
-    $('#bagOk').innerHTML = okIcon + '已检查账号 ' + (email ? escapeText(mask(email)) : ''); $('#bagOk').hidden = false; $('#bagSub').hidden = true
+  const sessionBox = $('#sessionBox')
+  const clearResult = () => {
+    checked = false
+    $('#bagOk').hidden = true
+    $('#bagOk').textContent = ''
+    $('#bagSub').hidden = false
+    $('#verdict').className = 'verdict'
+    $('#verdict').textContent = ''
     renderGuide()
   }
-  let timer2
-  on($('#sessionBox'), 'input', e => { clearTimeout(timer2); timer2 = later(() => check(e.target.value), 250) })
+  const resetSessionGuide = () => {
+    sessionBox.value = ''
+    step = 0
+    clearResult()
+  }
+  on(window, 'pagehide', resetSessionGuide)
+  const check = (raw, example = false) => {
+    sessionBox.value = ''
+    clearResult()
+    if (!raw.trim()) return
+    const { email, problem } = checkoutSession(raw)
+    if (problem) {
+      let title = 'Session 检查未通过'
+      const input = raw.trimStart()
+      if (input.startsWith('<')) title = '粘贴的是网页代码，不是 Session'
+      else if (/^eyJ[\w-]+\.[\w-]+/.test(input)) title = '只复制了其中一段'
+      else if (input.startsWith('{') && !input.trimEnd().endsWith('}')) title = '没复制完整'
+      return verdict('v-bad', title, '<p>' + escapeText(problem) + '</p>')
+    }
+    const data = JSON.parse(raw)
+    const payload = b64(data.accessToken.split('.')[1] || '')
+    const exp = credentialExpiryAt(data.accessToken, data.expires)
+    const plan = data.account?.planType || data.planType || payload?.['https://api.openai.com/auth']?.chatgpt_plan_type
+    const days = exp ? Math.max(1, Math.round((exp - Date.now()) / 864e5)) : null
+    checked = !example
+    const rows = `<dl class="v-rows"><div><dt>充值账号</dt><dd>${escapeText(mask(email))}</dd></div>${days ? `<div><dt>有效期</dt><dd>还有约 ${days} 天</dd></div>` : ''}${plan ? `<div><dt>当前套餐</dt><dd>${escapeText(String(plan).toUpperCase())}</dd></div>` : ''}</dl>`
+    const active = plan && !/free/i.test(plan)
+    const title = active ? '格式正确，但这个账号已有订阅' : 'Session 格式正确'
+    verdict(active ? 'v-warn' : 'v-ok', example ? '示例：' + title : title,
+      rows + (active ? '<p>网页订阅要到期后才能续费。不确定的话，付款前先问客服。</p>' : '') +
+      '<p class="v-note">付款后还会再检测一次账号能不能充。另外，如果你的订阅是在 iPhone 或 Google Play 里买的，到期后要等 72 小时才能充。</p>' +
+      (example ? '<p>粘贴自己的 Session 后可检查充值账号。</p>' : '<div class="v-actions"><button type="button" class="pill" data-go-buy>是这个账号，去选套餐</button><button type="button" class="link" data-clear>不是，换一个</button></div>'))
+    if (!example) {
+      $('#bagOk').innerHTML = okIcon + '已检查账号 ' + escapeText(mask(email))
+      $('#bagOk').hidden = false
+      $('#bagSub').hidden = true
+    }
+    renderGuide()
+  }
+  on(sessionBox, 'input', event => {
+    if (event.inputType === 'insertFromPaste' || !event.inputType) check(sessionBox.value)
+    else clearResult()
+  })
+  on(sessionBox, 'change', () => { if (sessionBox.value) check(sessionBox.value) })
   const fakeJwt = (expSec, plan) => 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.' + btoa(JSON.stringify({ exp: expSec, 'https://api.openai.com/auth': { chatgpt_plan_type: plan } })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_') + '.demo-signature'
   const samples = {
     ok: () => JSON.stringify({ user: { id: 'user-demo', name: '示例用户', email: 'wenwen.demo@example.com' }, expires: new Date(Date.now() + 30 * 864e5).toISOString(), accessToken: fakeJwt(Math.floor(Date.now() / 1000) + 10 * 864e2, 'free'), authProvider: 'openai' }),
@@ -253,8 +284,8 @@ export function startEffects(root, get) {
     old: () => JSON.stringify({ user: { email: 'wenwen.demo@example.com' }, expires: new Date(Date.now() - 2 * 864e5).toISOString(), accessToken: fakeJwt(Math.floor(Date.now() / 1000) - 864e2, 'free') }),
   }
   on(root, 'click', e => {
-    const s = e.target.closest('[data-sample]'); if (s) { $('#sessionBox').value = samples[s.dataset.sample](); check($('#sessionBox').value); return }
-    if (e.target.closest('[data-clear]')) { $('#sessionBox').value = ''; check(''); $('#sessionBox').focus(); return }
+    const s = e.target.closest('[data-sample]'); if (s) { check(samples[s.dataset.sample](), true); return }
+    if (e.target.closest('[data-clear]')) { check(''); sessionBox.focus(); return }
     if (e.target.closest('[data-go-buy]')) { root.getElementById('choose').scrollIntoView({ behavior: 'smooth' }); return }
     if (e.target.closest('[data-copy-url]')) { navigator.clipboard?.writeText('https://' + SESSION_URL).then(() => say('已复制网址，去浏览器地址栏粘贴打开'), () => say('网址：https://' + SESSION_URL)) }
   })
@@ -286,7 +317,7 @@ export function startEffects(root, get) {
       timers.forEach(id => window.clearTimeout(id))
       frames.forEach(id => window.cancelAnimationFrame(id))
       if (flip) { flip.onfinish = null; flip.cancel() }
-      $('#sessionBox').value = ''
+      resetSessionGuide()
       if (shot.open) shot.close()
     },
   }

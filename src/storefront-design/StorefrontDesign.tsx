@@ -44,7 +44,8 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     return offers.filter(p => p.enabled).sort((a,b) => a.price_cents - b.price_cents)
   }
   const chat = product('chatgpt')
-  const tiers = catalogSubscriptionPlans(props.offers.filter(p => !p.delisted))
+  const subscriptionOffers = props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted)
+  const tiers = catalogSubscriptionPlans(subscriptionOffers)
   one('.proto-note').hidden = !preview
   for (const node of all('[data-shop]')) node.textContent = props.name
   one('.gnav-logo').setAttribute('aria-label', props.name + ' 首页')
@@ -68,7 +69,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   for (const id of ['chatgpt','muse','codex']) {
     const visible = id === 'codex' ? product('codex-credits') || product('codex-sms') : product(id)
     one('#' + id).hidden = !visible
-    const links = id === 'chatgpt' ? '.chiclet:has(.mark-chatgpt), .gnav-links a:first-child, .gnav-sheet a:first-child, .fcols > div:first-child li:first-child' : '[data-jump="' + id + '"]'
+    const links = id === 'chatgpt' ? '[data-chatgpt-link], .gnav-links a:first-child, .gnav-sheet a:first-child, .fcols > div:first-child li:first-child' : '[data-jump="' + id + '"]'
     for (const el of all(links)) el.hidden = !visible
   }
   const plus = tiers[0]
@@ -88,11 +89,19 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     one('.lineup a[href$="#plan-' + tier.id + '"] em').textContent = price + '/月'
   }
   for (const button of all<HTMLButtonElement>('[data-buy]')) button.disabled = !props.canBuy
-  const offer = props.offers.find(p => p.id === props.selected && !p.delisted)
+  const offer = subscriptionOffers.find(p => p.id === props.selected)
   one('.bag [data-buy]').textContent = offer?.enabled ? '立即购买' : '暂停售卖'
-  const warranty = !!chat?.offers.some(p => props.offers.find(o => o.id === p.id)?.supports_warranty !== false)
-  one('#ticket').hidden = !warranty
-  if (offer?.supports_warranty === false) {
+  const covered = subscriptionOffers.filter(p => p.supports_warranty !== false)
+  const hasCoverage = Boolean(chat && covered.length)
+  const selectedCovered = Boolean(offer && offer.supports_warranty !== false)
+  const coverageLabel = tiers.every(tier => covered.some(p => p.id === tier.id))
+    ? 'Plus / Pro' : covered.map(p => p.name).join(' / ')
+  for (const label of all('[data-warranty-plans]')) label.textContent = coverageLabel
+  one('#ticket').hidden = !hasCoverage
+  one('[data-warranty-covered]').hidden = !selectedCovered
+  one('[data-warranty-excluded]').hidden = selectedCovered
+  one('[data-warranty-footnote]').hidden = !(props.detail ? selectedCovered : hasCoverage)
+  if (!selectedCovered) {
     one('.facts li:nth-child(3) b').textContent = '不支持订阅质保'
     one('.facts li:nth-child(3) span').textContent = '购买前请确认所选套餐的售后范围。'
   } else {
@@ -145,7 +154,7 @@ export function StorefrontDesign(props: Props) {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
-  }, [props.offers, props.hidden, props.name, props.contacts, props.completed, props.blog, props.selected, props.canBuy])
+  }, [props.detail, props.offers, props.hidden, props.name, props.contacts, props.completed, props.blog, props.selected, props.canBuy])
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <div ref={host} id="storefront-design" />
 }
