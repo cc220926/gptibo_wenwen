@@ -531,3 +531,10 @@ body:has(.catalog) #main-content { min-height:calc(100svh - 290px); }
   .header-actions .support-button { display:inline-flex; width:44px; min-width:44px; min-height:44px; padding:0; }
   .header-actions .support-button>span { display:none; }
 }
+
+/* The reference storefront owns its typography and layout inside a shadow root. */
+#storefront-design { isolation: isolate; background: white; min-height: 100vh; }
+html:has(#storefront-design) { scroll-behavior: smooth; scroll-padding-top: 100px; }
+@media (prefers-reduced-motion: reduce) { html:has(#storefront-design) { scroll-behavior: auto; } }
+.design-catalog-dialog { width: min(1050px, calc(100vw - 28px)); max-width: none; max-height: 85dvh; overflow: auto; }
+.design-catalog-dialog .store-home { width: 100%; margin: 0; }

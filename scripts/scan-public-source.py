@@ -42,6 +42,15 @@ REVIEWED_BINARY_ASSETS = {
     'public/feedback/early-renewal.png': 'd0c8081305b9dee2c28be2cc6311b68801df03a4ff88689d8496b2510c68e622',
     'public/feedback/recharge-confirmed.png': '5aae4f41151039f8f2d1056dca37af8559352cdfe8f2d08248ce78f2de04d3ac',
 }
+# Original JPEG encodings of the six already-reviewed feedback images.
+STOREFRONT_FEEDBACK = {
+    'public/feedback/storefront/service-feedback.jpg': 'd677078584f258f51cd35d902463acf66992d7664878cf3e06ccb07edf3ca330',
+    'public/feedback/storefront/friend-referral.jpg': 'e04839b1a7721abdc21ade53de18b8569735b77146282642082e77c627b38b16',
+    'public/feedback/storefront/renewal-inquiry.jpg': '2672a44e2aeb66495b5286a3f69ceb1f0c7224f207580035f00ce91870ab04dc',
+    'public/feedback/storefront/recharge-confirmed.jpg': 'a6cc94529636ef7ebe697f73f9f3d422fd1b4190cb95f80e1d6fb32a9861f205',
+    'public/feedback/storefront/activation-followup.jpg': '379d9c877693d9a075fbb64be42f7ad45437378711775f6248b1fba24eae138d',
+    'public/feedback/storefront/refund-conversation.jpg': 'd6e5157a14c145689ed9063231d5fb500c2fe8e2543c8b0feed84b92bdce6dce',
+}
 FORBIDDEN_PARTS = {'.git', '.secrets', '.imports', '.admin-auth', '.xgift-private',
                    'node_modules', 'dist', '.preview', '.wrangler', 'artifacts', '__pycache__'}
 FORBIDDEN_SUFFIXES = {'.pem', '.key', '.p12', '.pfx', '.sqlite', '.db', '.dump',
@@ -86,6 +95,10 @@ def scan(root, files):
             findings.append((name, 0, 'private/runtime artifact'))
             continue
         data = path.read_bytes()
+        if name in STOREFRONT_FEEDBACK:
+            if hashlib.sha256(data).hexdigest() != STOREFRONT_FEEDBACK[name] or not data.startswith(b'\xff\xd8\xff'):
+                findings.append((name, 0, 'reviewed feedback image changed'))
+            continue
         if name in REVIEWED_BINARY_ASSETS:
             expected_format = (data[:4] == b'RIFF' and data[8:12] == b'WEBP') if path.suffix == '.webp' else data.startswith(b'\x89PNG\r\n\x1a\n')
             if hashlib.sha256(data).hexdigest() != REVIEWED_BINARY_ASSETS[name] or not expected_format:

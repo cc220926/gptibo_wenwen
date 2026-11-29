@@ -1,0 +1,306 @@
+<p class="proto-note">设计原型：商品与价格取自线上 2026-11-29 的数据，按钮不会真的下单。</p>
+
+<nav class="gnav" aria-label="全站">
+  <div class="wrap gnav-in">
+    <a class="gnav-logo" href="#/" aria-label="商店首页"><svg viewBox="0 0 24 24" fill="none" stroke="#0071e3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5l4.2 14 5.3-11 5.3 11 4.2-14"/></svg><span><span data-shop></span></span></a>
+    <div class="gnav-links">
+      <a href="#/chatgpt">ChatGPT</a>
+      <a href="#/" data-jump="codex">Codex</a>
+      <a href="#/" data-jump="claude">Claude</a>
+      <a href="#/" data-jump="muse">Muse</a>
+      <a href="#/" data-jump="gemini">Gemini</a>
+      <a href="#/" data-jump="help">帮助</a>
+      <a href="/" data-blog>教程笔记</a>
+    </div>
+    <div class="gnav-tools">
+      <button class="icon-btn" type="button" aria-label="搜索商品" data-action="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg></button>
+      <button class="icon-btn" type="button" aria-label="我的订单" data-action="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></button>
+      <button class="icon-btn menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" id="menuBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16M4 15h16"/></svg></button>
+    </div>
+  </div>
+</nav>
+<div class="gnav-sheet" id="sheet">
+  <a href="#/chatgpt">ChatGPT</a><a href="#/" data-jump="codex">Codex</a><a href="#/" data-jump="claude">Claude</a><a href="#/" data-jump="muse">Muse</a><a href="#/" data-jump="gemini">Gemini</a><a href="#/" data-jump="help">帮助</a><a href="/" data-blog>教程笔记</a>
+</div>
+
+<!-- ======================= HOME ======================= -->
+<main id="home">
+  <div class="wrap store-head">
+    <h1>商店。<span>按品牌挑选。</span></h1>
+    <div class="store-head-side"><span class="status" data-status><i></i><span data-status-text>客服在线 9:00–23:00</span></span><a href="#/" data-jump="help">拿不准选哪个？问问客服</a></div>
+  </div>
+  <nav class="wrap chiclets" aria-label="按品牌浏览">
+    <a class="chiclet" href="#/chatgpt"><span class="mark mark-chatgpt"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg></span>ChatGPT<small>会员充值</small></a>
+    <a class="chiclet" href="#/" data-jump="codex"><span class="mark mark-codex"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path clip-rule="evenodd" d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"></path></svg></span>Codex<small>点数 · 接码</small></a>
+    <a class="chiclet" href="#/" data-jump="claude"><span class="mark mark-claude"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"></path></svg></span>Claude<small>API 中转</small></a>
+    <a class="chiclet" href="#/" data-jump="muse"><span class="mark mark-muse"><svg viewBox="0 0 60 36" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 31C9 18 12 6 16 6s4 22 9 22 6-22 11-22 5 22 10 22c3 0 6-5 9-12"/></svg></span>Muse<small>成品账号</small></a>
+    <a class="chiclet" href="#/" data-jump="gemini"><span class="mark mark-gemini"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gm0" gradientUnits="userSpaceOnUse" x1="3" y1="21" x2="21" y2="3"><stop offset="0" stop-color="#4f7cf7"/><stop offset=".55" stop-color="#8a6cf0"/><stop offset="1" stop-color="#d77aa8"/></linearGradient></defs><path fill="url(#gm0)" d="M12 1.5c.7 5.6 4.9 9.8 10.5 10.5-5.6.7-9.8 4.9-10.5 10.5C11.3 16.9 7.1 12.7 1.5 12 7.1 11.3 11.3 7.1 12 1.5Z"/></svg></span>Gemini<small>人工办理</small></a>
+    <button class="chiclet chiclet-orders" type="button" data-action="orders"><span class="mark mark-orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></span>我的订单<small>查进度</small></button>
+  </nav>
+
+  <div class="tiles">
+    <section class="tile tile-white tile-full hero" id="chatgpt" aria-labelledby="t-gpt">
+      <h2 id="t-gpt">ChatGPT 会员</h2>
+      <p class="sub">Plus 和 Pro，都充到你自己的账号。</p>
+      <p class="fine">Plus ¥138 / 月，Pro ¥699 / 月起。多数 3 分钟到账，不用交密码。</p>
+      <div class="ctas"><a class="pill pill-m" href="#/chatgpt">购买</a><a class="more" href="#/chatgpt" data-scroll="steps">看看怎么开通</a></div>
+      <div class="plan-stage" aria-hidden="true">
+        <div class="card c-pro25 back-3" data-plan="pro-25x"><div class="tier"><div class="c-brand"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg>ChatGPT</div><div class="c-name">Pro 25×</div><div class="c-price">¥3,500<small>/月</small></div></div></div>
+        <div class="card c-pro10 back-2" data-plan="pro-20x"><div class="tier"><div class="c-brand"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg>ChatGPT</div><div class="c-name">Pro 10×</div><div class="c-price">¥1,350<small>/月</small></div></div></div>
+        <div class="card c-pro5 back-1" data-plan="pro-5x"><div class="tier"><div class="c-brand"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg>ChatGPT</div><div class="c-name">Pro 5×</div><div class="c-price">¥699<small>/月</small></div></div></div>
+        <div class="card c-plus front" data-plan="plus"><div class="c-brand"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg>ChatGPT</div><div class="c-name">Plus</div><div class="c-note">你自己的账号</div><div class="c-price">¥138<small>/月</small></div></div>
+      </div>
+      <nav class="lineup" aria-label="直接选套餐">
+        <a href="#/chatgpt?plan=plus"><b>Plus</b><span>日常问答、写作与学习</span><em>¥138/月</em></a>
+        <a href="#/chatgpt?plan=pro-5x"><b>Pro 5×</b><span>对应官方 Pro 100</span><em>¥699/月</em></a>
+        <a href="#/chatgpt?plan=pro-20x"><b>Pro 10×</b><span>对应官方 Pro 200</span><em>¥1,350/月</em></a>
+        <a href="#/chatgpt?plan=pro-25x"><b>Pro 25×</b><span>对应官方 Pro 500</span><em>¥3,500/月</em></a>
+      </nav>
+    </section>
+
+    <section class="tile tile-mist tile-wide" aria-labelledby="t-acc">
+      <div class="wide-copy">
+        <h2 id="t-acc">还没有 ChatGPT 账号？</h2>
+        <p class="sub">直接拿一个开好 Plus 的成品号。</p>
+        <p class="fine">¥85，含 1 个月 Plus，付款后自动交付，账号资料在订单里领取。</p>
+        <div class="ctas"><a class="pill pill-m" href="#/" data-action="product/gpt-plus">购买成品号</a><a class="more" href="#/" data-action="product/gpt-plus">和代充有什么不同</a></div>
+      </div>
+      <div class="art" aria-hidden="true"><div class="art-acc"><div class="row"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg>ChatGPT 成品账号</div><strong>Plus</strong><em>1 个月 · 账号资料在订单里领取</em></div></div>
+    </section>
+
+    <section class="tile tile-night tile-full" id="codex" aria-labelledby="t-codex">
+      <h2 id="t-codex">Codex</h2>
+      <p class="sub">点数直充到账，接码按次购买。</p>
+      <div class="terminal" aria-hidden="true" id="term"><div class="dots"><i></i><i></i><i></i></div><div id="termText"><b>$ codex</b> 正在检查账号额度…<br><span class="ok">✓</span> 已到账 <b>500</b> 点</div></div>
+      <div class="codex-pair">
+        <div class="codex-item"><h3>Codex 点数</h3><p>一次性点数包。付款后在订单里提交 Session，直充到你自己的账号。</p><ul class="rows"><li><span>250 点</span><b>¥99</b></li><li><span>500 点</span><b>¥199</b></li></ul><a class="pill" href="#/" data-action="product/codex-credits">购买点数</a></div>
+        <div class="codex-item"><h3>Codex 接码</h3><p>单次接码。付款后 CDK 自动出现在订单里，去兑换站拿手机号和验证码。</p><ul class="rows"><li><span>单次接码</span><b>¥8</b></li><li><span>交付方式</span><b>自动发 CDK</b></li></ul><a class="pill" href="#/" data-action="product/codex-sms">购买接码</a></div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="tile tile-mist tile-half" id="claude" aria-labelledby="t-claude">
+        <h2 id="t-claude">Claude API</h2>
+        <p class="sub">中转接入，按需使用。</p>
+        <p class="fine">在合作站点下单，详情和价格以对方页面为准。</p>
+        <div class="ctas"><a class="pill pill-m" href="#" data-claude>前往了解</a></div>
+        <div class="art art-claude" aria-hidden="true"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"></path></svg></div>
+      </section>
+      <section class="tile tile-mist tile-half" id="muse" aria-labelledby="t-muse">
+        <h2 id="t-muse">MuseAI</h2>
+        <p class="sub">成品账号，付款后自动交付。</p>
+        <p class="fine">¥35 起。精品手搓 ¥35，310 亿成品号 ¥69。</p>
+        <div class="ctas"><a class="pill pill-m" href="#/" data-action="product/muse">购买</a><a class="more" href="#/" data-action="product/muse">两档有什么区别</a></div>
+        <div class="art" aria-hidden="true"><div class="art-muse" style="display:grid;place-items:center"><svg viewBox="0 0 60 36" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 31C9 18 12 6 16 6s4 22 9 22 6-22 11-22 5 22 10 22c3 0 6-5 9-12"/></svg><span>MUSE AI · 成品账号</span></div></div>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="tile tile-mist tile-half" id="gemini" aria-labelledby="t-gemini">
+        <h2 id="t-gemini">Gemini Pro</h2>
+        <p class="sub">由客服人工办理。</p>
+        <p class="fine">¥170 / 月，或 ¥1,700 / 年。先在微信说明需求，确认后再付款。</p>
+        <div class="ctas"><button class="pill pill-m" type="button" data-copy-wx>复制客服微信</button></div>
+        <div class="art art-gemini" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gm1" gradientUnits="userSpaceOnUse" x1="3" y1="21" x2="21" y2="3"><stop offset="0" stop-color="#4f7cf7"/><stop offset=".55" stop-color="#8a6cf0"/><stop offset="1" stop-color="#d77aa8"/></linearGradient></defs><path fill="url(#gm1)" d="M12 1.5c.7 5.6 4.9 9.8 10.5 10.5-5.6.7-9.8 4.9-10.5 10.5C11.3 16.9 7.1 12.7 1.5 12 7.1 11.3 11.3 7.1 12 1.5Z"/></svg></div>
+      </section>
+      <section class="tile tile-mist tile-half" aria-labelledby="t-orders">
+        <h2 id="t-orders">我的订单</h2>
+        <p class="sub">付款以后，每一步都在这里。</p>
+        <p class="fine">换了设备，用下单邮箱就能找回。</p>
+        <div class="ctas"><a class="pill pill-m" href="#/" data-action="orders">查看订单</a><a class="more" href="#/" data-action="recover">邮箱找回订单</a></div>
+        <div class="art-orders" aria-hidden="true"><div><i>✓</i>已付款 · 支付宝</div><div><i>✓</i>已提交 Session</div><div><i></i>正在开通，预计 3 分钟</div></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="trust" aria-labelledby="t-trust">
+    <div class="wrap">
+      <div class="trust-head">
+        <p class="count" aria-label="累计开通成功"><span data-count>—</span><small>单</small></p>
+        <div><h2 id="t-trust">累计开通成功。</h2><p>数字来自本站订单记录。下面是我们怎么做事的，写清楚了再请你付款。</p></div>
+      </div>
+
+      <div class="flow" id="flow">
+        <h3 class="flow-title">你的钱和账号，每一步在哪。</h3>
+        <ol class="rail">
+          <li><span class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg></span><b>付款</b><p>支付宝付款。订单号和付款记录都在「我的订单」里。</p></li>
+          <li><span class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span><b>提交 Session</b><p>付款后在订单里的账号连接步骤提交。不需要密码和验证码。</p></li>
+          <li><span class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span><b>开通</b><p>多数 3 分钟到账，进度在订单里实时显示。</p></li>
+          <li class="last"><span class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v3.8h3.8"/><path d="M12 8.2v7.6M9.6 10.2c0-1 1-1.6 2.4-1.6s2.4.6 2.4 1.6-1 1.4-2.4 1.6-2.4.7-2.4 1.7 1 1.6 2.4 1.6 2.4-.6 2.4-1.6"/></svg></span><b>没开通成功</b><p>未交付或交付失败，在原订单申请，可全额退款。</p></li>
+        </ol>
+      </div>
+
+      <div class="proof">
+        <div class="ticket" id="ticket">
+          <div class="stub"><span>质保卡</span></div>
+          <div class="ticket-body">
+            <p class="t-kind">ChatGPT Plus / Pro 订阅</p>
+            <p class="t-days">30<small>天质保</small></p>
+            <dl>
+              <div><dt>从什么时候算</dt><dd>订单显示充值成功时</dd></div>
+              <div><dt>凭什么申请</dt><dd>你的订单号，在原订单发起</dd></div>
+              <div><dt>不包括</dt><dd>封号、多人共享、反向代理、违规使用、主动拒付</dd></div>
+            </dl>
+            <span class="stamp" aria-hidden="true"><b><span data-shop></span></b><i>质保</i></span>
+          </div>
+        </div>
+        <div class="extras">
+          <div><b>可开增值税普通发票</b><p>在原订单联系客服申请，公司报销也能走。</p></div>
+          <div><b>我们是独立服务商</b><p>与 OpenAI、Anthropic、Google 没有合作关系。所以规则都写在明处，有问题直接找我们。</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section voices" aria-labelledby="t-voices">
+    <div class="wrap"><h2 id="t-voices">客户在微信里怎么说。</h2><p class="voices-sub">真实聊天截图节选，金额已遮挡。点开看原图。</p></div>
+    <div class="scroller" id="why">
+      <button class="voice" type="button" data-cap="讲解操作后，用户认可服务，并表达推荐意向。历史微信沟通记录。"><img src="/feedback/storefront/service-feedback.jpg" alt=""><q>你这个服务太棒了。</q><span>服务反馈</span></button>
+      <button class="voice" type="button" data-cap="用户表示当天再次向朋友推荐。对话包含转介绍返现说明，未展示朋友成交。"><img src="/feedback/storefront/friend-referral.jpg" alt=""><q>我今天又给你介绍了一个</q><span>朋友转介绍</span></button>
+      <button class="voice" type="button" data-cap="用户后来再次联系，询问续费。转账金额已遮挡。"><img src="/feedback/storefront/renewal-inquiry.jpg" alt=""><q>哈喽我想续费一下！</q><span>续费咨询</span></button>
+      <button class="voice" type="button" data-cap="用户确认刚充好，客服在用户确认完成后继续追问情况。"><img src="/feedback/storefront/recharge-confirmed.jpg" alt=""><q>没事了刚充好</q><span>充值反馈</span></button>
+      <button class="voice" type="button" data-cap="经过沟通处理后，用户确认可以使用并致谢；双方也提到开通过程曲折。"><img src="/feedback/storefront/activation-followup.jpg" alt=""><q>可以了，可以了，谢谢</q><span>开通反馈</span></button>
+      <button class="voice" type="button" data-cap="订阅尚未到期，客服引导申请退款，随后告知已退。截图未展示用户确认到账。"><img src="/feedback/storefront/refund-conversation.jpg" alt=""><q>好</q><span>退款沟通</span></button>
+    </div>
+    <div class="scroll-ctrl"><button type="button" aria-label="上一张" data-scroll-by="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><button type="button" aria-label="下一张" data-scroll-by="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button></div>
+  </section>
+  <dialog class="shot" id="shot"><img alt="" id="shotImg"><p id="shotCap"></p><form method="dialog"><button class="pill pill-m" type="submit">关闭</button></form></dialog>
+
+  <section class="section" id="help" aria-labelledby="t-help">
+    <div class="wrap">
+      <h2 id="t-help">需要帮助？<span>两种方式。</span></h2>
+      <div class="help">
+        <div class="help-card"><h3>先看看帮助中心</h3><p>Session 怎么复制、Plus 和 Pro 怎么选、没到账怎么办，都写好了。</p><a class="more" href="/help/">打开帮助中心</a></div>
+        <div class="help-card"><h3>直接问微信客服</h3><p><span class="status" data-status><i></i><span data-status-text>工作时间 9:00–23:00</span></span><br>工作时间一般 10 分钟内回复。</p><div class="wx"><strong><span data-wechat></span></strong><button class="pill pill-m pill-ghost" type="button" data-copy-wx style="font-size:14px;padding:8px 16px;min-height:36px">复制微信号</button></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ======================= CHATGPT DETAIL ======================= -->
+<main id="detail" hidden>
+  <nav class="lnav" aria-label="ChatGPT">
+    <div class="wrap lnav-in">
+      <span class="lnav-title">ChatGPT</span>
+      <div class="lnav-menu"><a href="#/chatgpt" data-scroll="choose">选择套餐</a><a href="#/chatgpt" data-scroll="steps">准备 Session</a><a href="#/chatgpt" data-scroll="faq">常见问题</a><button class="pill pill-s" type="button" data-buy>购买</button></div>
+    </div>
+  </nav>
+
+  <div class="wrap buy-head">
+    <div><h1>购买 ChatGPT 会员</h1><p>充到你自己的账号，原来的聊天记录都在。</p></div>
+    <div class="side">已累计开通 <b data-total>—</b> 单</div>
+  </div>
+
+  <div class="wrap buy">
+    <div class="gallery" aria-hidden="true">
+      <div class="card c-plus" id="galleryCard"><div class="c-brand"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg>ChatGPT</div><div class="c-name" id="gName">Plus</div><div class="c-note" id="gNote">你自己的账号</div><div class="c-price" id="gPrice">¥138<small>/月</small></div></div>
+      <p class="gallery-cap" id="gCap">日常问答、写作与学习</p>
+    </div>
+
+    <div class="choose" id="choose">
+      <h2>套餐。<span>选一个适合你的。</span></h2>
+      <p class="lede">按月订阅，到期前可以续费。</p>
+      <fieldset class="opts" id="opts">
+        <legend class="sr-only">ChatGPT 套餐</legend>
+        <label class="opt"><input type="radio" name="plan" value="plus" checked><b>Plus<span class="tag">多数人选这个</span></b><span class="p">¥138<small> /月</small></span><span class="d">日常问答、写作与学习。对应官方 Plus（$20/月）。</span></label>
+        <label class="opt"><input type="radio" name="plan" value="pro-5x"><b>Pro 5×</b><span class="p">¥699<small> /月</small></span><span class="d">额度比 Plus 多得多，适合天天写代码、用 Codex。对应官方 Pro 100（$100/月）。</span></label>
+        <label class="opt"><input type="radio" name="plan" value="pro-20x"><b>Pro 10×</b><span class="p">¥1,350<small> /月</small></span><span class="d">支持新开与续费。对应官方 Pro 200（$200/月）。</span></label>
+        <label class="opt"><input type="radio" name="plan" value="pro-25x"><b>Pro 25×</b><span class="p">¥3,500<small> /月</small></span><span class="d">支持新开与自动充值。对应官方 Pro 500（$500/月）。</span></label>
+      </fieldset>
+
+      <div class="ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.2"/></svg><div><b>不确定选哪档？</b><p>说说你平时怎么用，客服帮你对一下。</p><a href="#/chatgpt" data-copy-wx>复制客服微信 <span data-wechat></span></a></div></div>
+
+      <ul class="facts">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><div><b>不用交密码</b><span>付款后在订单里提交 Session 即可。</span></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg><div><b>多数 3 分钟到账</b><span>进度在「我的订单」随时可查。</span></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.5c0 4.4 2.9 8 7 9.5 4.1-1.5 7-5.1 7-9.5V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg><div><b>30 天质保<sup>1</sup></b><span>质保订阅本身，从充值成功时起算。</span></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v3.8h3.8"/><path d="M12 8.2v7.6M9.6 10.2c0-1 1-1.6 2.4-1.6s2.4.6 2.4 1.6-1 1.4-2.4 1.6-2.4.7-2.4 1.7 1 1.6 2.4 1.6 2.4-.6 2.4-1.6"/></svg><div><b>没开通成功，全额退款</b><span>未交付或交付失败，在原订单申请。</span></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7V3Z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><div><b>可开增值税普通发票</b><span>在原订单联系客服申请。</span></div></li>
+      </ul>
+    </div>
+  </div>
+
+  <section class="steps-sec" id="steps" aria-labelledby="t-steps">
+    <div class="wrap">
+      <h2 id="t-steps">付款前，先把 Session 准备好。</h2>
+      <p class="lede">三步复制，第四步在这里粘贴检查。没问题再付款，就不会付了钱才发现复制错了。</p>
+      <div class="device" role="tablist" aria-label="你用什么设备操作">
+        <button type="button" role="tab" aria-selected="true" data-device="pc">用电脑</button>
+        <button type="button" role="tab" aria-selected="false" data-device="phone" tabindex="-1">用手机</button>
+      </div>
+      <div class="guide">
+        <ol class="g-steps">
+          <li><button type="button" aria-current="step" data-g="0"><span class="g-n">1</span><span><b>登录 ChatGPT</b><small>用你要充值的那个账号</small></span></button></li>
+          <li><button type="button" data-g="1"><span class="g-n">2</span><span><b>打开 Session 页面</b><small>和登录用同一个浏览器</small></span></button></li>
+          <li><button type="button" data-g="2"><span class="g-n">3</span><span><b>全选，复制整页</b><small>一个字都别少</small></span></button></li>
+          <li><button type="button" data-g="3"><span class="g-n">4</span><span><b>粘贴检查</b><small>只在你的浏览器里检查</small></span></button></li>
+        </ol>
+        <div class="g-view">
+          <div class="g-demo" id="gDemo">
+            <div class="g-screen" id="gScreen" aria-hidden="true"></div>
+            <div class="g-copy"><p id="gText"></p><div class="g-extra" id="gExtra"></div></div>
+          </div>
+          <div class="check" id="check" hidden>
+            <label for="sessionBox" class="check-label">把复制的整段内容粘贴到这里</label>
+            <textarea id="sessionBox" spellcheck="false" autocomplete="off" placeholder='{"user": {"email": "…"}, "expires": "…", "accessToken": "eyJ…"}'></textarea>
+            <div class="check-tools">
+              <span class="try">没有现成的？试试示例：</span>
+              <button type="button" class="chip" data-sample="ok">正确的</button>
+              <button type="button" class="chip" data-sample="empty">没登录</button>
+              <button type="button" class="chip" data-sample="cut">没复制完</button>
+              <button type="button" class="chip" data-sample="old">已过期</button>
+            </div>
+            <div class="verdict" id="verdict" role="status" aria-live="polite"></div>
+            <p class="check-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>检查只在你的浏览器里进行，内容不会上传，也不会保存。付款后还要在订单里提交同一段。不要把 Session 发给客服或其他人。</p>
+          </div>
+          <div class="g-nav"><button type="button" class="pill pill-ghost g-prev" id="gPrev">上一步</button><button type="button" class="pill g-next" id="gNext">下一步</button></div>
+        </div>
+      </div>
+      <ol class="after">
+        <li><b>选套餐，支付宝付款</b><span>到账后订单自动确认</span></li>
+        <li><b>在订单里粘贴同一段 Session</b><span>核对邮箱是你的账号再提交</span></li>
+        <li><b>等待到账</b><span>多数 3 分钟内完成，刷新 ChatGPT 就能用</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="faq-sec" id="faq" aria-labelledby="t-faq">
+    <div class="wrap">
+      <h2 id="t-faq">常见问题。</h2>
+      <div class="faq">
+        <details><summary>要把账号密码给你吗？</summary><p>不用。付款后在原订单提交要充值账号的 Session 即可，不需要密码或短信验证码。</p></details>
+        <details><summary>Session 是什么？</summary><p>Session 是账号登录凭据。只在订单的账号连接步骤按指引提交，不要写进售后备注，也不要发给其他人。</p></details>
+        <details><summary>会更换我的 ChatGPT 账号吗？</summary><p>不会。会员开在你自己的账号上，原来的聊天记录和设置都在。</p></details>
+        <details><summary>充值没有成功，该怎么办？</summary><p>先在「我的订单」查看进度，按提示处理或申请售后。请求超时不代表充值失败，请不要重复下单。</p></details>
+        <details><summary>质保包括什么？</summary><p>充值到自己账号的 Plus / Pro 订阅享有 30 天质保，从订单显示充值成功时起算。质保订阅本身，不质保封号；多人共享、反向代理、违规使用和主动拒付不在质保范围内。</p></details>
+        <details><summary>可以开发票吗？</summary><p>可以开增值税普通发票，从原订单联系客服申请。</p></details>
+      </div>
+    </div>
+  </section>
+
+  <div class="bag" role="region" aria-label="订单摘要">
+    <div class="wrap bag-in">
+      <div class="bag-txt"><b id="bagName">ChatGPT Plus</b><span id="bagSub">按月订阅 · 支付宝付款 · 多数 3 分钟到账</span><em class="bag-ok" id="bagOk" hidden></em></div>
+      <div class="bag-right"><span class="bag-price" id="bagPrice">¥138<small> /月</small></span><button class="pill pill-m" type="button" data-buy>立即购买</button></div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footnotes">
+      <p>1. 质保只适用于充值到自己账号的 ChatGPT Plus / Pro 订阅，从订单显示充值成功时起算。质保订阅本身，不质保封号；多人共享、反向代理、违规使用和主动拒付不在质保范围内。成品号、Codex 点数和接码按各自商品的购买须知处理。</p>
+      <p>价格随商店实时更新，下单时以订单确认金额为准。本站是独立服务商，与 OpenAI、Anthropic、Google 没有授权、代理或合作关系。</p>
+    </div>
+    <div class="crumbs"><svg viewBox="0 0 24 24" fill="none" stroke="#0071e3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5l4.2 14 5.3-11 5.3 11 4.2-14"/></svg><span>›</span><span id="crumb">商店</span></div>
+    <div class="fcols">
+      <div><h4>按品牌选购</h4><ul><li><a href="#/chatgpt">ChatGPT</a></li><li><a href="#/" data-jump="codex">Codex</a></li><li><a href="#/" data-jump="claude">Claude</a></li><li><a href="#/" data-jump="muse">Muse</a></li><li><a href="#/" data-jump="gemini">Gemini</a></li></ul></div>
+      <div><h4>购买帮助</h4><ul><li><a href="/help/">帮助中心</a></li><li><a href="/pricing">价格表</a></li><li><a href="/help/plus-vs-pro">Plus 和 Pro 怎么选</a></li><li><a href="/" data-blog>教程笔记</a></li></ul></div>
+      <div><h4>订单</h4><ul><li><a href="#/" data-action="orders">我的订单</a></li><li><a href="#/" data-action="recover">邮箱找回订单</a></li><li><a href="#/" data-action="orders">申请售后</a></li></ul></div>
+      <div><h4>联系我们</h4><ul><li data-contact="wechat"></li><li data-contact="qq"></li><li>工作时间 9:00–23:00</li></ul></div>
+    </div>
+    <div class="flegal"><span>© 2026 <span data-shop></span> · 独立服务商</span><span><a href="#/" data-action="notice">服务须知</a>　<a href="#/" data-action="english">English</a></span></div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
