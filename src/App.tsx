@@ -4,7 +4,7 @@ import { ServiceProductPage } from '@/components/service-product'
 import { isGptAccountOffer, isMuseOffer } from '../shared/service-presentation'
 import type { CatalogPlan } from '@/lib/api'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, Clock3, CreditCard, FileKey2, LifeBuoy, Monitor, Moon, Search, ShieldCheck, Sparkles, Sun, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -169,7 +169,11 @@ function App() {
     window.addEventListener('popstate', listener)
     return () => { window.removeEventListener('hashchange', listener); window.removeEventListener('popstate', listener) }
   }, [])
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); if (!document.querySelector('[data-slot=dialog-content]')) document.getElementById('main-content')?.focus({ preventScroll: true }) }, [page])
+  useLayoutEffect(() => {
+    // Reset the viewport before the storefront scrolls to a fragment on the next frame.
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    if (!document.querySelector('[data-slot=dialog-content]')) document.getElementById('main-content')?.focus({ preventScroll: true })
+  }, [page])
   useEffect(() => {
     if (store.ready && !store.shopUnavailable && (!location.pathname.startsWith('/r/') && !location.pathname.startsWith('/s/') || partnerSlug)) trackVisitor(location.pathname)
   }, [page, store.ready, store.shopUnavailable, partnerSlug])
