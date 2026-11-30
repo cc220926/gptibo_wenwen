@@ -65,6 +65,17 @@ function buildGraph(directory) {
         if (ts.isStringLiteralLike(node) && /^(?:\/)?assets\//.test(node.text)) {
           reference(file, '/' + node.text.replace(/^\//, ''), 'preload-or-asset')
         }
+        // Vite keeps raw HTML templates in string literals. JSX image sources
+        // become object properties. Root-relative public files are not hashed imports.
+        if (ts.isStringLiteralLike(node) && /<img\b/i.test(node.text)) {
+          for (const img of node.text.matchAll(/<img\b[^>]*?\ssrc\s*=\s*["'](\/[^"']+)["']/gi)) {
+            reference(file, img[1], 'template-image')
+          }
+        }
+        if (ts.isPropertyAssignment(node) && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) && node.name.text === 'src'
+            && ts.isStringLiteralLike(node.initializer) && node.initializer.text.startsWith('/')) {
+          reference(file, node.initializer.text, 'bundled-src')
+        }
         ts.forEachChild(node, visit)
       }
       visit(source)
