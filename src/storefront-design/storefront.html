@@ -2,7 +2,7 @@
 
 <nav class="gnav" aria-label="全站">
   <div class="wrap gnav-in">
-    <a class="gnav-logo" href="#/" aria-label="商店首页"><svg viewBox="0 0 24 24" fill="none" stroke="#0071e3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5l4.2 14 5.3-11 5.3 11 4.2-14"/></svg><span><span data-shop></span></span></a>
+    <a class="gnav-logo" href="#/" aria-label="商店首页"><svg viewBox="0 0 24 24" fill="none" stroke="#0071e3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5l4.2 14 5.3-11 5.3 11 4.2-14"/></svg><img alt="" width="18" height="18" hidden><span><span data-shop></span></span></a>
     <div class="gnav-links">
       <a href="#/chatgpt">ChatGPT</a>
       <a href="#/" data-jump="codex">Codex</a>
@@ -26,7 +26,10 @@
 <!-- ======================= HOME ======================= -->
 <main id="home">
   <div class="wrap store-head">
-    <h1>商店。<span>按品牌挑选。</span></h1>
+    <div class="store-intro">
+      <h1><span data-headline hidden></span><span data-default-headline>商店。<span>按品牌挑选。</span></span></h1>
+      <p data-description hidden></p>
+    </div>
     <div class="store-head-side"><span class="status" data-status><i></i><span data-status-text>客服在线 9:00–23:00</span></span><a href="#/" data-jump="help">拿不准选哪个？问问客服</a></div>
   </div>
   <nav class="wrap chiclets" aria-label="按品牌浏览">

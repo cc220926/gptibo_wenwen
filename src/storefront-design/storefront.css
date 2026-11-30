@@ -33,6 +33,7 @@ svg { display: block; }
 .gnav a, .gnav button { color: rgba(0,0,0,.8); font-size: 12px; letter-spacing: -.01em; }
 .gnav a:hover { color: var(--ink); text-decoration: none; }
 .gnav-logo { display: flex; align-items: center; gap: 7px; height: var(--nav-h); font-weight: 600; font-size: 13px !important; }
+.gnav-logo img { object-fit: contain; flex: none; }
 .gnav-logo svg { width: 18px; height: 18px; }
 .gnav-links { display: flex; align-items: center; gap: 0; flex: 1; justify-content: space-evenly; max-width: 620px; }
 .gnav-links a { padding: 0 8px; line-height: var(--nav-h); }
@@ -60,7 +61,9 @@ svg { display: block; }
 /* ---------- store strip: brand chiclets ---------- */
 .store-head { padding: 54px 0 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
 .store-head h1 { margin: 0; font-size: 48px; line-height: 1.08; font-weight: 600; letter-spacing: -.003em; }
-.store-head h1 span { color: var(--ink-2); }
+.store-intro { min-width: 0; overflow-wrap: anywhere; }
+.store-intro [data-default-headline] > span { color: var(--ink-2); }
+.store-intro p { margin: 8px 0 0; font-size: 17px; color: var(--ink-2); }
 .store-head-side { font-size: 14px; line-height: 1.43; text-align: right; color: var(--ink); white-space: nowrap; }
 .store-head-side b { display: block; font-weight: 600; }
 .chiclets { display: flex; gap: 6px; overflow-x: auto; padding: 22px 0 30px; scrollbar-width: none; }

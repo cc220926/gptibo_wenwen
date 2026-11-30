@@ -4,6 +4,7 @@ import { storefrontHref } from '@/lib/storefront-routing'
 import type { CatalogPlan } from '@/lib/api'
 import type { PlanId } from '@/lib/demo-orders'
 import { publicProducts } from '../../shared/public-storefront'
+import type { StoreBranding } from '../../shared/store-branding'
 import type { SupportContacts } from '../../shared/support-contacts'
 import { CLAUDE_API_URL } from '@/components/product-catalog'
 import { startEffects, type DesignState } from './effects.js'
@@ -12,7 +13,7 @@ import css from './storefront.css?raw'
 
 type Props = {
   detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean
-  name: string; contacts?: SupportContacts; completed?: number; blog?: string
+  name: string; branding: StoreBranding | null; contacts?: SupportContacts; completed?: number; blog?: string
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
 }
 
@@ -49,6 +50,22 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   one('.proto-note').hidden = !preview
   for (const node of all('[data-shop]')) node.textContent = props.name
   one('.gnav-logo').setAttribute('aria-label', props.name + ' 首页')
+  const { headline, description, logo } = props.branding ?? {}
+  const title = one('[data-headline]')
+  title.textContent = headline || ''
+  title.hidden = !headline
+  one('[data-default-headline]').hidden = Boolean(headline)
+  const intro = one('[data-description]')
+  intro.textContent = description || ''
+  intro.hidden = !description
+  const image = one<HTMLImageElement>('.gnav-logo img')
+  if (logo) {
+    if (image.getAttribute('src') !== logo) image.src = logo
+  } else {
+    image.removeAttribute('src')
+  }
+  image.hidden = !logo
+  one('.gnav-logo svg').toggleAttribute('hidden', Boolean(logo))
   for (const node of all('[data-wechat]')) node.textContent = state.wechat
   one('[data-contact=wechat]').textContent = '微信 ' + (state.wechat || '—')
   one('[data-contact=qq]').textContent = 'QQ ' + (props.contacts?.qq || '—')
@@ -163,7 +180,7 @@ export function StorefrontDesign(props: Props) {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
-  }, [props.detail, props.offers, props.hidden, props.name, props.contacts, props.completed, props.blog, props.selected, props.canBuy])
+  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy])
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <div ref={host} id="storefront-design" />
 }
