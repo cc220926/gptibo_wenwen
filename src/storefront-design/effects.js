@@ -74,6 +74,26 @@ export function startEffects(root, get) {
     const element = root.getElementById(id)
     if (element) element.scrollIntoView({ behavior: smooth && !reduced() ? 'smooth' : 'instant' })
   }
+  const phone = matchMedia('(max-width: 760px)')
+  const bag = $('.bag')
+  const navBuy = $('.lnav [data-buy]')
+  let optionsObserver
+  const watchPurchaseOptions = () => {
+    optionsObserver?.disconnect()
+    optionsObserver = undefined
+    bag.removeAttribute('inert')
+    navBuy.removeAttribute('inert')
+    if (!phone.matches || !get().detail) return
+    const headerHeight = $('.gnav').offsetHeight + $('.lnav').offsetHeight
+    const current = new IntersectionObserver(([entry]) => {
+      if (current !== optionsObserver) return
+      bag.toggleAttribute('inert', entry.isIntersecting)
+      navBuy.toggleAttribute('inert', !entry.isIntersecting)
+    }, { rootMargin: '-' + headerHeight + 'px 0px 0px' })
+    optionsObserver = current
+    current.observe($('#opts'))
+  }
+  on(phone, 'change', watchPurchaseOptions)
   const present = () => {
     const state = get()
     const detail = state.detail
@@ -81,6 +101,7 @@ export function startEffects(root, get) {
     $('#home').hidden = detail
     $('#detail').hidden = !detail
     if (changed) {
+      watchPurchaseOptions()
       if (!detail) resetSessionGuide()
       const page = detail ? $('#detail') : $('#home')
       page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter')
@@ -313,6 +334,8 @@ export function startEffects(root, get) {
     present, repaint: () => { if (!flip) paint(get().selected) },
     dispose() {
       listeners.abort()
+      optionsObserver?.disconnect()
+      optionsObserver = undefined
       observers.forEach(item => item.disconnect())
       timers.forEach(id => window.clearTimeout(id))
       frames.forEach(id => window.cancelAnimationFrame(id))

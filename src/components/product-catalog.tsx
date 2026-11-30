@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { UPCOMING_PRODUCTS } from '@/lib/products'
 import { storefrontHref } from '@/lib/storefront-routing'
 import { catalogSubscriptionPlans, catalogStartingPrice, formatCatalogPrice } from '@/lib/catalog-display'
-import { placeMuseBelowSms, swapGeminiWithCodexCredits } from '@/lib/catalog-layout'
+import { CARD_GROUP, filledCategoryGroups, placeMuseBelowSms, swapGeminiWithCodexCredits, visibleCategoryOptions } from '@/lib/catalog-layout'
 import type { CatalogPlan } from '@/lib/api'
 import '@/styles/storefront-home.css'
 
@@ -54,19 +54,22 @@ export function ProductCatalog({ onHelp, onOrders, onNavigate, onGeminiContact, 
   const smsOffer = offers.filter(p => p.supply_kind === 'codex-sms').sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
   const serviceCategory = (name: string) => categories.find(c => c.name === name)?.id ?? 'service:' + name
   const categoryOptions = [...categories, ...[...new Set(serviceOffers.map(p => p.category ?? '其他商品'))].filter(name => !categories.some(c => c.name === name)).map(name => ({ id: serviceCategory(name), name, icon: Package }))]
+  // Only offer filters that lead somewhere in this store; keep every filter while the catalog loads, and keep the active one.
+  const filled = filledCategoryGroups({ productIds: normalizeProductOrder(productOrder), hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onGeminiContact) })
+  const visibleCategories = visibleCategoryOptions(categoryOptions, filled, category, catalogReady)
   const plans = catalogSubscriptionPlans(offers)
   const startingPrice = catalogStartingPrice(offers)
   const matches = (group: string, text: string) => (category === 'all' || category === group) && text.toLowerCase().includes(query.trim().toLowerCase())
-  const chatgpt = matches('ai', 'ChatGPT Plus Pro')
-  const gmail = matches('mail', 'Gmail 邮箱账号 email accounts 2FA')
-  const upcoming = UPCOMING_PRODUCTS.filter(p => matches('ai', p.name))
-  const memberships = Object.entries(EMAIL_PRODUCTS).filter(([, p]) => p.productId !== 'gmail' && !(p.productId === 'gemini' && onGeminiContact) && matches(p.productId === 'gemini' ? 'ai' : 'learning', p.name + (p.productId === 'duolingo' ? ' Duolingo' : '')))
-  const xgift = matches('tool', 'X Premium 推特 Twitter 会员赠送')
+  const chatgpt = matches(CARD_GROUP.chatgpt, 'ChatGPT Plus Pro')
+  const gmail = matches(CARD_GROUP.gmail, 'Gmail 邮箱账号 email accounts 2FA')
+  const upcoming = UPCOMING_PRODUCTS.filter(p => matches(CARD_GROUP[p.id], p.name))
+  const memberships = Object.entries(EMAIL_PRODUCTS).filter(([, p]) => p.productId !== 'gmail' && !(p.productId === 'gemini' && onGeminiContact) && matches(CARD_GROUP[p.productId as 'gemini' | 'duolingo'], p.name + (p.productId === 'duolingo' ? ' Duolingo' : '')))
+  const xgift = matches(CARD_GROUP['x-premium'], 'X Premium 推特 Twitter 会员赠送')
   const xOffers = offers.filter(p => p.product_id === 'x-premium')
   const xAvailable = xOffers.some(p => p.enabled)
   const xOffer = [...xOffers].sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
-  const sms = matches('tool', 'Codex 接码 SMS verification')
-  const credits = matches('tool', 'Codex 点数 credits 250 500')
+  const sms = matches(CARD_GROUP['codex-sms'], 'Codex 接码 SMS verification')
+  const credits = matches(CARD_GROUP['codex-credits'], 'Codex 点数 credits 250 500')
   const creditOffers = offers.filter(p => p.product_id === 'codex-credits')
   const creditPrice = [...creditOffers].sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
   const navigate = (event: MouseEvent<HTMLAnchorElement>, page: string) => {
@@ -96,9 +99,9 @@ export function ProductCatalog({ onHelp, onOrders, onNavigate, onGeminiContact, 
     const card = cards.find(item => item.id === id)
     return card?.node && !hiddenProductIds.includes(id) ? [card] : []
   })
-  if (onGeminiContact && matches('ai', 'Gemini Pro 谷歌 Google 人工交付')) ordered.push({ id: 'gemini-contact', node: <GeminiContactCard onContact={onGeminiContact} /> })
+  if (onGeminiContact && matches(CARD_GROUP['gemini-contact'], 'Gemini Pro 谷歌 Google 人工交付')) ordered.push({ id: 'gemini-contact', node: <GeminiContactCard onContact={onGeminiContact} /> })
   const arranged = swapGeminiWithCodexCredits(placeMuseBelowSms(ordered, serviceOffers.find(isMuseOffer)?.product_id))
-  if (onGeminiContact && matches('tool', 'Claude API 中转')) {
+  if (onGeminiContact && matches(CARD_GROUP['claude-api-card'], 'Claude API 中转')) {
     arranged.splice(2, 0, { id: 'claude-api-card', node: <article id="claude-api-card" className="store-claude-api-card"><a href={CLAUDE_API_URL}><img src="/products/claude-api-original-motion.webp" alt="Claude API 中转" width="576" height="384" loading="lazy" decoding="async" /></a></article> })
   }
   const groups: typeof arranged[] = []
@@ -112,7 +115,7 @@ export function ProductCatalog({ onHelp, onOrders, onNavigate, onGeminiContact, 
     <div className="store-content" aria-busy={!catalogReady && !error}>
       <div className="store-toolbar"><h2>{t(query ? '搜索结果' : category === 'all' ? '为你精选。' : categoryOptions.find(c => c.id === category)?.name ?? '商品')}</h2><label className="store-search"><Search size={15} /><Input aria-label={t('搜索商品')} placeholder={t('搜索商品')} value={query} onChange={e => setQuery(e.target.value)} /></label></div>
       <div className="store-category-bar">
-        <div className="store-categories" role="group" aria-label={t('按品类筛选')}>{categoryOptions.map(({ id, name, icon: Icon }) => <Button key={id} variant="ghost" aria-pressed={category === id} onClick={() => setCategory(id)}><Icon size={16} />{t(name)}</Button>)}</div>
+        <div className="store-categories" role="group" aria-label={t('按品类筛选')}>{visibleCategories.map(({ id, name, icon: Icon }) => <Button key={id} variant="ghost" aria-pressed={category === id} onClick={() => setCategory(id)}><Icon size={16} />{t(name)}</Button>)}</div>
         <Button variant="ghost" className="store-help-link" onClick={onHelp}><CircleHelp size={15} />{t('购买帮助')}</Button>
       </div>
       {!catalogReady ? error ? <p className="store-empty" role="status">{t('商品暂时加载失败，请点击上方重试。')}</p> : <>
