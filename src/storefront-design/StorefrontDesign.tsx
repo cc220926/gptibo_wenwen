@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { catalogSubscriptionPlans } from '@/lib/catalog-display'
+import { catalogSubscriptionPlans, subscriptionSaleStatus } from '@/lib/catalog-display'
 import { storefrontHref } from '@/lib/storefront-routing'
 import type { CatalogPlan } from '@/lib/api'
 import type { PlanId } from '@/lib/demo-orders'
@@ -12,7 +12,7 @@ import markup from './storefront.html?raw'
 import css from './storefront.css?raw'
 
 type Props = {
-  detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean
+  detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean; checkoutEnabled: boolean
   name: string; branding: StoreBranding | null; contacts?: SupportContacts; completed?: number; blog?: string
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
 }
@@ -91,23 +91,31 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   }
   const plus = tiers[0]
   const pro = tiers.slice(1).filter(p => p.enabled && p.price !== null)
-  one('#chatgpt .fine').textContent = [
+  const status = subscriptionSaleStatus(props.checkoutEnabled, tiers.some(p => p.enabled))
+  one('#chatgpt .ctas .pill').textContent = status ? '查看套餐' : '购买'
+  one('#chatgpt .fine').textContent = status || [
     plus.enabled ? 'Plus ' + state.prices.plus + ' / 月' : '',
     pro.length ? 'Pro ' + money(Math.min(...pro.map(p => p.price!)) * 100) + ' / 月起' : '',
   ].filter(Boolean).join('，') + '。多数 3 分钟到账，不用交密码。'
   for (const tier of tiers) {
     const price = state.prices[tier.id] ?? '—'
+    const tierStatus = subscriptionSaleStatus(props.checkoutEnabled, tier.enabled)
+    const period = tierStatus ? '/月 · ' + tierStatus : '/月'
     const input = one<HTMLInputElement>('input[name=plan][value="' + tier.id + '"]')
     input.disabled = !tier.enabled
     const option = input.closest('label')!
     const galleryPrice = one('[data-plan="' + tier.id + '"] .c-price')
     galleryPrice.firstChild!.textContent = price
+    galleryPrice.querySelector('small')!.textContent = period
     option.querySelector('.p')!.firstChild!.textContent = price
-    one('.lineup a[href$="#plan-' + tier.id + '"] em').textContent = price + '/月'
+    option.querySelector('.p small')!.textContent = ' ' + period
+    one('.lineup a[href$="#plan-' + tier.id + '"] em').textContent = price + period
   }
   for (const button of all<HTMLButtonElement>('[data-buy]')) button.disabled = !props.canBuy
   const offer = subscriptionOffers.find(p => p.id === props.selected)
-  one('.bag [data-buy]').textContent = offer?.enabled ? '立即购买' : '暂停售卖'
+  const selectedStatus = subscriptionSaleStatus(props.checkoutEnabled, Boolean(offer?.enabled))
+  one('.bag [data-buy]').textContent = selectedStatus || '立即购买'
+  one('.lnav [data-buy]').textContent = selectedStatus || '购买'
   const covered = subscriptionOffers.filter(p => p.supports_warranty !== false)
   const hasCoverage = Boolean(chat && covered.length)
   const selectedCovered = Boolean(offer && offer.supports_warranty !== false)
@@ -180,7 +188,7 @@ export function StorefrontDesign(props: Props) {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
-  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy])
+  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled])
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <div ref={host} id="storefront-design" />
 }

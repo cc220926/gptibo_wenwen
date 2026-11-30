@@ -1,9 +1,9 @@
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import { useEffect, useRef } from 'react'
-import { formatCatalogPrice, type DisplaySubscriptionPlan } from '@/lib/catalog-display'
+import { formatCatalogPrice, subscriptionSaleStatus, type DisplaySubscriptionPlan } from '@/lib/catalog-display'
 import { DECK_CYCLE_MS, deckFrame, deckTimeline, fanFrame, mixPose } from '@/lib/subscription-motion'
 
-export function SubscriptionDeck({ plans }: { plans: DisplaySubscriptionPlan[] }) {
+export function SubscriptionDeck({ plans, checkoutEnabled }: { plans: DisplaySubscriptionPlan[]; checkoutEnabled: boolean }) {
   const { t } = useStorefrontI18n()
   const deck = useRef<HTMLDivElement>(null)
   const hovered = useRef(false)
@@ -57,7 +57,7 @@ export function SubscriptionDeck({ plans }: { plans: DisplaySubscriptionPlan[] }
     {plans.map((plan, i) => <div className="store-tier" data-tier={i} key={plan.id}>
       <div className="store-tier-face">
       <span className="store-tier-copy"><span className="store-tier-brand">ChatGPT</span><strong className="store-tier-name">{plan.name}</strong></span>
-      <span className="store-tier-price">{plan.price === null ? <small>{t('价格待加载')}</small> : <>¥{formatCatalogPrice(plan.price)}<small>{t('/ 月')}</small></>}</span>
+      <span className="store-tier-price">{plan.price === null ? <small>{t('价格待加载')}</small> : <>¥{formatCatalogPrice(plan.price)}<small>{t(subscriptionSaleStatus(checkoutEnabled, plan.enabled) || '/ 月')}</small></>}</span>
       </div>
     </div>)}
   </div>

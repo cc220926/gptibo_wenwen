@@ -14,5 +14,9 @@ export function catalogStartingPrice(offers: CatalogPlan[]) {
   const prices = (available.length ? available : plans.filter(p => p.price !== null)).map(p => p.price as number)
   return prices.length ? Math.min(...prices) : null
 }
+export function subscriptionSaleStatus(checkoutEnabled: boolean, planEnabled: boolean) {
+  if (!checkoutEnabled) return '暂未开放'
+  return planEnabled ? '' : '暂停售卖'
+}
 export function formatCatalogPrice(price: number) { return Number.isInteger(price) ? String(price) : price.toFixed(2) }
 export type DisplaySubscriptionPlan = ReturnType<typeof catalogSubscriptionPlans>[number]

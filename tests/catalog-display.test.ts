@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { catalogStartingPrice, catalogSubscriptionPlans, formatCatalogPrice } from '../src/lib/catalog-display.ts'
+import { subscriptionSaleStatus, catalogStartingPrice, catalogSubscriptionPlans, formatCatalogPrice } from '../src/lib/catalog-display.ts'
 import type { CatalogPlan } from '../src/lib/api.ts'
 
 const offer = (id: string, price: number, enabled = 1): CatalogPlan => ({ id, price_cents: price, enabled, product_id: 'chatgpt', name: id, renewal_only: 0, version: 1 })
@@ -17,4 +17,11 @@ test('starting price uses purchasable tiers, retains configured prices for pause
   assert.equal(catalogStartingPrice([offer('plus', 13900, 0)]), 139)
   assert.equal(catalogStartingPrice([offer('plus', -1)]), null)
   assert.equal(catalogSubscriptionPlans([])[0].price, null)
+})
+
+test('subscription sale labels follow the checkout switch and individual SKU', () => {
+  assert.equal(subscriptionSaleStatus(true, true), '')
+  assert.equal(subscriptionSaleStatus(true, false), '暂停售卖')
+  assert.equal(subscriptionSaleStatus(false, true), '暂未开放')
+  assert.equal(subscriptionSaleStatus(false, false), '暂未开放')
 })
