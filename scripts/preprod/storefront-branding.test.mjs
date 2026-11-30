@@ -28,6 +28,7 @@ function observeBranding() {
       home: root.querySelector('#home').innerText,
       logo: image?.checkVisibility() && image.naturalWidth ? image.currentSrc : '',
       defaultMark: !!nav.querySelector('svg')?.checkVisibility(),
+      navFits: root.querySelector('.gnav-tools').getBoundingClientRect().right <= document.documentElement.clientWidth,
     }
     const result = document.createElement('output')
     result.id = 'branding-observation'
@@ -71,7 +72,7 @@ test('saved, replaced and cleared branding reaches the visible storefront', asyn
   t.after(() => { server.closeAllConnections(); return new Promise(done => server.close(done)) })
   const origin = 'http://127.0.0.1:' + server.address().port
   let version = 0
-  for (const label of ['甲', '乙', '']) {
+  for (const label of ['甲', '乙', 'W'.repeat(32), '']) {
     const logo = label && 'data:image/png;base64,' + Buffer.from(encode({
       width: 1, height: 1, data: Uint8Array.of(label === '甲' ? 10 : 20, 40, 90, 255),
     })).toString('base64')
@@ -84,7 +85,7 @@ test('saved, replaced and cleared branding reaches the visible storefront', asyn
     const saved = await response.json()
     version = saved.version
     const { stdout } = await run(process.env.CHROME_BIN, [
-      '--headless', '--dump-dom', '--virtual-time-budget=3500', '--disable-background-networking',
+      '--headless', '--dump-dom', '--window-size=500,844', '--virtual-time-budget=3500', '--disable-background-networking',
       '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
       '--user-data-dir=' + profile, origin,
     ], { timeout: 20000, maxBuffer: 4 * 1024 * 1024 })
@@ -97,5 +98,6 @@ test('saved, replaced and cleared branding reaches the visible storefront', asyn
     else assert.ok(!screen.home.includes('乙首页简介'))
     assert.equal(screen.logo, saved.logo)
     assert.equal(screen.defaultMark, !label)
+    assert.ok(screen.navFits, 'Store name must leave room for the navigation buttons')
   }
 })

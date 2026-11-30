@@ -32,9 +32,10 @@ svg { display: block; }
 .gnav-in { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gnav a, .gnav button { color: rgba(0,0,0,.8); font-size: 12px; letter-spacing: -.01em; }
 .gnav a:hover { color: var(--ink); text-decoration: none; }
-.gnav-logo { display: flex; align-items: center; gap: 7px; height: var(--nav-h); font-weight: 600; font-size: 13px !important; }
+.gnav-logo { display: flex; min-width: 0; align-items: center; gap: 7px; height: var(--nav-h); font-weight: 600; font-size: 13px !important; }
+.gnav-logo > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gnav-logo img { object-fit: contain; flex: none; }
-.gnav-logo svg { width: 18px; height: 18px; }
+.gnav-logo svg { width: 18px; height: 18px; flex: none; }
 .gnav-links { display: flex; align-items: center; gap: 0; flex: 1; justify-content: space-evenly; max-width: 620px; }
 .gnav-links a { padding: 0 8px; line-height: var(--nav-h); }
 .gnav-tools { display: flex; align-items: center; gap: 4px; }
@@ -334,6 +335,7 @@ dialog.shot p { margin: 12px 4px 16px; font-size: 14px; color: var(--ink-2); tex
 .fcols li { margin-bottom: 8px; }
 .fcols a { color: var(--ink-2); }
 .flegal { padding-top: 14px; border-top: 1px solid var(--hair); display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.flegal > span { min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- detail page ---------- */
 .buy-head { padding: 40px 0 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
