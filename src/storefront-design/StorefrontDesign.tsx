@@ -108,9 +108,18 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     one('.facts li:nth-child(3) b').innerHTML = '30 天质保<sup>1</sup>'
     one('.facts li:nth-child(3) span').textContent = '质保订阅本身，从充值成功时起算。'
   }
-  const account = available('gpt-plus')[0]
+  const accounts = available('gpt-plus')
+  const [account] = accounts
+  const automaticCount = accounts.filter(p => p.delivery_type === 'stock' || p.delivery_provider === 'muse').length
+  const allAutomatic = automaticCount === accounts.length
+  let accountCaption = '交付方式以所选规格为准'
+  if (allAutomatic) accountCaption = '账号资料在订单里领取'
+  else if (automaticCount === 0) accountCaption = '付款后联系客服人工交付'
+  const accountDelivery = allAutomatic ? '付款后自动交付，' + accountCaption : accountCaption
   one('.tile-wide').hidden = !product('gpt-plus')
-  one('.tile-wide .fine').textContent = account ? money(account.price_cents) + '，含 1 个月 Plus，付款后自动交付，账号资料在订单里领取。' : '暂停售卖'
+  const from = accounts.some(p => p.price_cents !== account.price_cents) ? ' 起' : ''
+  one('.tile-wide .fine').textContent = account ? money(account.price_cents) + from + '，含 1 个月 Plus，' + accountDelivery + '。' : '暂停售卖'
+  one('.art-acc em').textContent = account ? '1 个月 · ' + accountCaption : '暂停售卖'
   const credits = product('codex-credits'), sms = available('codex-sms')[0]
   const [creditTile, smsTile] = all('.codex-item')
   creditTile.hidden = !credits

@@ -4,7 +4,7 @@ import { serviceProductRoute } from './service-presentation.ts'
 export type PublicOffer = {
   id: string; product_id: string; name: string; price_cents: number; enabled: number
   product_name?: string; description?: string; supply_kind?: string | null
-  delisted?: number; delivery_type?: string; renewal_only?: number
+  delisted?: number; delivery_type?: string; delivery_provider?: string | null; renewal_only?: number
 }
 export type PublicCatalog = {
   plans: PublicOffer[]; hiddenProductIds?: readonly string[]

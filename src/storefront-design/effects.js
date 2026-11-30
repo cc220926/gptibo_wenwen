@@ -114,15 +114,26 @@ export function startEffects(root, get) {
       setPlan(selected)
     }
     const fragment = location.hash.slice(1)
-    const anchor = ({ 'store-help':'help', 'how-it-works':'steps', subscriptions:'choose' })[fragment] ?? fragment
+    const anchor = ({ help: detail ? 'faq' : 'help', 'store-help':'help', 'how-it-works':'steps', subscriptions:'choose' })[fragment] ?? fragment
     if (anchor && !anchor.startsWith('plan-')) frame(() => scrollTo(anchor, changed))
   }
   on(window, 'hashchange', present)
+  const menuButton = $('#menuBtn')
+  const sheet = $('#sheet')
   on(root, 'click', event => {
     const el = event.target.closest('a,button')
     if (!el) {
       if (event.target.closest('#claude')) root.querySelector('[data-claude]').click()
       return
+    }
+    if (el === menuButton) {
+      sheet.style.top = $('.gnav').getBoundingClientRect().bottom + 'px'
+      menuButton.setAttribute('aria-expanded', String(sheet.classList.toggle('open')))
+      return
+    }
+    if (sheet.classList.contains('open')) {
+      sheet.classList.remove('open')
+      menuButton.setAttribute('aria-expanded', 'false')
     }
     if (el.hasAttribute('data-buy')) {
       if (!el.disabled) {
@@ -143,8 +154,6 @@ export function startEffects(root, get) {
       event.preventDefault(); get().action(el.dataset.action); return
     }
     if (el.dataset.scrollBy) { $('#why').scrollBy({ left: Number(el.dataset.scrollBy) * 320, behavior: reduced() ? 'instant' : 'smooth' }); return }
-    $('#sheet').classList.remove('open')
-    $('#menuBtn').setAttribute('aria-expanded', 'false')
     const target = el.dataset.jump || el.dataset.scroll
     if (el.tagName === 'A' && el.origin === location.origin && !el.target && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       const detail = el.pathname === '/product/chatgpt'
@@ -328,7 +337,6 @@ export function startEffects(root, get) {
   const shot = $('#shot')
   $$('.voice').forEach(v => on(v, 'click', () => { $('#shotImg').src = v.querySelector('img').src; $('#shotImg').alt = v.dataset.cap; $('#shotCap').textContent = v.dataset.cap; shot.showModal() }))
   on(shot, 'click', e => { if (e.target === shot) shot.close() })
-  on($('#menuBtn'), 'click', () => { $('#sheet').style.top = $('.gnav').getBoundingClientRect().bottom + 'px'; const open = $('#sheet').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', String(open)) })
   present()
   return {
     present, repaint: () => { if (!flip) paint(get().selected) },
