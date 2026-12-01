@@ -14,7 +14,7 @@
     </div>
     <div class="gnav-tools">
       <button class="icon-btn" type="button" aria-label="搜索商品" data-action="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg></button>
-      <button class="icon-btn" type="button" aria-label="我的订单" data-action="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></button>
+      <button class="orders-btn" type="button" data-action="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span>我的订单</span></button>
       <button class="icon-btn menu-btn" type="button" aria-label="导航菜单" aria-controls="sheet" aria-expanded="false" id="menuBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16M4 15h16"/></svg></button>
     </div>
   </div>
@@ -230,7 +230,7 @@
       <ol class="steps">
         <li><h3>选择套餐</h3><p>比较各档套餐的额度和价格，选好后点击「购买」。</p></li>
         <li><h3>确认订单并付款</h3><p>填写收件邮箱，核对套餐和应付金额，再按订单提示付款。</p></li>
-        <li><h3>查看开通进度</h3><p>付款后回到原订单，按提示确认充值账号。之后可在「我的订单」查看进度。</p></li>
+        <li><h3>查看开通进度</h3><p>付款后回到原订单，按提示确认充值账号。之后可在<a href="#/" data-action="orders">我的订单</a>查看进度。</p></li>
       </ol>
     </div>
   </section>
@@ -240,7 +240,7 @@
       <h2 id="t-faq">常见问题。</h2>
       <div class="faq">
         <details><summary>要把账号密码给你吗？</summary><p>不用。选择套餐时无需填写账号密码，付款后请回到原订单确认充值账号。</p></details>
-        <details><summary>付款后在哪里继续？</summary><p>从「我的订单」打开刚支付的订单，即可继续办理并查看进度。</p></details>
+        <details><summary>付款后在哪里继续？</summary><p>打开<a href="#/" data-action="orders">我的订单</a>，选择刚支付的订单，即可继续办理并查看进度。</p></details>
         <details><summary>会更换我的 ChatGPT 账号吗？</summary><p>不会。会员开在你自己的账号上，原来的聊天记录和设置都在。</p></details>
         <details><summary>充值没有成功，该怎么办？</summary><p>先在「我的订单」查看进度，按提示处理或申请售后。请求超时不代表充值失败，请不要重复下单。</p></details>
         <details><summary>质保包括什么？</summary><p data-warranty-covered>充值到自己账号的 <span data-warranty-plans>Plus / Pro</span> 订阅享有 30 天质保，从订单显示充值成功时起算。质保订阅本身，不质保封号；多人共享、反向代理、违规使用和主动拒付不在质保范围内。</p><p data-warranty-excluded hidden>当前套餐不支持订阅质保。</p></details>

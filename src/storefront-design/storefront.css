@@ -39,6 +39,9 @@ svg { display: block; }
 .gnav-links { display: flex; align-items: center; gap: 0; flex: 1; justify-content: space-evenly; max-width: 620px; }
 .gnav-links a { padding: 0 8px; line-height: var(--nav-h); }
 .gnav-tools { display: flex; align-items: center; gap: 4px; }
+.gnav .orders-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--blue); color: white; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.orders-btn:hover { background: var(--blue-hover); }
+.orders-btn svg { width: 15px; height: 15px; }
 .icon-btn { width: 36px; height: var(--nav-h); display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
 .icon-btn svg { width: 15px; height: 15px; }
 .menu-btn { display: none; }
