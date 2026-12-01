@@ -545,5 +545,33 @@ body:has(.catalog) #main-content { min-height:calc(100svh - 290px); }
 #storefront-design { isolation: isolate; background: white; min-height: 100vh; }
 html:has(#storefront-design) { scroll-behavior: smooth; scroll-padding-top: 100px; }
 @media (prefers-reduced-motion: reduce) { html:has(#storefront-design) { scroll-behavior: auto; } }
-.design-catalog-dialog { width: min(1050px, calc(100vw - 28px)); max-width: none; max-height: 85dvh; overflow: auto; }
+.design-catalog-dialog {
+  width: min(700px, calc(100vw - 32px));
+  max-width: none;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(20px, 4vw, 36px);
+  border-radius: 24px;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+}
+.design-catalog-dialog [data-slot="dialog-title"] { font-size: clamp(24px, 4vw, 32px); font-weight: 600; letter-spacing: -.035em; }
 .design-catalog-dialog .store-home { width: 100%; margin: 0; }
+.design-catalog-dialog .store-toolbar { margin-bottom: 12px; }
+.design-catalog-dialog .store-search { width: 100%; }
+.design-catalog-dialog .store-search input { height: 46px; border-radius: 14px; background: var(--secondary); font-size: 16px; }
+.design-catalog-dialog .store-category-bar { margin-bottom: 18px; gap: 8px; }
+.design-catalog-dialog .store-categories button[aria-pressed=true], .design-catalog-dialog .store-action { background: #0071e3; color: white; }
+.design-catalog-dialog .store-product-group { display: grid; grid-template-columns: 1fr; gap: 0; margin: 0; }
+.design-catalog-dialog .store-card-enter[data-muse-column] { grid-column: auto; }
+.design-catalog-dialog .store-card-enter { border-top: 1px solid var(--border); }
+.design-catalog-dialog .store-product { padding: 18px 2px; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.design-catalog-dialog .store-product h3 { font-size: 19px; }
+.design-catalog-dialog .store-spec { margin: 3px 0 0; font-size: 13px; }
+.design-catalog-dialog .store-product-bottom { min-height: 34px; padding-top: 8px; }
+.design-catalog-dialog .store-mail-art, .design-catalog-dialog .store-sms-art, .design-catalog-dialog .gemini-contact-art { display: none; }
+.design-catalog-dialog .store-claude-api-card { width: min(100%, 340px); margin: 16px auto; }
+.design-catalog-dialog .store-compact { border: 0; box-shadow: none; padding-inline: 2px; }
+.search-plan-prices { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12px; }
+.search-plan-prices li { display: flex; gap: 5px; }
+.search-plan-prices span { color: var(--muted-foreground); }
