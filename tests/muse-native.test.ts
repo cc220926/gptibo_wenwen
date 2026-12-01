@@ -26,7 +26,7 @@ async function setup(t: Context, paymentProvider = 'zpay', options: { productCod
   const emails: { html: string; text: string }[] = []
   let remote: Record<string, unknown> | null = null
   let remoteStatus = 'succeeded', loseCreate = false, deliveryFails = false, mismatch = false, reject = ''
-  let posted = 0, assigned = 0, mapayStatus = 0
+  let posted = 0, assigned = 0, paymentStatus = 0
   t.mock.method(globalThis, 'fetch', async (input, init) => {
     const url = new URL(String(input)), path = url.pathname.replace(/^\/v1/, ''), headers = new Headers(init?.headers), raw = String(init?.body ?? '')
     if (url.href === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
@@ -46,7 +46,12 @@ async function setup(t: Context, paymentProvider = 'zpay', options: { productCod
         return Response.json({ code: 1, trade_no: 'mapay-fixture-trade', money: (sale / 100).toFixed(2), qrcode: 'https://qr.alipay.com/mapayfixturepayment' })
       }
       assert.equal(url.pathname,'/xpay/epay/api.php')
-      return Response.json({code:1,pid:Number(s.env.MAPAY_PID),type:'alipay',out_trade_no:url.searchParams.get('out_trade_no'),money:(sale / 100).toFixed(2),status:mapayStatus,trade_no:'mapay-fixture-trade'})
+      return Response.json({code:1,pid:Number(s.env.MAPAY_PID),type:'alipay',out_trade_no:url.searchParams.get('out_trade_no'),money:(sale / 100).toFixed(2),status:paymentStatus,trade_no:'mapay-fixture-trade'})
+    }
+    if (url.origin === 'https://zpayz.cn' && url.pathname === '/api.php') {
+      assert.equal(url.searchParams.get('pid'), s.env.ZPAY_PID)
+      assert.equal(url.searchParams.get('key'), s.env.ZPAY_KEY)
+      return Response.json({ code: 1, pid: s.env.ZPAY_PID, type: 'alipay', out_trade_no: url.searchParams.get('out_trade_no'), money: (sale / 100).toFixed(2), status: paymentStatus, trade_no: 'zpay-fixture-trade' })
     }
     if (url.hostname === 'api.resend.com') { emails.push(JSON.parse(raw)); return Response.json({ id: 'muse-mail' }) }
     assert.equal(url.origin, 'https://api.gptibo.com'); assert.equal(init?.redirect, 'manual')
@@ -96,7 +101,7 @@ async function setup(t: Context, paymentProvider = 'zpay', options: { productCod
   const state = (id: string) => s.db.prepare('SELECT * FROM muse_orders WHERE order_id=?').get(id)!
   return { ...s, products, plan, spec, productId, calls, emails, buyer, create, order, pay, read, due, state,
     get posted() { return posted }, get assigned() { return assigned },
-    controls: { paymentStatus: (v: number) => { mapayStatus = v }, lose: (v: boolean) => { loseCreate = v }, deliveryFail: (v: boolean) => { deliveryFails = v }, mismatch: (v: boolean) => { mismatch = v }, status: (v: string) => { remoteStatus = v }, reject: (v: string) => { reject = v }, forget: () => { remote = null } } }
+    controls: { paymentStatus: (v: number) => { paymentStatus = v }, lose: (v: boolean) => { loseCreate = v }, deliveryFail: (v: boolean) => { deliveryFails = v }, mismatch: (v: boolean) => { mismatch = v }, status: (v: string) => { remoteStatus = v }, reject: (v: string) => { reject = v }, forget: () => { remote = null } } }
 }
 
 test('Muse native discovery accepts actual underscore codes; checkout preflight does not purchase or send customer email', async t => {
@@ -341,6 +346,35 @@ test('rotated Muse keys cannot starve current-key paid recovery behind old-key t
 
 
 for (const [code, price, cost, asynchronous] of [['muse_1b_pro', 3500, 800, true], ['muse-account-31b', 6900, 4900, false]] as const) {
+  test(`Muse ${price / 100} CNY uses the ZPAY cashier and fulfills once after a verified receipt`, async t => {
+    const shop = await setup(t, 'zpay', { productCode: code })
+    Object.assign(shop.env, { SERVICE_PAYMENT_PROVIDER: 'mapay', MUSE_PAYMENT_PROVIDER: 'zpay' })
+    const order = await shop.order()
+    const response = await shop.request(`/api/orders/${order.id}/payment`, { action: 'create' }, shop.buyer)
+    assert.equal(response.status, 200)
+    const { payment } = await response.json()
+    assert.equal(payment.provider, 'zpay')
+    const entry = new URL(payment.qr)
+    const amount = (price / 100).toFixed(2)
+    const callback = 'https://shop.example.invalid/api/payments/notify/zpay'
+    assert.equal(entry.origin + entry.pathname, 'https://zpayz.cn/submit.php')
+    assert.equal(entry.searchParams.get('money'), amount)
+    assert.equal(entry.searchParams.get('out_trade_no'), order.id.slice(4))
+    assert.equal(entry.searchParams.get('notify_url'), callback)
+    assert.equal(entry.searchParams.get('sign'), signZpayParams(entry.searchParams, shop.env.ZPAY_KEY!))
+    const notice = new URLSearchParams({ pid: shop.env.ZPAY_PID!, type: 'alipay', out_trade_no: order.id.slice(4), trade_no: 'zpay-fixture-trade', trade_status: 'TRADE_SUCCESS', money: amount, sign_type: 'MD5' })
+    notice.set('sign', signZpayParams(notice, shop.env.ZPAY_KEY!))
+    const notify = () => worker.fetch(new Request(callback + '?' + notice), shop.env)
+    assert.equal((await notify()).status, 400)
+    assert.equal(shop.posted, 0)
+    shop.controls.paymentStatus(1)
+    assert.equal((await notify()).status, 200)
+    assert.equal((await notify()).status, 200)
+    assert.equal(shop.posted, 1)
+    assert.equal(shop.state(order.id).product_code, code)
+    assert.equal((await shop.read(order.id)).delivery.value, content)
+  })
+
   test(`Muse ${price / 100} CNY with Mapay: checkout, confirmed payment, one purchase and private delivery`, async t => {
     const shop = await setup(t, 'mapay', { productCode: code })
     Object.assign(shop.env, { SERVICE_PAYMENT_PROVIDER: 'zpay', MUSE_PAYMENT_PROVIDER: 'mapay', TURNSTILE_ENABLED: 'true', TURNSTILE_HOSTNAMES: 'shop.example.invalid', TURNSTILE_SITE_KEY: 'fixture-turnstile-site', TURNSTILE_SECRET_KEY: 'fixture-turnstile-secret' })

@@ -81,7 +81,7 @@ TURNSTILE_SECRET_KEY= # Private Siteverify secret; production must use Worker Se
 TURNSTILE_HOSTNAMES=localhost,127.0.0.1
 
 # Muse may use a separate cashier; leave checkout flags off until verified.
-MUSE_PAYMENT_PROVIDER="mapay"
+MUSE_PAYMENT_PROVIDER="zpay"
 # Non-Muse GPTibo SKUs allowed for automatic purchase (exact codes, comma-separated).
 # Allow-list in code: codex-sms-once, gpt-plus-account. They use SERVICE_PAYMENT_PROVIDER.
 GPTIBO_SUPPLY_ENABLED=""

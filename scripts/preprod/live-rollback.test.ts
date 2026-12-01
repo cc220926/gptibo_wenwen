@@ -46,6 +46,7 @@ async function productionFixture(t: TestContext) {
   // Audit EVERY provided production variable. Only these explicit isolation
   // substitutions may differ; an unexpected future variable change fails closed.
   const isolationKeys = ['TURNSTILE_HOSTNAMES', 'TURNSTILE_SITE_KEY', 'RECHARGE_NOTIFY_URL', 'PAYMENT_NOTIFY_ORIGIN', 'MAIL_PUBLIC_ORIGIN']
+  if (Object.hasOwn(production, 'STOREFRONT_SEO_ORIGIN')) isolationKeys.push('STOREFRONT_SEO_ORIGIN')
   const assertVariables = () => {
     for (const [key, value] of Object.entries(production)) if (!isolationKeys.includes(key)) assert.equal((env as unknown as Record<string, unknown>)[key], value, key)
     assert.deepEqual(Object.keys(production).filter(k => (env as unknown as Record<string, unknown>)[k] !== production[k]).sort(), isolationKeys.sort())
@@ -54,7 +55,7 @@ async function productionFixture(t: TestContext) {
   assert.equal(env.ORDER_TESTING_ENABLED, 'false'); assert.equal(env.TURNSTILE_ENABLED, 'true')
   assert.equal(env.RECHARGE_CHECKOUT_ENABLED, 'true'); assert.equal(env.SERVICE_CHECKOUT_ENABLED, 'true')
   assert.equal(env.SERVICE_PAYMENT_PROVIDER, 'zpay', 'Rehearsal must be extended if production payment route changes')
-  assert.equal(env.MUSE_PAYMENT_PROVIDER, 'mapay')
+  assert.equal(env.MUSE_PAYMENT_PROVIDER, 'zpay')
   assert.ok(env.GPTIBO_SUPPLY_ENABLED?.split(',').includes('gpt-plus-account'))
   return { ...s, env, production, protectedKeys, assertVariables }
 }

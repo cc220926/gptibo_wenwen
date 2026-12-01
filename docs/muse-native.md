@@ -69,6 +69,10 @@ Cloudflare Workers 不支持 Node 示例使用的 `redirect:error`；适配器�
 
 Worker 版本 `063dcaf6-b20e-4d46-881e-4e149712c0c0`，部署 `5eed1d09-f67f-48cd-b216-18e5fdbe5204`。运行代码仍为 `b92012a`，仅将 `MUSE_CHECKOUT_ENABLED` 改为 `true`。恢复上一版本 `3c5a2880-ebda-482c-9209-13941edd4c90` 可暂停新 Muse 下单和发起付款，不会取消在途订单或恢复已下架的重复规格。已核对线上仅两档可购买、其他目录和绑定不变，未创建真实订单、付款或调用采购接口。
 
+## 2026-12-01 文文站 Muse 切换 ZPAY
+
+将生产变量 `MUSE_PAYMENT_PROVIDER` 设为 `zpay` 后，35 元和 69 元两档新发起的收款均使用 ZPAY 支付宝收银台。已有支付记录继续通过记录中的原渠道和商户查账，包括切换前的码支付订单。供货仍由 Muse 适配器在确认到账后发起。
+
 ## 其他 GPTibo 成品号货源（接码 / ChatGPT 成品号）
 
 2026-11-14 起，同一原生 /v1 适配器还接入两个非 Muse 的 `account_delivery` 商品：`codex-sms-once`（codex 单次接码，当时渠道价 200 分）和 `gpt-plus-account`（ChatGPT Plus 成品号-日区，当时渠道价 5500 分）。目录里的其他商品（Grok、Gemini 等）仍不可见、不可采购。允许列表写在 `worker/muse/client.ts` 的 `GPTIBO_EXTRA_PRODUCTS`。
