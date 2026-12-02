@@ -10,9 +10,10 @@ import { CLAUDE_API_URL } from '@/components/product-catalog'
 import { startEffects, type DesignState } from './effects.js'
 import markup from './storefront.html?raw'
 import css from './storefront.css?raw'
+import grokCss from '@/styles/grok-contact.css?raw'
 
 type Props = {
-  detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean; checkoutEnabled: boolean
+  catalogReady: boolean; detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean; checkoutEnabled: boolean
   name: string; branding: StoreBranding | null; contacts?: SupportContacts; completed?: number; blog?: string
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
 }
@@ -89,6 +90,8 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const links = id === 'chatgpt' ? '[data-chatgpt-link], .gnav-links a:first-child, .gnav-sheet a:first-child, .fcols > div:first-child li:first-child' : '[data-jump="' + id + '"]'
     for (const el of all(links)) el.hidden = !visible
   }
+  const showGrok = props.catalogReady && !props.hidden.includes('grok')
+  for (const el of all('#grok, [data-jump="grok"]')) el.hidden = !showGrok
   const plus = tiers[0]
   const pro = tiers.slice(1).filter(p => p.enabled && p.price !== null)
   const status = subscriptionSaleStatus(props.checkoutEnabled, tiers.some(p => p.enabled))
@@ -173,7 +176,7 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = css
+    style.textContent = css + grokCss
     const surface = document.createElement('div')
     surface.className = 'surface'
     // Only the checked-in template is parsed as markup. Store values are bound as text.
@@ -188,7 +191,7 @@ export function StorefrontDesign(props: Props) {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
-  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled])
+  }, [props.catalogReady, props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled])
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <div ref={host} id="storefront-design" />
 }

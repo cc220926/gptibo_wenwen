@@ -1,0 +1,30 @@
+.grok-contact-cover {
+  display: block;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: #060607;
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+}
+.grok-contact-cover picture, .grok-contact-cover img { display: block; width: 100%; }
+.grok-contact-cover img { height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+.grok-contact-cover span {
+  position: absolute;
+  bottom: 8%;
+  left: 9.7%;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #fff;
+  color: #19191b;
+  font: 600 14px/1.4 system-ui, sans-serif;
+}
+.grok-contact-cover:focus-visible { outline: 3px solid #2997ff; outline-offset: -4px; }
+.store-featured .grok-contact-cover { border-radius: 20px; }
+#grok.grok-contact-cover img { aspect-ratio: 3 / 1; }
+@media (max-width: 734px) {
+  #grok.grok-contact-cover img { aspect-ratio: 2 / 1; }
+}

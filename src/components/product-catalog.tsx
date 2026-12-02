@@ -22,6 +22,7 @@ import { catalogSubscriptionPlans, catalogStartingPrice, formatCatalogPrice, sub
 import { CARD_GROUP, filledCategoryGroups, placeMuseBelowSms, swapGeminiWithCodexCredits, visibleCategoryOptions } from '@/lib/catalog-layout'
 import type { CatalogPlan } from '@/lib/api'
 import '@/styles/storefront-home.css'
+import '@/styles/grok-contact.css'
 
 const categories = [
   { id: 'all', name: '全部商品', icon: LayoutGrid },
@@ -43,7 +44,7 @@ function CatalogSkeleton() {
 
 export const CLAUDE_API_URL = 'https://aisvip1688.com/products/Claude-100'
 
-export function ProductCatalog({ searchView = false, onHelp, onOrders, onNavigate, onGeminiContact, offers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { searchView?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; offers: CatalogPlan[] }) {
+export function ProductCatalog({ searchView = false, onHelp, onOrders, onNavigate, onProductContact, offers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { searchView?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onProductContact?: (product: 'gemini' | 'grok') => void; offers: CatalogPlan[] }) {
   const { t } = useStorefrontI18n()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
@@ -55,7 +56,7 @@ export function ProductCatalog({ searchView = false, onHelp, onOrders, onNavigat
   const serviceCategory = (name: string) => categories.find(c => c.name === name)?.id ?? 'service:' + name
   const categoryOptions = [...categories, ...[...new Set(serviceOffers.map(p => p.category ?? '其他商品'))].filter(name => !categories.some(c => c.name === name)).map(name => ({ id: serviceCategory(name), name, icon: Package }))]
   // Only offer filters that lead somewhere in this store; keep every filter while the catalog loads, and keep the active one.
-  const filled = filledCategoryGroups({ productIds: normalizeProductOrder(productOrder), hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onGeminiContact) })
+  const filled = filledCategoryGroups({ productIds: normalizeProductOrder(productOrder), hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onProductContact) })
   const visibleCategories = visibleCategoryOptions(categoryOptions, filled, category, catalogReady)
   const plans = catalogSubscriptionPlans(offers)
   const subscriptionStatus = catalogReady && subscriptionSaleStatus(checkoutEnabled, plans.some(p => p.enabled))
@@ -63,8 +64,8 @@ export function ProductCatalog({ searchView = false, onHelp, onOrders, onNavigat
   const matches = (group: string, text: string) => (category === 'all' || category === group) && text.toLowerCase().includes(query.trim().toLowerCase())
   const chatgpt = matches(CARD_GROUP.chatgpt, 'ChatGPT Plus Pro')
   const gmail = matches(CARD_GROUP.gmail, 'Gmail 邮箱账号 email accounts 2FA')
-  const upcoming = UPCOMING_PRODUCTS.filter(p => matches(CARD_GROUP[p.id], p.name))
-  const memberships = Object.entries(EMAIL_PRODUCTS).filter(([, p]) => p.productId !== 'gmail' && !(p.productId === 'gemini' && onGeminiContact) && matches(CARD_GROUP[p.productId as 'gemini' | 'duolingo'], p.name + (p.productId === 'duolingo' ? ' Duolingo' : '')))
+  const upcoming = UPCOMING_PRODUCTS.filter(p => !(onProductContact && p.id === 'grok') && matches(CARD_GROUP[p.id], p.name))
+  const memberships = Object.entries(EMAIL_PRODUCTS).filter(([, p]) => p.productId !== 'gmail' && !(p.productId === 'gemini' && onProductContact) && matches(CARD_GROUP[p.productId as 'gemini' | 'duolingo'], p.name + (p.productId === 'duolingo' ? ' Duolingo' : '')))
   const xgift = matches(CARD_GROUP['x-premium'], 'X Premium 推特 Twitter 会员赠送')
   const xOffers = offers.filter(p => p.product_id === 'x-premium')
   const xAvailable = xOffers.some(p => p.enabled)
@@ -88,6 +89,15 @@ export function ProductCatalog({ searchView = false, onHelp, onOrders, onNavigat
     ...upcoming.map(product => ({ id: product.id, compact: true, node: <Button key={product.id} variant="ghost" className="store-compact" onClick={() => { setInterest(product); setInterestOpen(true) }}><ProductMark small productId={product.id} /><span><strong>{product.name}</strong><small>{t('待上架')}</small></span><ChevronRight size={16} /></Button> })),
     { id: 'codex-sms', node: sms && <article className="store-product"><div className="store-product-heading"><h3>Codex 接码</h3><span>{t(smsOffer?.enabled ? '自动交付' : '暂停售卖')}</span></div><p className="store-spec">{t('单次接码 · CDK 兑换')}</p><div className="store-sms-art" aria-hidden="true"><div className="store-sms-card"><div className="store-sms-head"><span className="store-sms-icon"><MessageSquare size={13} /></span><strong>SMS</strong><small>now</small></div><p>Codex verification code</p><div className="store-sms-code">{['3', '8', '6', '2', '9', '4'].map((digit, index) => <span key={index} style={{ animationDelay: `${index * 120}ms` }}>{digit}</span>)}</div></div></div><div className="store-product-bottom"><span className="store-starting-price">{smsOffer ? <>¥{formatCatalogPrice(smsOffer.price_cents / 100)}<small>{t(' / 次')}</small></> : <small>{t(offers.length ? '暂未开放' : '价格加载中')}</small>}</span><a className="store-action" href={storefrontHref('product/codex-sms')} onClick={e => navigate(e, 'product/codex-sms')}>{t('查看商品')}</a></div></article> },
   ]
+  if (onProductContact && matches(CARD_GROUP.grok, 'Grok 会员代充 人工 客服 membership top-up')) {
+    const contactGrok = () => onProductContact('grok')
+    cards.push({ id: 'grok', compact: searchView, node: searchView
+      ? <Button variant="ghost" className="store-compact" aria-haspopup="dialog" onClick={contactGrok}><ProductMark small productId="grok" /><span><strong>{t('Grok 会员代充')}</strong><small>{t('联系客服代充')}</small></span><ChevronRight size={16} /></Button>
+      : <button type="button" className="grok-contact-cover" aria-haspopup="dialog" aria-label={t('联系支持咨询 Grok 会员代充')} onClick={contactGrok}>
+          <picture><source media="(prefers-reduced-motion: reduce)" srcSet="/products/grok-membership.webp" /><img src="/products/grok-membership-motion.webp" alt={t('Grok 会员代充')} width="960" height="640" loading="lazy" /></picture>
+          <span>{t('联系客服代充')}</span>
+        </button> })
+  }
   for (const id of [...new Set(serviceOffers.map(p => p.product_id))]) {
     const variants = serviceOffers.filter(p => p.product_id === id)
     const first = variants[0]
@@ -102,9 +112,9 @@ export function ProductCatalog({ searchView = false, onHelp, onOrders, onNavigat
     const card = cards.find(item => item.id === id)
     return card?.node && !hiddenProductIds.includes(id) ? [card] : []
   })
-  if (onGeminiContact && matches(CARD_GROUP['gemini-contact'], 'Gemini Pro 谷歌 Google 人工交付')) ordered.push({ id: 'gemini-contact', node: <GeminiContactCard onContact={onGeminiContact} /> })
+  if (onProductContact && matches(CARD_GROUP['gemini-contact'], 'Gemini Pro 谷歌 Google 人工交付')) ordered.push({ id: 'gemini-contact', node: <GeminiContactCard onContact={() => onProductContact('gemini')} /> })
   const arranged = swapGeminiWithCodexCredits(placeMuseBelowSms(ordered, serviceOffers.find(isMuseOffer)?.product_id))
-  if (onGeminiContact && matches(CARD_GROUP['claude-api-card'], 'Claude API 中转')) {
+  if (onProductContact && matches(CARD_GROUP['claude-api-card'], 'Claude API 中转')) {
     arranged.splice(2, 0, { id: 'claude-api-card', node: <article id="claude-api-card" className="store-claude-api-card"><a href={CLAUDE_API_URL}><img src="/products/claude-api-original-motion.webp" alt="Claude API 中转" width="576" height="384" loading="lazy" decoding="async" /></a></article> })
   }
   const groups: typeof arranged[] = []
