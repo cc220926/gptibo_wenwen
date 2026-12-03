@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { customerFixture } from './customer-fixture.ts'
 import { sendDueOrderNotifications } from '../worker/order-notifications.ts'
+import { sendDueOpsNotifications } from '../worker/ops-notifications.ts'
 
 const NOW = 1_800_000_000_000
 const SINCE = NOW - 3_600_000
@@ -40,6 +41,45 @@ async function setup(t: Parameters<Parameters<typeof test>[1]>[0]) {
   })
   return {...s,order,attempt,refund,mails}
 }
+
+test('both event notification queues use the time range index and drain tied events across batch limits', async t => {
+  const s = await setup(t)
+  Object.assign(s.env, {
+    OPS_NOTIFICATIONS_SINCE: new Date(SINCE).toISOString(),
+    FEISHU_WEBHOOK_URL: 'https://open.feishu.cn/open-apis/bot/v2/hook/test-hook-0001',
+    WECOM_WEBHOOK_URL: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test-key-0001',
+    OPS_NOTIFY_EMAIL: 'true',
+  })
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ code: 0, errcode: 0, id: 'test-receipt' }))
+  const orderIds = Array.from({ length: 101 }, (_, i) => String(i).padStart(3, '0'))
+  for (const id of [...orderIds].reverse()) s.order(id)
+
+  const prepare = t.mock.method(s.env.INTEREST_DB, 'prepare')
+  await sendDueOrderNotifications(s.env)
+  await sendDueOpsNotifications(s.env)
+  const queries = prepare.mock.calls.map(call => call.arguments[0])
+  prepare.mock.restore()
+
+  // The first pass cuts through three channels for one event at row 200.
+  assert.equal(s.db.prepare('SELECT COUNT(*) AS n FROM order_email_notifications').get()!.n, 100)
+  assert.equal(s.db.prepare('SELECT COUNT(*) AS n FROM ops_notifications').get()!.n, 200)
+  await sendDueOrderNotifications(s.env)
+  await sendDueOpsNotifications(s.env)
+  const mailIds = s.db.prepare('SELECT id FROM order_email_notifications ORDER BY id').all()
+  const opsIds = s.db.prepare('SELECT id FROM ops_notifications ORDER BY id').all()
+  assert.deepEqual(mailIds.map(row => row.id), orderIds.map(id => 'order/event-' + id))
+  const channels = ['email', 'feishu', 'wecom']
+  assert.deepEqual(opsIds.map(row => row.id), orderIds.flatMap(id => channels.map(channel => 'paid/event-' + id + '/' + channel)))
+
+  for (const table of ['order_email_notifications', 'ops_notifications']) {
+    await t.test(table + ' discovery plan', () => {
+      const sql = queries.find(query => query.startsWith('INSERT OR IGNORE INTO ' + table + '(') && query.includes('FROM order_events '))
+      assert.ok(sql, 'the scheduled sender must run the order event discovery query')
+      const plan = s.db.prepare('EXPLAIN QUERY PLAN ' + sql).all().map(row => row.detail).join('\n')
+      assert.match(plan, /SEARCH e USING (?:COVERING )?INDEX order_events_email_discovery \(created_at>\? AND created_at<\?\)/)
+    })
+  }
+})
 
 test('verified payment creates one durable email with safe order recovery link and escaped text', async t => {
   const s = await setup(t); s.order('paid')

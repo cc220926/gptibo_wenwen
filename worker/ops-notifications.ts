@@ -122,10 +122,12 @@ export async function deliver(env: Env, channel: Channel, message: { title: stri
 async function discover(env: Env, channels: Channel[], since: number, now: number) {
   const list = JSON.stringify(channels)
   await env.INTEREST_DB.batch([
+    // SQLite needs the explicit action list to use the partial index from migration 0047.
     env.INTEREST_DB.prepare(`INSERT OR IGNORE INTO ops_notifications(id,channel,kind,order_id,source_id,event_created_at,next_attempt_at)
       SELECT 'paid/'||e.id||'/'||c.value,c.value,'paid',o.id,e.id,e.created_at,?
       FROM order_events e JOIN orders o ON o.id=e.order_id, json_each(?) c
       WHERE e.action='payment-confirmed' AND e.created_at>=? AND e.created_at<=? AND o.mode='live' AND o.is_test=0
+        AND e.action IN ('payment-confirmed','recharge-status','platform-fulfillment-completed')
         AND NOT EXISTS(SELECT 1 FROM ops_notifications n WHERE n.id='paid/'||e.id||'/'||c.value)
       ORDER BY e.created_at,e.id LIMIT 200`).bind(now, list, since, now),
     env.INTEREST_DB.prepare(`INSERT OR IGNORE INTO ops_notifications(id,channel,kind,order_id,source_id,event_created_at,next_attempt_at)

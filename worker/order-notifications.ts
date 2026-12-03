@@ -28,12 +28,14 @@ async function discover(env:Env, since:number, now:number) {
   // Persist a tombstone even for superseded events, so later scans cannot
   // resurrect them. Filtering order creation also prevents historical backfill.
   await env.INTEREST_DB.batch([
+    // The explicit action list matches the partial index in migration 0047.
     env.INTEREST_DB.prepare(`INSERT OR IGNORE INTO order_email_notifications(id,order_id,event_id,attempt_id,kind,event_created_at,next_attempt_at)
       SELECT 'order/'||e.id,o.id,e.id,
         CASE WHEN e.action='recharge-status' THEN (SELECT a.id FROM recharge_redemptions a WHERE a.order_id=o.id AND a.created_at<=e.created_at ORDER BY a.attempt_no DESC LIMIT 1) ELSE NULL END,
         CASE WHEN e.action='payment-confirmed' THEN 'payment' WHEN e.to_status='success' THEN 'recharge_success' ELSE 'recharge_failed' END,e.created_at,?
       FROM order_events e JOIN orders o ON o.id=e.order_id
       WHERE e.created_at>=? AND e.created_at<=? AND o.created_at>=? AND o.mode='live' AND o.is_test=0
+        AND e.action IN ('payment-confirmed','recharge-status','platform-fulfillment-completed')
         AND o.customer_email IS NOT NULL AND o.customer_email<>''
         AND (e.action='payment-confirmed' OR (e.action='recharge-status' AND e.to_status IN ('success','failed')) OR (e.action='platform-fulfillment-completed' AND e.to_status='success'))
         AND NOT EXISTS(SELECT 1 FROM order_email_notifications n WHERE n.id='order/'||e.id)
