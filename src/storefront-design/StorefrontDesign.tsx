@@ -3,7 +3,9 @@ import { catalogSubscriptionPlans, subscriptionSaleStatus } from '@/lib/catalog-
 import { storefrontHref } from '@/lib/storefront-routing'
 import type { CatalogPlan } from '@/lib/api'
 import type { PlanId } from '@/lib/demo-orders'
-import { publicProducts } from '../../shared/public-storefront'
+import { publicProducts, type PublicProduct } from '../../shared/public-storefront'
+import { normalizeProductOrder } from '../../shared/product-order'
+import { UPCOMING_PRODUCTS } from '@/lib/products'
 import type { StoreBranding } from '../../shared/store-branding'
 import type { SupportContacts } from '../../shared/support-contacts'
 import { CLAUDE_API_URL } from '@/components/product-catalog'
@@ -13,26 +15,124 @@ import css from './storefront.css?raw'
 
 type Props = {
   detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean; checkoutEnabled: boolean
-  name: string; branding: StoreBranding | null; contacts?: SupportContacts; completed?: number; blog?: string
+  name: string; branding?: Partial<StoreBranding> | null; contacts?: SupportContacts; completed?: number; blog?: string
+  partner: boolean; productOrder: readonly string[]; helpHref?: string
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
 }
 
 const money = (cents: number) => '¥' + (cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const preview = import.meta.env.DEV && document.documentElement.dataset.designPreview === 'true'
 
-function bindLinks(root: ShadowRoot) {
+function bindLinks(root: ShadowRoot, props: Props) {
   for (const link of root.querySelectorAll<HTMLAnchorElement>('a')) {
     const action = link.dataset.action
     const hash = link.getAttribute('href') ?? ''
     if (link.hasAttribute('data-claude')) link.href = CLAUDE_API_URL
-    else if (action === 'orders' || action?.startsWith('product/')) link.href = storefrontHref(action)
+    else if (action === 'orders' || action?.startsWith('product/')) {
+      link.href = storefrontHref(action)
+      link.dataset.page = action
+    }
     else if (hash.startsWith('#/')) {
       const [page, query] = hash.slice(2).split('?')
       const tier = new URLSearchParams(query).get('plan')
       const section = link.dataset.jump === 'help' ? 'store-help' : link.dataset.jump || link.dataset.scroll
-      link.href = storefrontHref(page ? 'product/' + page : 'store') + (tier ? '#plan-' + tier : section ? '#' + section : '')
+      const route = page ? 'product/' + page : 'store'
+      link.href = storefrontHref(action === 'recover' ? 'orders' : route) + (tier ? '#plan-' + tier : section ? '#' + section : '')
+      link.dataset.page = route
+    } else if (props.partner && hash.startsWith('/help/')) {
+      if (props.helpHref) {
+        const url = new URL(props.helpHref, location.href)
+        url.pathname += hash.slice('/help/'.length)
+        link.href = url.href
+      } else {
+        link.href = storefrontHref('store') + '#store-help'
+        link.dataset.action = 'help'
+      }
     }
   }
+}
+
+function partnerTiles(root: ShadowRoot, products: PublicProduct[], props: Props) {
+  const tiles = root.querySelector<HTMLElement>('.tiles')!
+  const known = new Map<string, HTMLElement>([
+    ['chatgpt', root.getElementById('chatgpt')!],
+    ['codex', root.getElementById('codex')!],
+    ['gpt-plus', root.querySelector<HTMLElement>('.tile-wide')!],
+    ['muse', root.getElementById('muse')!],
+    ['gemini', root.getElementById('gemini')!],
+  ])
+  const ordered = normalizeProductOrder(props.productOrder)
+  const reminders = UPCOMING_PRODUCTS.filter(p => !props.hidden.includes(p.id))
+  const signature = JSON.stringify([products, ordered, reminders, props.checkoutEnabled])
+  if (tiles.dataset.catalog === signature) return
+  tiles.dataset.catalog = signature
+
+  const cards = new Map<string, HTMLElement>()
+  for (const product of products) {
+    const id = product.path.slice('/product/'.length)
+    const group = id === 'codex-sms' || id === 'codex-credits' ? 'codex' : id
+    const existing = known.get(group)
+    if (existing) {
+      cards.set(product.id, existing)
+      continue
+    }
+    const tile = document.createElement('section')
+    tile.className = 'tile tile-mist tile-half catalog-tile'
+    const title = document.createElement('h2')
+    title.textContent = product.name
+    const summary = document.createElement('p')
+    summary.className = 'fine'
+    const enabled = product.offers.filter(offer => offer.enabled)
+    const prices = (enabled.length ? enabled : product.offers).map(offer => offer.price_cents)
+    const status = subscriptionSaleStatus(props.checkoutEnabled, enabled.length > 0)
+    summary.textContent = money(Math.min(...prices)) + (new Set(prices).size > 1 ? ' 起' : '') + (status ? ' · ' + status : '')
+    const actions = document.createElement('div')
+    actions.className = 'ctas'
+    const link = document.createElement('a')
+    link.className = 'pill pill-m'
+    link.href = storefrontHref('product/' + id)
+    link.dataset.page = 'product/' + id
+    link.textContent = '查看商品'
+    actions.append(link)
+    tile.append(title, summary, actions)
+    cards.set(product.id, tile)
+  }
+  for (const product of reminders) {
+    const tile = document.createElement('section')
+    tile.className = 'tile tile-mist tile-half catalog-tile'
+    tile.id = product.id
+    const title = document.createElement('h2')
+    title.textContent = product.name
+    const actions = document.createElement('div')
+    actions.className = 'ctas'
+    const button = document.createElement('button')
+    button.className = 'pill pill-m pill-ghost'
+    button.type = 'button'
+    button.dataset.action = 'interest:' + product.id
+    button.textContent = '登记上线提醒'
+    actions.append(button)
+    tile.append(title, actions)
+    cards.set(product.id, tile)
+  }
+  const active = new Set([...ordered, ...cards.keys()].flatMap(id => cards.get(id) ?? []))
+  const footerTile = root.querySelector<HTMLElement>('[aria-labelledby=t-orders]')!
+  for (const link of root.querySelectorAll<HTMLElement>('[data-jump=claude], [data-jump=gemini]')) {
+    link.hidden = !cards.has(link.dataset.jump!)
+  }
+  const visibleTiles = [...active, footerTile]
+  let half: HTMLElement | undefined
+  for (const tile of visibleTiles) {
+    tile.classList.remove('unpaired-tile')
+    if (!tile.classList.contains('tile-half')) {
+      half?.classList.add('unpaired-tile')
+      half = undefined
+    } else {
+      half = half ? undefined : tile
+    }
+  }
+  half?.classList.add('unpaired-tile')
+  // Keep shared sections in the DOM for the effects and delegate navigation from the same root.
+  tiles.replaceChildren(...visibleTiles, ...[...known.values()].filter(tile => !active.has(tile)))
 }
 
 function renderData(root: ShadowRoot, props: Props, state: DesignState) {
@@ -45,12 +145,13 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     return offers.filter(p => p.enabled).sort((a,b) => a.price_cents - b.price_cents)
   }
   const chat = product('chatgpt')
-  const subscriptionOffers = props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted)
+  const subscriptionOffers = props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted && !props.hidden.includes('chatgpt'))
   const tiers = catalogSubscriptionPlans(subscriptionOffers)
   one('.proto-note').hidden = !preview
   for (const node of all('[data-shop]')) node.textContent = props.name
   one('.gnav-logo').setAttribute('aria-label', props.name + ' 首页')
-  const { headline, description, logo } = props.branding ?? {}
+  const { headline, description } = props.branding ?? {}
+  const logo = props.branding?.logo || (props.partner ? '/brands/shop.svg' : '')
   const title = one('[data-headline]')
   title.textContent = headline || ''
   title.hidden = !headline
@@ -69,6 +170,13 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   for (const node of all('[data-wechat]')) node.textContent = state.wechat
   one('[data-contact=wechat]').textContent = '微信 ' + (state.wechat || '—')
   one('[data-contact=qq]').textContent = 'QQ ' + (props.contacts?.qq || '—')
+  if (props.partner) {
+    one('[data-contact=wechat]').hidden = !state.wechat
+    one('[data-contact=qq]').hidden = !props.contacts?.qq
+    const supportLink = one<HTMLAnchorElement>('.ask a')
+    supportLink.firstChild!.textContent = state.wechat ? '复制客服微信 ' : '联系支持'
+    one('.wx button').textContent = state.wechat ? '复制微信号' : '联系支持'
+  }
   for (const link of all<HTMLAnchorElement>('[data-blog]')) {
     link.hidden = !props.blog
     if (props.blog) link.href = props.blog
@@ -83,6 +191,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   }
   one('.trust-head').hidden = count === undefined
   one('.buy-head .side').hidden = count === undefined
+  one('.trust').hidden = props.partner && !chat
   for (const id of ['chatgpt','muse','codex']) {
     const visible = id === 'codex' ? product('codex-credits') || product('codex-sms') : product(id)
     one('#' + id).hidden = !visible
@@ -96,7 +205,8 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   one('#chatgpt .fine').textContent = status || [
     plus.enabled ? 'Plus ' + state.prices.plus + ' / 月' : '',
     pro.length ? 'Pro ' + money(Math.min(...pro.map(p => p.price!)) * 100) + ' / 月起' : '',
-  ].filter(Boolean).join('，') + '。多数 3 分钟到账，不用交密码。'
+  ].filter(Boolean).join('，') + (props.partner ? '。开通进度可在订单中查看。' : '。多数 3 分钟到账，不用交密码。')
+  if (props.partner) one('.plan-stage').classList.toggle('single-plan', subscriptionOffers.length === 1)
   for (const tier of tiers) {
     const price = state.prices[tier.id] ?? '—'
     const tierStatus = subscriptionSaleStatus(props.checkoutEnabled, tier.enabled)
@@ -109,7 +219,14 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     galleryPrice.querySelector('small')!.textContent = period
     option.querySelector('.p')!.firstChild!.textContent = price
     option.querySelector('.p small')!.textContent = ' ' + period
-    one('.lineup a[href$="#plan-' + tier.id + '"] em').textContent = price + period
+    const shortcut = one('.lineup a[href$="#plan-' + tier.id + '"]')
+    shortcut.querySelector('em')!.textContent = price + period
+    if (props.partner) {
+      const missing = !Object.hasOwn(state.prices, tier.id)
+      option.hidden = missing
+      shortcut.hidden = missing
+      one('.hero .card[data-plan="' + tier.id + '"]').hidden = missing
+    }
   }
   for (const button of all<HTMLButtonElement>('[data-buy]')) button.disabled = !props.canBuy
   const offer = subscriptionOffers.find(p => p.id === props.selected)
@@ -161,12 +278,26 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   smsTile.querySelector('.rows b')!.textContent = sms ? money(sms.price_cents) : '暂停售卖'
   const muse = available('muse')
   one('#muse .fine').textContent = muse.length ? money(muse[0].price_cents) + ' 起。' + muse.map(p => p.name.replace(/^Muse\s*/i,'').split(' · ')[0] + ' ' + money(p.price_cents)).join('，') + '。' : '暂停售卖'
+  if (props.partner) {
+    const gemini = product('gemini')
+    one('#gemini').hidden = !gemini
+    if (gemini) {
+      const offer = available('gemini')[0] ?? gemini.offers[0]
+      const status = subscriptionSaleStatus(props.checkoutEnabled, Boolean(offer.enabled))
+      one('#gemini .fine').textContent = money(offer.price_cents) + (status ? ' · ' + status : '')
+    }
+    one('#term').hidden = !credits
+    one('#codex .sub').textContent = credits && product('codex-sms') ? '点数直充到账，接码按次购买。'
+      : credits ? '一次性点数包，充到你自己的账号。' : '接码按次购买，付款后发放 CDK。'
+    one('.chiclet[data-jump=codex] small').textContent = credits && product('codex-sms') ? '点数 · 接码' : credits ? '点数' : '接码'
+    partnerTiles(root, products, props)
+  }
 }
 
 export function StorefrontDesign(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const active = useRef<ReturnType<typeof startEffects> | null>(null)
-  const prices = Object.fromEntries(props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted).map(p => [p.id, money(p.price_cents)]))
+  const prices = Object.fromEntries(props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted && !props.hidden.includes('chatgpt')).map(p => [p.id, money(p.price_cents)]))
   const state = { ...props, prices, wechat: props.contacts?.wechat ?? '' }
   const latest = useRef({ props, state })
   useLayoutEffect(() => { latest.current = { props, state } })
@@ -175,11 +306,19 @@ export function StorefrontDesign(props: Props) {
     const style = document.createElement('style')
     style.textContent = css
     const surface = document.createElement('div')
-    surface.className = 'surface'
+    surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'
     // Only the checked-in template is parsed as markup. Store values are bound as text.
-    surface.innerHTML = markup
+    const template = document.createElement('template')
+    template.innerHTML = markup
+    if (latest.current.props.partner) {
+      template.content.querySelectorAll('[data-platform-only]').forEach(node => node.remove())
+      template.content.querySelectorAll<HTMLElement>('[data-partner-label]').forEach(node => {
+        node.textContent = node.dataset.partnerLabel!
+      })
+    }
+    surface.append(template.content)
     root.replaceChildren(style, surface)
-    bindLinks(root)
+    bindLinks(root, latest.current.props)
     renderData(root, latest.current.props, latest.current.state)
     active.current = startEffects(root, () => latest.current.state)
     return () => { active.current?.dispose(); active.current = null; root.replaceChildren() }
@@ -188,7 +327,7 @@ export function StorefrontDesign(props: Props) {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
-  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled])
+  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder])
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <div ref={host} id="storefront-design" />
 }

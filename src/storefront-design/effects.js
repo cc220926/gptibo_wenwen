@@ -104,7 +104,8 @@ export function startEffects(root, get) {
     $('#crumb').textContent = detail ? 'ChatGPT' : '商店'
     if (detail) {
       const tier = location.hash.slice(1).replace(/^plan-/, '')
-      const selected = Object.prototype.hasOwnProperty.call(PLANS, tier) ? tier : state.selected
+      const found = Object.hasOwn(PLANS, tier) && (!state.partner || Object.hasOwn(state.prices, tier))
+      const selected = found ? tier : state.selected
       if (selected !== state.selected) state.select(selected)
       setPlan(selected)
     }
@@ -118,7 +119,7 @@ export function startEffects(root, get) {
   on(root, 'click', event => {
     const el = event.target.closest('a,button')
     if (!el) {
-      if (event.target.closest('#claude')) root.querySelector('[data-claude]').click()
+      if (event.target.closest('#claude')) $('[data-claude]')?.click()
       return
     }
     if (el === menuButton) {
@@ -149,15 +150,13 @@ export function startEffects(root, get) {
     }
     if (el.dataset.scrollBy) { $('#why').scrollBy({ left: Number(el.dataset.scrollBy) * 320, behavior: reduced() ? 'instant' : 'smooth' }); return }
     const target = el.dataset.jump || el.dataset.scroll
-    if (el.tagName === 'A' && el.origin === location.origin && !el.target && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-      const detail = el.pathname === '/product/chatgpt'
-      if (detail || el.pathname === '/') {
-        event.preventDefault()
-        if (target && el.pathname === location.pathname) { scrollTo(target); return }
-        const samePage = get().detail === detail
-        get().navigate(detail ? 'product/chatgpt' : 'store', el.hash)
-        if (samePage) { present(); if (!el.hash) window.scrollTo({ top: 0, behavior: reduced() ? 'instant' : 'smooth' }) }
-      }
+    if (el.tagName === 'A' && el.dataset.page && el.origin === location.origin && !el.target && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault()
+      const page = el.dataset.page
+      const samePage = page === (get().detail ? 'product/chatgpt' : 'store')
+      if (target && samePage) { scrollTo(target); return }
+      get().navigate(page, el.hash)
+      if (samePage) { present(); if (!el.hash) window.scrollTo({ top: 0, behavior: reduced() ? 'instant' : 'smooth' }) }
     }
     if (el.tagName === 'BUTTON' && el.dataset.action === 'orders') get().action('orders')
   })

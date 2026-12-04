@@ -1,6 +1,6 @@
 import type { PlanId } from '@/lib/demo-orders'
 export type DesignState = {
-  detail: boolean; selected: PlanId; prices: Record<string, string>
+  detail: boolean; partner: boolean; selected: PlanId; prices: Record<string, string>
   wechat: string; navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
 }
 export function startEffects(root: ShadowRoot, get: () => DesignState): {

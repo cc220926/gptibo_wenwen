@@ -6,6 +6,7 @@ import '@/styles/service-product.css'
 import { isGptAccountOffer, isMuseOffer, serviceProductRoute } from '../../shared/service-presentation'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import { normalizeProductOrder } from '../../shared/product-order'
+import { publicProducts } from '../../shared/public-storefront'
 import { XPremiumScene } from './x-premium'
 import { MembershipScene } from './membership-scene'
 import { EMAIL_PRODUCTS } from '../../shared/email-products'
@@ -43,7 +44,7 @@ function CatalogSkeleton() {
 
 export const CLAUDE_API_URL = 'https://aisvip1688.com/products/Claude-100'
 
-export function ProductCatalog({ searchView = false, onHelp, onOrders, onNavigate, onGeminiContact, offers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { searchView?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; offers: CatalogPlan[] }) {
+export function ProductCatalog({ searchView = false, onlyCatalogOffers = false, onHelp, onOrders, onNavigate, onGeminiContact, offers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { searchView?: boolean; onlyCatalogOffers?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; offers: CatalogPlan[] }) {
   const { t } = useStorefrontI18n()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
@@ -55,9 +56,15 @@ export function ProductCatalog({ searchView = false, onHelp, onOrders, onNavigat
   const serviceCategory = (name: string) => categories.find(c => c.name === name)?.id ?? 'service:' + name
   const categoryOptions = [...categories, ...[...new Set(serviceOffers.map(p => p.category ?? '其他商品'))].filter(name => !categories.some(c => c.name === name)).map(name => ({ id: serviceCategory(name), name, icon: Package }))]
   // Only offer filters that lead somewhere in this store; keep every filter while the catalog loads, and keep the active one.
-  const filled = filledCategoryGroups({ productIds: normalizeProductOrder(productOrder), hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onGeminiContact) })
+  const productIds = normalizeProductOrder(productOrder)
+  const scopedProducts = onlyCatalogOffers
+    ? new Set([...publicProducts({ plans: offers, hiddenProductIds }).map(p => p.id), ...UPCOMING_PRODUCTS.map(p => p.id)])
+    : undefined
+  const orderedIds = scopedProducts ? productIds.filter(id => scopedProducts.has(id)) : productIds
+  const filled = filledCategoryGroups({ productIds: orderedIds, hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onGeminiContact) })
   const visibleCategories = visibleCategoryOptions(categoryOptions, filled, category, catalogReady)
-  const plans = catalogSubscriptionPlans(offers)
+  const subscriptionPlans = catalogSubscriptionPlans(offers)
+  const plans = onlyCatalogOffers ? subscriptionPlans.filter(plan => plan.price !== null) : subscriptionPlans
   const subscriptionStatus = catalogReady && subscriptionSaleStatus(checkoutEnabled, plans.some(p => p.enabled))
   const startingPrice = catalogStartingPrice(offers)
   const matches = (group: string, text: string) => (category === 'all' || category === group) && text.toLowerCase().includes(query.trim().toLowerCase())
@@ -98,7 +105,7 @@ export function ProductCatalog({ searchView = false, onHelp, onOrders, onNavigat
     const minimum = Math.min(...(available.length ? available : variants).map(p => p.price_cents))
     cards.push({ id, node: <article className="store-product"><div className="store-product-heading"><h3>{first.product_name}</h3>{!available.length && <span>暂不可购买</span>}</div><p className="store-spec">{first.category} · {variants.some(p => p.delivery_type === 'stock' || p.delivery_provider === 'muse') ? '自动交付' : '联系客服交付'}</p>{!searchView && artwork}<div className="store-product-bottom"><span className="store-starting-price">¥{(minimum / 100).toFixed(2)}<small> 起</small></span><a className="store-detail-link" href={storefrontHref(route)} onClick={e => navigate(e, route)}>查看商品<ChevronRight size={15} /></a></div></article> })
   }
-  const ordered = [...normalizeProductOrder(productOrder), ...new Set(serviceOffers.map(p => p.product_id))].flatMap(id => {
+  const ordered = [...orderedIds, ...new Set(serviceOffers.map(p => p.product_id))].flatMap(id => {
     const card = cards.find(item => item.id === id)
     return card?.node && !hiddenProductIds.includes(id) ? [card] : []
   })

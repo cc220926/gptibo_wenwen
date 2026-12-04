@@ -104,6 +104,19 @@ svg { display: block; }
 .tile-half .pill-m { font-size: 14px; padding: 8px 16px; min-height: 36px; }
 .tile-half .more { font-size: 14px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.partner-surface .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.partner-surface :is(.tile-full, .tile-wide, .unpaired-tile) { grid-column: 1 / -1; }
+.surface:not(.partner-surface) .partner-only { display: none; }
+.catalog-tile { min-height: 260px; padding-bottom: 42px; }
+.partner-surface .codex-pair:has(.codex-item[hidden]) { grid-template-columns: minmax(0, 440px); justify-content: center; }
+.partner-surface .lineup { display: flex; flex-wrap: wrap; }
+.partner-surface .lineup a { flex: 0 1 168px; }
+.partner-surface .single-plan .card { --x0: 0px; --x1: 0px; --z0: 0px; }
+.partner-surface .single-plan .card .tier { opacity: 1; }
+@media (max-width: 760px) {
+  .partner-surface .tiles { grid-template-columns: minmax(0, 1fr); }
+  .partner-surface .lineup a { flex: 0 1 140px; }
+}
 
 /* hero: the plan card is the one memorable thing on the page */
 .hero { padding-top: 64px; }
