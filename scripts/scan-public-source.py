@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 PUBLIC_HOSTS = {
-    'api.cloudflare.com', 'challenges.cloudflare.com', 'developers.cloudflare.com',
+    'api.cloudflare.com', 'cloudflare-dns.com', 'challenges.cloudflare.com', 'developers.cloudflare.com',
     'api.resend.com', 'api.telegram.org', 'open.feishu.cn', 't.me',
     'qyapi.weixin.qq.com', 'sctapi.ftqq.com', 'push.ft07.com', 'open.larksuite.com',
     'openapi.alipay.com', 'openapi-sandbox.dl.alipaydev.com', 'qr.alipay.com',

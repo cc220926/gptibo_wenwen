@@ -17,6 +17,7 @@ import { adminRefunds, customerRefunds } from './refunds.ts'
 import { change, getOrder, settle, settleDue, type Order, type Status } from './order-state.ts'
 import { ApiError, body, cookie, hash, json, randomToken, readCookie, type Env, type Value } from './platform.ts'
 import { authRoute, requireAdmin } from './admin-auth.ts'
+import type { BoundPartner } from './partner-domain.ts'
 import { emailValue, mailConfigured, partnerAuth } from './partner-auth.ts'
 import { adminPartnerRoutes, partnerCatalog, partnerRoutes, resolvePartner } from './partners.ts'
 import { paymentAction, reconcilePayments } from './payments/service.ts'
@@ -77,7 +78,7 @@ function requiredNote(data: Record<string, unknown>) {
   return data.note.trim()
 }
 
-export async function commerce(request: Request, env: Env): Promise<Response> {
+export async function commerce(request: Request, env: Env, domainPartner?: BoundPartner): Promise<Response> {
   try {
     const url = new URL(request.url); const path = url.pathname; const method = request.method
     // Public widget configuration is available before buyer initialization.
@@ -112,7 +113,7 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
     }
     if (path === '/api/catalog' && method === 'GET') {
       const started = performance.now()
-      const partner = await resolvePartner(env, url.searchParams.get('partner'))
+      const partner = domainPartner ?? await resolvePartner(env, url.searchParams.get('partner'))
       const live = supplierCheckoutEnabled(env)
       const testing = env.ORDER_TESTING_ENABLED === 'true'
       const email = emailCheckoutEnabled(env), gmail = gmailCheckoutEnabled(env), delivery_supplier = delivery_supplierCheckoutEnabled(env)
@@ -144,16 +145,29 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
       return json({ ok: true }, 200, { 'Set-Cookie': cookie(request, 'buyer', token, 365 * 86400) })
     }
     if (!path.startsWith('/api/orders')) throw new ApiError('未找到接口。', 404)
-    const recovery = await recoveryRoutes(request, env, path)
+    const buyerEnv = domainPartner && env.PARTNER_AUTH_SECRET ? {
+      ...env, PARTNER_AUTH_SECRET: await hash(env.PARTNER_AUTH_SECRET + ':domain:' + domainPartner.id + ':' + url.hostname),
+    } : env
+    const recovery = await recoveryRoutes(request, buyerEnv, path, domainPartner?.id)
     if (recovery) return recovery
-    const { ownerHash, email: recoveredEmail } = await buyerAccess(request, env)
+    const buyer = await buyerAccess(request, buyerEnv)
+    const ownerHash = domainPartner ? await hash(domainPartner.id + url.origin + buyer.ownerHash) : buyer.ownerHash
+    const recoveredEmail = buyer.email
     if (path === '/api/orders/xgift/eligibility' && method === 'POST') {
       const data = await body(request)
       if (!(await env.INTEREST_LIMITER.limit({ key: 'xgift-check:' + await hash(request.headers.get('CF-Connecting-IP') ?? ownerHash) })).success) throw new ApiError('检测较频繁，请稍后再试。', 429)
       return json(await preflightXGift(env, ownerHash, data))
     }
     if (path === '/api/orders' && method === 'GET') {
-      const rows = (await env.INTEREST_DB.prepare('SELECT * FROM orders WHERE is_test=0 AND (owner_hash = ? OR customer_email = ?) ORDER BY created_at DESC LIMIT 100').bind(ownerHash, recoveredEmail).all<Order>()).results
+      // Order polls must seek by buyer/email even when a tenant has many orders.
+      const db = env.INTEREST_DB
+      const inStore = 'is_test=0 AND partner_id=? AND storefront_hostname=?'
+      const listing = domainPartner
+        ? db.prepare(`SELECT * FROM orders INDEXED BY orders_owner_created WHERE owner_hash=? AND ${inStore}
+            UNION ALL SELECT * FROM orders INDEXED BY orders_customer_email WHERE customer_email=? AND owner_hash<>? AND ${inStore}
+            ORDER BY created_at DESC LIMIT 100`).bind(ownerHash, domainPartner.id, url.hostname, recoveredEmail, ownerHash, domainPartner.id, url.hostname)
+        : db.prepare('SELECT * FROM orders WHERE is_test=0 AND (owner_hash = ? OR customer_email = ?) ORDER BY created_at DESC LIMIT 100').bind(ownerHash, recoveredEmail)
+      const rows = (await listing.all<Order>()).results
       let synced = 0, dispatched = 0
       const syncErrors = new Set<string>()
       const settled = await Promise.all(rows.map(async row => {
@@ -176,7 +190,8 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
       if (!(await env.INTEREST_LIMITER.limit({ key: rateKey })).success) throw new ApiError('创建订单较频繁，请稍后再试。', 429)
       if (typeof data.plan !== 'string' || typeof data.key !== 'string' || !/^[a-f0-9-]{36}$/.test(data.key)) throw new ApiError('商品或请求编号无效。')
       const email = emailValue(data.email)
-      const partner = await resolvePartner(env, data.partner)
+      if (domainPartner && ((data.partner != null && data.partner !== domainPartner.slug) || !(isXGiftPlan(data.plan) || isDeliverySupplierPlan(data.plan)))) throw new ApiError('该商品或商店暂不可用。', 409)
+      const partner = domainPartner ?? await resolvePartner(env, data.partner)
       const existing = await env.INTEREST_DB.prepare('SELECT * FROM orders WHERE owner_hash=? AND idempotency_key=?').bind(ownerHash, data.key).first<Order>()
       if (existing) {
         if (existing.customer_email !== email || existing.plan !== data.plan || existing.partner_id !== (partner?.id ?? null)) throw new ApiError('请求编号已被另一套餐或商店使用。', 409)
@@ -205,12 +220,13 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
       const gmail = plan.id === 'gmail-account' ? await gmailSnapshot(env, price, offer?.cost_cents, plan.delivery_instructions) : null
       const xgift = isXGiftPlan(plan.id) ? await xgiftSnapshot(env, ownerHash, data) : null
       const id = 'YMX-' + crypto.randomUUID().replaceAll('-', '').toUpperCase(); const eventId = crypto.randomUUID(); const now = Date.now()
+      const boundAtInsert = domainPartner ? " AND EXISTS(SELECT 1 FROM partner_domain_pilot d WHERE d.partner_id=p.id AND d.hostname=? AND d.challenge=? AND d.state='active')" : ''
       await env.INTEREST_DB.batch([
-        partner && offer ? env.INTEREST_DB.prepare("INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,status,created_at,updated_at,last_event_id,customer_email,partner_id,partner_name,cost_cents) SELECT ?,?,?,c.id,c.name,pp.price_cents,'pending',?,?,?,?,p.id,p.name,pp.cost_cents FROM catalog_plans c JOIN partner_prices pp ON pp.plan=c.id JOIN partners p ON p.id=pp.partner_id WHERE c.id=? AND c.enabled=1 AND c.version=? AND pp.version=? AND p.id=? AND p.active=1 AND p.version=? AND c.partner_enabled=1 AND c.product_id IN (SELECT value FROM json_each(?)) AND NOT EXISTS(SELECT 1 FROM platform_product_visibility v,json_each(v.hidden_product_ids) h WHERE v.id=1 AND h.value=c.product_id) AND NOT EXISTS(SELECT 1 FROM partner_product_order po,json_each(po.hidden_product_ids) h WHERE po.partner_id=p.id AND h.value=c.product_id) ON CONFLICT(owner_hash,idempotency_key) DO NOTHING")
-          .bind(id, ownerHash, data.key, now, now, eventId, email, plan.id, plan.version, offer.version, partner.id, partner.version, JSON.stringify(partnerProductIds(env)))
+        partner && offer ? env.INTEREST_DB.prepare("INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,status,created_at,updated_at,last_event_id,customer_email,partner_id,partner_name,cost_cents) SELECT ?,?,?,c.id,c.name,pp.price_cents,'pending',?,?,?,?,p.id,p.name,pp.cost_cents FROM catalog_plans c JOIN partner_prices pp ON pp.plan=c.id JOIN partners p ON p.id=pp.partner_id WHERE c.id=? AND c.enabled=1 AND c.version=? AND pp.version=? AND p.id=? AND p.active=1 AND p.version=? AND c.partner_enabled=1 AND c.product_id IN (SELECT value FROM json_each(?)) AND NOT EXISTS(SELECT 1 FROM platform_product_visibility v,json_each(v.hidden_product_ids) h WHERE v.id=1 AND h.value=c.product_id) AND NOT EXISTS(SELECT 1 FROM partner_product_order po,json_each(po.hidden_product_ids) h WHERE po.partner_id=p.id AND h.value=c.product_id)" + boundAtInsert + " ON CONFLICT(owner_hash,idempotency_key) DO NOTHING")
+          .bind(id, ownerHash, data.key, now, now, eventId, email, plan.id, plan.version, offer.version, partner.id, partner.version, JSON.stringify(partnerProductIds(env)), ...(domainPartner ? [url.hostname, domainPartner.bindingChallenge] : []))
         : env.INTEREST_DB.prepare("INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,status,created_at,updated_at,last_event_id,customer_email) SELECT ?,?,?,c.id,c.name,c.price_cents,'pending',?,?,?,? FROM catalog_plans c WHERE c.id=? AND c.enabled=1 AND c.version=? AND NOT EXISTS(SELECT 1 FROM platform_product_visibility v,json_each(v.hidden_product_ids) h WHERE v.id=1 AND h.value=c.product_id) ON CONFLICT(owner_hash,idempotency_key) DO NOTHING")
           .bind(id, ownerHash, data.key, now, now, eventId, email, plan.id, plan.version),
-        env.INTEREST_DB.prepare('UPDATE orders SET purchase_note=(SELECT purchase_note FROM catalog_plans WHERE id=orders.plan) WHERE id=?').bind(id),
+        env.INTEREST_DB.prepare('UPDATE orders SET ' + (domainPartner ? 'storefront_hostname=?,' : '') + 'purchase_note=(SELECT purchase_note FROM catalog_plans WHERE id=orders.plan) WHERE id=?').bind(...(domainPartner ? [url.hostname] : []), id),
         ...(live ? [env.INTEREST_DB.prepare("UPDATE orders SET mode='live' WHERE id=? AND payment_status='unpaid'").bind(id)] : []),
         ...(xgift ? [await xgiftSnapshotStatement(env, id, xgift)] : []),
         ...(snapshot ? [snapshotStatement(env, id, snapshot, price)] : []),
@@ -226,6 +242,7 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
     const match = path.match(/^\/api\/orders\/([A-Z0-9-]+)(\/demo-actions|\/refunds|\/payment|\/fulfillment)?$/)
     if (match) {
       let o = await getOrder(env, match[1], ownerHash, recoveredEmail)
+      if (domainPartner && (o.partner_id !== domainPartner.id || o.storefront_hostname !== url.hostname)) throw new ApiError('未找到本店订单。', 404)
       if (match[2] === '/payment') {
         if (o.mode === 'live' && !o.is_test && await findRechargeOrder(env, o.id)) throw new ApiError('请使用订单付款入口和刷新进度。', 409)
         return await paymentAction(request, env, o)

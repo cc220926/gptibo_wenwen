@@ -1,3 +1,4 @@
+import { CustomDomain } from './CustomDomain'
 import TicketWorkspace, { TicketCreator, TicketDetail } from '@/components/ticket-workspace'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
 import { StoresWorkspace } from './StoresWorkspace'
@@ -480,6 +481,7 @@ function Workspace({
             </div>
             <WorkspaceTabs label="商店管理" items={[
               { value: 'products', label: '商品管理', content: <ProductManagement endpoint={prefix + '/product-order'} plans={data.plans} readOnly={Boolean(preview)} disabled={loading || Boolean(error)} onSaved={saved} storeUrl={url} /> },
+              ...(data.capabilities.customDomain && !preview ? [{ value: 'domain', label: '自定义域名', content: <CustomDomain prefix={prefix} polling={false} /> }] : []),
               { value: 'contacts', label: '联系方式', content: <SupportContactsPanel endpoint={prefix + '/support-contacts'} revision={revision} title="联系方式" description="客户在你的专属商店点击“联系支持”时显示。" readOnly={Boolean(preview)} /> },
               { value: 'announcement', label: '商店公告', content: <AnnouncementSettingsPanel endpoint={prefix + '/announcement'} revision={revision} readOnly={Boolean(preview)} /> },
             ]} />

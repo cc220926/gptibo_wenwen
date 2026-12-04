@@ -1,3 +1,4 @@
+import { partnerDomain, pilotAvailable } from './partner-domain.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { partnerProductIds, partnerExcludedProducts } from './partner-product-policy.ts'
 import { handlePayout } from './payout-transfer.ts'
@@ -70,7 +71,7 @@ export async function partnerDashboard(env: Env, p: Partner) {
   const totals = await env.INTEREST_DB.prepare("SELECT COALESCE(SUM(CASE WHEN status='pending' THEN amount_cents ELSE 0 END),0) pending,COALESCE(SUM(CASE WHEN status='paid' THEN amount_cents ELSE 0 END),0) paid FROM partner_payouts WHERE partner_id=?").bind(p.id).first()
   const lastPayout = await env.INTEREST_DB.prepare('SELECT MAX(created_at) created_at FROM partner_payouts WHERE partner_id=? AND cooldown_exempt=0').bind(p.id).first<{created_at:number|null}>()
   const nextPayoutAt = lastPayout?.created_at == null ? null : lastPayout.created_at + PAYOUT_COOLDOWN_MS
-  return { partner: p, plans, payoutAccount: await payoutAccount(env, p.id) ?? { phone: '', name: '', version: 0 }, capabilities: { multiStore: false, tickets: false, notifications: false }, stats: { ...stats, available: Math.max(0,(stats?.available ?? 0)-(debts?.amount ?? 0)), debt: debts?.amount ?? 0, withdrawalHeld: Boolean(held?.n), minimum: MIN_PAYOUT_CENTS, nextPayoutAt, payoutCoolingDown: nextPayoutAt !== null && Date.now() < nextPayoutAt }, payouts, totals, mailReady: mailConfigured(env) }
+  return { partner: p, plans, payoutAccount: await payoutAccount(env, p.id) ?? { phone: '', name: '', version: 0 }, capabilities: { ...(pilotAvailable(env, p.id) ? { customDomain: true } : {}), multiStore: false, tickets: false, notifications: false }, stats: { ...stats, available: Math.max(0,(stats?.available ?? 0)-(debts?.amount ?? 0)), debt: debts?.amount ?? 0, withdrawalHeld: Boolean(held?.n), minimum: MIN_PAYOUT_CENTS, nextPayoutAt, payoutCoolingDown: nextPayoutAt !== null && Date.now() < nextPayoutAt }, payouts, totals, mailReady: mailConfigured(env) }
 }
 async function orders(env: Env, id: string, url: URL, orderId?: string) {
   if (!orderId) await settleDue(env, id)
@@ -114,6 +115,7 @@ async function orders(env: Env, id: string, url: URL, orderId?: string) {
 export async function partnerRoutes(request: Request, env: Env, url: URL) {
   if (url.pathname.startsWith('/api/partner/customers')) return customerRoutes(request,env,url)
   const p = await requirePartner(request, env); const path = url.pathname; const db = env.INTEREST_DB
+  if (path === '/api/partner/domain' || path.startsWith('/api/partner/domain/')) return partnerDomain(request, env, p.id, path)
   if (path === '/api/partner/payout-account') return savePayoutAccount(request, env, p)
   if (path === '/api/partner/visitors' && request.method === 'GET') return json(await visitorSummary(env, url, p.id))
   if (path === '/api/partner/support-contacts') return supportContactsRoute(request, env, p)

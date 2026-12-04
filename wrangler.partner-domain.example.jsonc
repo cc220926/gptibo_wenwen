@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gptibo-partner-domain-local",
+  "main": "worker/partner-domain-entry.ts",
+  "compatibility_date": "2026-09-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "assets": {
+    "binding": "ASSETS", "directory": "./dist", "run_worker_first": true,
+    "not_found_handling": "single-page-application"
+  },
+  "vars": {
+    "PILOT_HOSTNAME": "", "PILOT_PARTNER_ID": "",
+    "PARTNER_PRODUCT_IDS": "", "ORDER_TESTING_ENABLED": "false",
+    "PAYMENT_NOTIFY_ORIGIN": "", "TURNSTILE_ENABLED": "true", "TURNSTILE_HOSTNAMES": ""
+  },
+  "d1_databases": [
+    { "binding": "INTEREST_DB", "database_name": "gptibo-local", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "ratelimits": [
+    { "name": "INTEREST_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    { "name": "API_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+    { "name": "EXPENSIVE_LIMITER", "namespace_id": "1003", "simple": { "limit": 90, "period": 60 } }
+  ]
+}

@@ -12,6 +12,12 @@ export interface Database {
   batch(statements: Statement[]): Promise<unknown[]>
 }
 export interface Env {
+  PILOT_PARTNER_ID?: string
+  PILOT_HOSTNAME?: string
+  PILOT_CNAME_TARGET?: string
+  PILOT_CF_ZONE_ID?: string
+  PILOT_CF_HOSTNAME_ID?: string
+  PILOT_CF_READ_TOKEN?: string
   TURNSTILE_ENABLED?: string
   TURNSTILE_SITE_KEY?: string
   TURNSTILE_SECRET_KEY?: string

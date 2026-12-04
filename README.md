@@ -89,7 +89,7 @@ npm run preview:worker
 
 `.dev.vars` 保存本地配置，不应提交。`wrangler.jsonc` 用于本地环境；正式部署使用独立的 `wrangler.production.jsonc`。
 
-两种后端的功能范围不同。Workers 代理工作台提供单店商品定价、上下架、排序、公告和联系方式；多店、自定义域名、工单及订单通知设置目前仅在 Go 后端提供。前端根据后台能力显示入口。Workers 使用邮箱验证码、TOTP 与限流，并可配置 Turnstile 下单验证。
+两种后端的功能范围不同。Workers 代理工作台提供单店商品定价、上下架、排序、公告和联系方式；Workers 的自定义域名支持[单店试点](docs/partner-domain-pilot.md)。多店、工单及订单通知设置由 Go 后端提供。前端根据后台能力显示入口。Workers 使用邮箱验证码、TOTP 与限流，并可配置 Turnstile 下单验证。
 
 Workers 平台管理员可在「商品与套餐 → 主站商品上下架」批量选择商品并填写修改说明后保存。下架会隐藏主站目录中的商品卡与所有套餐，直达商品页显示已下架，服务器拒绝创建新订单；已有订单和代理商店的独立上下架不受影响。正式升级前先应用 `migrations/0051_platform_product_visibility.sql`，该迁移默认保持全部商品原有展示状态。
 

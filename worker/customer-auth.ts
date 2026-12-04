@@ -11,17 +11,18 @@ export async function customerEmail(request: Request, env: Env) {
 export async function buyerAccess(request: Request, env: Env) {
   return { ownerHash: await owner(request), email: await customerEmail(request, env) }
 }
-export async function recoveryRoutes(request: Request, env: Env, path: string) {
+export async function recoveryRoutes(request: Request, env: Env, path: string, domainPartnerId?: string) {
   if (!path.startsWith('/api/orders/recovery/')) return null
   if (path === '/api/orders/recovery/session' && request.method === 'GET') return json({ email: await customerEmail(request, env), mailReady: mailConfigured(env) })
   if (request.method !== 'POST' || !['/api/orders/recovery/send','/api/orders/recovery/verify','/api/orders/recovery/logout'].includes(path)) throw new ApiError('未找到找回接口。',404)
   const data = await body(request); const db = env.INTEREST_DB; const now = Date.now()
   if (path.endsWith('/logout')) {
     const token = readCookie(request, 'customer')
-    if (token) await db.prepare('DELETE FROM customer_email_sessions WHERE token_hash=?').bind(await hash(token)).run()
+    if (token) await db.prepare('DELETE FROM customer_email_sessions WHERE token_hash=? AND credential_version=?').bind(await hash(token), await hash(env.PARTNER_AUTH_SECRET ?? '')).run()
     return json({ ok: true }, 200, { 'Set-Cookie': cookie(request, 'customer', '', 0) })
   }
   if (!mailConfigured(env)) throw new ApiError('邮箱找回暂未启用，请联系平台支持；此浏览器中的订单仍可正常查看。', 503)
+  const scope = domainPartnerId ? domainPartnerId + ':' + new URL(request.url).hostname : ''
   const ip = request.headers.get('CF-Connecting-IP') ?? 'local'
   if (path.endsWith('/send')) {
     const email = emailValue(data.email)
@@ -29,14 +30,17 @@ export async function recoveryRoutes(request: Request, env: Env, path: string) {
     await partnerLimit(env, 'recovery-minute:' + email, 1, 60000)
     await partnerLimit(env, 'recovery-hour:' + email, 5, 3600000)
     const id = crypto.randomUUID()
-    if (await db.prepare('SELECT id FROM orders WHERE customer_email=? AND is_test=0 LIMIT 1').bind(email).first()) {
+    const lookup = domainPartnerId
+      ? db.prepare('SELECT id FROM orders INDEXED BY orders_customer_email WHERE customer_email=? AND is_test=0 AND partner_id=? AND storefront_hostname=? LIMIT 1').bind(email, domainPartnerId, new URL(request.url).hostname)
+      : db.prepare('SELECT id FROM orders WHERE customer_email=? AND is_test=0 LIMIT 1').bind(email)
+    if (await lookup.first()) {
       let value: number
       do { value = crypto.getRandomValues(new Uint32Array(1))[0] } while (value >= 4294000000)
       const code = String(value % 1000000).padStart(6, '0')
       await db.batch([
-        db.prepare('DELETE FROM customer_login_codes WHERE email=? OR expires_at<=?').bind(email, now),
+        db.prepare('DELETE FROM customer_login_codes WHERE (email=? AND storefront_scope=?) OR expires_at<=?').bind(email, scope, now),
         db.prepare('DELETE FROM customer_email_sessions WHERE expires_at<=?').bind(now),
-        db.prepare('INSERT INTO customer_login_codes(id,email,code_hash,expires_at) VALUES (?,?,?,?)').bind(id, email, await hash(env.PARTNER_AUTH_SECRET + ':customer:' + id + ':' + code), now + 600000),
+        db.prepare('INSERT INTO customer_login_codes(id,email,storefront_scope,code_hash,expires_at) VALUES (?,?,?,?,?)').bind(id, email, scope, await hash(env.PARTNER_AUTH_SECRET + ':customer:' + id + ':' + code), now + 600000),
       ])
       try {
         await sendVerificationEmail(env, 'order-recovery', email, code, id)
@@ -50,7 +54,7 @@ export async function recoveryRoutes(request: Request, env: Env, path: string) {
   if (path.endsWith('/verify')) {
     await partnerLimit(env, 'recovery-verify:' + ip, 20, 900000)
     if (typeof data.challenge !== 'string' || data.challenge.length !== 36 || typeof data.code !== 'string' || !/^\d{6}$/.test(data.code)) throw new ApiError('验证码无效或已过期。', 401)
-    const challenge = await db.prepare('UPDATE customer_login_codes SET attempts=attempts+1 WHERE id=? AND attempts<5 AND used=0 AND expires_at>? RETURNING *').bind(data.challenge, now).first<{ email: string; code_hash: string }>()
+    const challenge = await db.prepare('UPDATE customer_login_codes SET attempts=attempts+1 WHERE id=? AND storefront_scope=? AND attempts<5 AND used=0 AND expires_at>? RETURNING *').bind(data.challenge, scope, now).first<{ email: string; code_hash: string }>()
     if (!challenge || challenge.code_hash !== await hash(env.PARTNER_AUTH_SECRET + ':customer:' + data.challenge + ':' + data.code)) throw new ApiError('验证码无效或已过期。', 401)
     const token = randomToken(), tokenHash = await hash(token), version = await hash(env.PARTNER_AUTH_SECRET!)
     const claimAt = Date.now()

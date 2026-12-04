@@ -9,7 +9,7 @@ function period(url: URL) {
   return Number(value)
 }
 
-export async function recordVisitor(request: Request, env: Env) {
+export async function recordVisitor(request: Request, env: Env, domainPartnerId?: string) {
   if (request.method !== 'POST') throw new ApiError('请使用 POST 提交。', 405)
   const data = await body(request, 512)
   if (typeof data.visitorId !== 'string' || !/^[a-f0-9-]{36}$/.test(data.visitorId)) throw new ApiError('访客标识无效。')
@@ -17,7 +17,8 @@ export async function recordVisitor(request: Request, env: Env) {
   const path = data.path.replace(/\/$/, '') || '/'
   const match = path.match(/^\/(?:r|s)\/([^/]+)(?:\/(?:orders|product\/[a-z0-9-]+))?$/)
   if (!match && path !== '/' && path !== '/orders' && !/^\/product\/[a-z0-9-]+$/.test(path)) throw new ApiError('页面路径无效。')
-  let shopId = 'platform'
+  if (domainPartnerId && match) throw new ApiError('页面路径无效。')
+  let shopId = domainPartnerId ?? 'platform'
   if (match) {
     const partner = await env.INTEREST_DB.prepare('SELECT id FROM partners WHERE slug=? AND active=1').bind(match[1]).first<{ id: string }>()
     if (!partner) throw new ApiError('代理商店不可用。', 404)
