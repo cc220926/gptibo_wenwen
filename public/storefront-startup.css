@@ -26,3 +26,30 @@
 .dark .storefront-startup-skeleton i { border-color: #38383f; background: #29292e; }
 .dark .storefront-startup .storefront-startup-recovery { color: #aaaab5; }
 .dark .storefront-startup a { color: #b7a7ff; }
+.storefront-product-startup .storefront-startup-title {
+  margin-bottom: 10px;
+  font-size: clamp(32px, 6vw, 56px);
+  line-height: 1.15;
+}
+.storefront-startup-summary { max-width: 44em; margin: 0; overflow-wrap: anywhere; }
+.storefront-startup-offers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 44em;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.storefront-startup-offers li {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.storefront-startup-guide { margin: 16px 0 0; }
+.storefront-startup-status { margin: 24px 0 0; font-size: 13px; }
+.storefront-product-startup .storefront-startup-recovery { margin-top: 4px; }

@@ -8,7 +8,17 @@ export const publicHelpCategories = [
 
 type PublicHelpCategory = typeof publicHelpCategories[number]['id']
 export type HelpParagraph = string | (string | { code: string })[]
-export type PublicArticle = { slug: string; category: PublicHelpCategory; title: string; answer: string; keywords?: string; sections: { title: string; paragraphs: HelpParagraph[] }[]; related?: string }
+export type PublicArticle = {
+  slug: string
+  category: PublicHelpCategory
+  title: string
+  answer: string
+  keywords?: string
+  sections: { title: string; paragraphs: HelpParagraph[] }[]
+  related?: string
+  updated?: string
+  sources?: readonly { title: string; href: string }[]
+}
 // Operational guidance is checked against this repository's storefront and order UI.
 // No promises of supplier entitlement, delivery time, refund outcome or invented reviews.
 export const publicHelpUpdated = '2026-11-24'
@@ -24,11 +34,16 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'codex-credits', category: 'buying', title: 'Codex 点数、订阅和接码有什么区别？',
-    answer: '本站 Codex 点数商品为一次性点数包；ChatGPT 订阅按所选套餐提供服务；Codex 接码交付接码 CDK。三类商品分别购买，不能互相替代。',
+    updated: '2026-12-05',
+    keywords: 'Codex 点数 250 500 额度 用量 价格 一次性 订阅 接码 任务次数',
+    answer: '已有 ChatGPT 套餐，平时的 Codex 用量用完了，可以考虑一次性点数包。想获得每个计费周期的套餐权益，先看 ChatGPT 订阅。接码服务交付接码 CDK，用于获取手机号和验证码。',
     sections: [
-      { title: '先核对需要的服务', paragraphs: ['需要点数包时进入 Codex 点数商品；需要会员套餐时进入 ChatGPT 商品；需要接码时查看 Codex 接码商品。可售规格与价格以实时商品页为准。'] },
-      { title: '交付流程不同', paragraphs: ['点数包付款后按原订单指引连接账号、查看充值进度。接码商品付款确认后在原订单和邮件中查收 CDK，再按兑换说明操作。', '点数的适用条件和使用限制以所选商品说明及账号实际显示为准。不要从商品名称推断点数等于订阅、无限使用或固定任务次数。'] },
-    ], related: '/product/codex-credits',
+      { title: '250 点还是 500 点', paragraphs: ['先到 Codex 查看最近的点数消耗。偶尔有一个项目需要补充用量，可以从 250 点开始。经常运行长任务或多轮修改，可以根据近期的消耗考虑 500 点。两档的人民币价格和可售状态在商品页更新。'] },
+      { title: '一个任务会用多少点', paragraphs: ['点数消耗会随模型、任务和使用方式变化，同一项目的不同操作也可能消耗不同。可以用自己的近期用量估算，点数包没有固定的任务次数。'] },
+      { title: '下单前核对什么', paragraphs: ['在平时使用 Codex 的账号里核对当前套餐和余额，再到商品页确认账号适用条件、规格和售后范围。付款后可从原订单查看进度，到账后回到同一账号核对用量或余额。'] },
+    ],
+    sources: [{ title: 'OpenAI 帮助中心 · 个人套餐如何使用点数', href: 'https://help.openai.com/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans' }],
+    related: '/product/codex-credits',
   },
   {
     slug: 'after-payment', category: 'order', title: '付款后还需要完成哪些步骤？',
@@ -72,12 +87,19 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'plus-vs-pro', category: 'buying', title: 'ChatGPT Plus 和 Pro 有什么区别，该怎么选？',
-    answer: '日常写作、学习和偶尔写代码，选 Plus 就够。每天大量使用 Codex、深度研究，或者 Plus 额度经常用完，再考虑 Pro。',
-    keywords: 'Plus Pro 区别 Pro 100 Pro 200 Pro 500 5x 10x 20x 25x 额度 价格',
+    updated: '2026-12-05',
+    answer: '日常写作、学习和偶尔写代码，通常可以从 Plus 开始。如果 Codex、深度研究或长任务频繁碰到用量上限，再按需要比较 Pro 档位。',
+    keywords: 'Plus Pro 区别 Pro 100 Pro 200 Pro 500 5x 10x 20x 25x 额度 价格 选套餐',
     sections: [
-      { title: '本站套餐与官方档位', paragraphs: ['本站 Plus 对应官方 Plus（$20/月）。Pro 有三档：Pro 5× 对应官方 Pro 100（$100/月），Pro 10× 对应官方 Pro 200（$200/月），Pro 25× 对应官方 Pro 500（$500/月）。本站人民币价格以 ChatGPT 商品页实时显示为准。'] },
-      { title: '官方说明的主要区别', paragraphs: ['根据 OpenAI 定价页和帮助中心：Pro 包含 Plus 的全部功能，另外提供 GPT-6 Astra 专业推理、更长的 Codex 和”ChatGPT 工作”会话、更大的上下文窗口（推理模型 400K，Plus 是 256K），以及每月 API 额度。三档 Pro 中，Pro 200 的用量比 Pro 100 多，Pro 500 最多，并且只有 Pro 500 包含 Ultrafast 模式。Pro 只能按月订阅，官方没有年付。', '各档的具体额度由 OpenAI 决定，并且会调整。本站不承诺具体倍数，以 chatgpt.com/pricing 和 OpenAI 帮助中心为准。'] },
-    ], related: '/product/chatgpt',
+      { title: '先看最近一周的使用量', paragraphs: ['如果常用功能足够完成手头的任务，Plus 通常够用。如果每周多次因为额度而中断工作，记下碰到上限的功能，再看对应的 Pro 档位能否满足需求。'] },
+      { title: 'Pro 档位怎么选', paragraphs: ['OpenAI 将 Pro 分为 Pro 100、Pro 200 和 Pro 500。Pro 200 的用量高于 Pro 100，Pro 500 的包含用量在三档中最高。本站商品页标注为 Pro 5×、Pro 10×、Pro 25×，下单前请核对具体规格。档位名称不能换算成固定的消息数或任务数。'] },
+      { title: '下单前看价格和当前订阅', paragraphs: ['本站人民币价格、可售状态和适用条件以商品页显示为准。已有订阅时，先在自己的账号里查看当前套餐和到期时间，再核对所选规格是否支持新开或续费。'] },
+    ],
+    sources: [
+      { title: 'OpenAI 帮助中心 · ChatGPT Plus', href: 'https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus' },
+      { title: 'OpenAI 帮助中心 · ChatGPT Pro 档位', href: 'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers' },
+    ],
+    related: '/product/chatgpt',
   },
   {
     slug: 'is-it-safe', category: 'account', title: '在本站充值安全吗？会不会封号？',

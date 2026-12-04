@@ -503,3 +503,24 @@ test('blog links appear only on the main store and only when a valid blog origin
     for (const path of pages) assert.doesNotMatch(await (await s.get(path)).text(), /blog\.example\.invalid|教程笔记|延伸教程/, bad + ' ' + path)
   }
 })
+
+test('revised buying guides preserve canonical URLs and report their own review dates', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const guides = [
+    { slug: 'plus-vs-pro', product: 'chatgpt', detail: '先看最近一周的使用量' },
+    { slug: 'codex-credits', product: 'codex-credits', detail: '250 点还是 500 点' },
+  ]
+  const sitemap = await (await s.get('/sitemap.xml')).text()
+  for (const { slug, product, detail } of guides) {
+    const path = '/help/' + slug
+    const res = await s.get(path)
+    assert.equal(res.status, 200)
+    const html = await res.text()
+    assert.match(html, /<time datetime="2026-12-05">2026-12-05<\/time>/)
+    assert.ok(html.includes('href="' + origin + path + '"'))
+    assert.ok(html.includes('href="/product/' + product + '"'))
+    assert.ok(html.includes(detail))
+    assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>2026-12-05</lastmod>'))
+  }
+  assert.ok(sitemap.includes('<loc>' + origin + '/help/invoice</loc><lastmod>2026-11-24</lastmod>'))
+})

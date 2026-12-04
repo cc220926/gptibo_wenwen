@@ -142,7 +142,16 @@ def scan(root, files):
                 claude_card = parsed_url.scheme == 'https' and (name, parsed_url.netloc, parsed_url.path) == (
                     'src/components/product-catalog.tsx', 'aisvip1688.com', '/products/Claude-100',
                 )
-                if not allowed_host(host) and not documented_storefront and not codex_redemption and not claude_card:
+                # Only these official documentation links in the public buying guides.
+                help_reference = (
+                    parsed_url.scheme == 'https' and parsed_url.netloc == 'help.openai.com'
+                    and name == 'shared/public-help.ts' and parsed_url.path in {
+                        '/en/articles/6950777-what-is-chatgpt-plus',
+                        '/en/articles/9793128-about-chatgpt-pro-tiers',
+                        '/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans',
+                    }
+                )
+                if not (allowed_host(host) or documented_storefront or codex_redemption or claude_card or help_reference):
                     findings.append((name, line, 'unexpected external host'))
     return sorted(set(findings))
 

@@ -239,11 +239,40 @@ function shopScope(pathname: string) {
   if (kind === 'r' ? !referralCodePattern.test(slug) : !referralCodePattern.test(slug) && !/^[a-z0-9][a-z0-9-]{2,31}$/.test(slug)) return null
   return { base: '/' + kind + '/' + slug, slug, path }
 }
-// This is a loading view for everyone, not a second storefront or crawler-only
-// product document. The unchanged React entry replaces it when it commits.
-// Recovery links remain usable when the application bundle cannot execute.
-// The price-list link carries no prices, so first paint stays a loading view.
-const startupShell = (brand: string) => `<main class="storefront-startup" data-storefront-startup aria-labelledby="storefront-startup-title"><p class="storefront-startup-brand">${escape(brand)}</p><p id="storefront-startup-title" class="storefront-startup-title" role="status">正在加载页面…</p><div class="storefront-startup-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i><i></i></div></div><p class="storefront-startup-recovery">如果页面没有继续打开，可以<a href="">重新加载</a>，或查看<a href="/help/">购买指南</a>和<a href="${pricingPath}">价格表</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后即可选购。</p></noscript></main>`
+// React replaces the initial view for browsers. All clients receive the same HTML.
+const startupRecovery = '<p class="storefront-startup-recovery">如果页面没有继续打开，可以<a href="">重新加载</a>，或查看<a href="/help/">购买指南</a>和<a href="' + pricingPath + '">价格表</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后即可选购。</p></noscript>'
+const startupShell = (brand: string) => `<main class="storefront-startup" data-storefront-startup aria-labelledby="storefront-startup-title"><p class="storefront-startup-brand">${escape(brand)}</p><p id="storefront-startup-title" class="storefront-startup-title" role="status">正在加载页面…</p><div class="storefront-startup-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i><i></i></div></div>${startupRecovery}</main>`
+
+const productStartupCopy = {
+  '/product/chatgpt': {
+    title: 'ChatGPT 订阅',
+    summary: '在自己的 ChatGPT 账号上开通 Plus 或 Pro。根据日常使用量选套餐，购买前核对账号的订阅状态。',
+    guide: '/help/plus-vs-pro',
+    guideTitle: 'Plus 和 Pro 怎么选',
+  },
+  '/product/codex-credits': {
+    title: 'Codex 点数',
+    summary: '给需要补充 Codex 用量的账号选择一次性点数包。可选规格以当前商品页为准。',
+    guide: '/help/codex-credits',
+    guideTitle: 'Codex 点数怎么选',
+  },
+} as const
+
+function productStartupShell(brand: string, product?: PublicProduct) {
+  const copy = product?.path === '/product/chatgpt' || product?.path === '/product/codex-credits'
+    ? productStartupCopy[product.path] : null
+  if (!copy || !product) return startupShell(brand)
+  const names = [...new Set(product.offers.filter(offer => offer.enabled).map(offer => offer.name))]
+  return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
+    <p class="storefront-startup-brand">${escape(brand)}</p>
+    <h1 class="storefront-startup-title" id="storefront-startup-title">${copy.title}</h1>
+    <p class="storefront-startup-summary">${copy.summary}</p>
+    ${names.length ? `<ul class="storefront-startup-offers" aria-label="套餐规格">${names.map(name => `<li>${escape(name)}</li>`).join('')}</ul>` : ''}
+    <p class="storefront-startup-guide"><a href="${copy.guide}">${copy.guideTitle}</a></p>
+    <p class="storefront-startup-status" role="status">正在加载商品详情…</p>
+    ${startupRecovery}
+  </main>`
+}
 const helpArticleLink = ({ slug, title }: PublicArticle, base: string) => `<a href="${base}/help/${slug}">${escape(title)}<span aria-hidden="true">›</span></a>`
 function helpParagraph(paragraph: HelpParagraph) {
   const spans = typeof paragraph === 'string' ? [paragraph] : paragraph
@@ -251,6 +280,7 @@ function helpParagraph(paragraph: HelpParagraph) {
 }
 function helpArticle(article: PublicArticle, base: string, productHref?: string, guide?: BlogGuide) {
   const category = publicHelpCategories.find(group => group.id === article.category)!
+  const updated = article.updated ?? publicHelpUpdated
   const categoryArticles = publicArticles.filter(item => item.category === article.category)
   const position = categoryArticles.indexOf(article)
   const related = categoryArticles.filter(item => item !== article)
@@ -273,7 +303,9 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
         <p class="help-article-reading-time">约 ${readingMinutes} 分钟读完</p>
         <p class="help-article-answer">${escape(article.answer)}</p>
       </header>
-      <div class="help-article-body">${sections}</div>
+      <div class="help-article-body">${sections}
+        ${article.sources?.length ? `<section aria-labelledby="help-article-sources"><h2 id="help-article-sources">官方参考</h2><ul>${article.sources.map(source => `<li><a href="${escape(source.href)}">${escape(source.title)}</a></li>`).join('')}</ul></section>` : ''}
+      </div>
       ${previous || next ? `<nav class="help-article-pagination" aria-label="同分类文章翻页">
         ${previous ? `<a rel="prev" href="${base}/help/${previous.slug}"><small>‹ 上一篇</small>${escape(previous.title)}</a>` : ''}
         ${next ? `<a rel="next" href="${base}/help/${next.slug}"><small>下一篇 ›</small>${escape(next.title)}</a>` : ''}
@@ -286,7 +318,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
           ${productHref ? `<a href="${escape(productHref)}">查看商品与教程</a>` : ''}
         </div>
       </section>
-      <p class="public-date">内容核对日期 <time datetime="${publicHelpUpdated}">${publicHelpUpdated}</time></p>
+      <p class="public-date">内容核对日期 <time datetime="${updated}">${updated}</time></p>
     </article>
     <aside class="help-article-rail" aria-label="帮助导航">
       <nav class="help-topic" aria-label="浏览帮助分类">
@@ -444,10 +476,14 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const canonicalPath = normalized === '/index.html' ? '/' : normalized === '/help' ? '/help/' : normalized
   if (path !== canonicalPath) return secureResponse(request, new Response(null, { status: 308, headers: { Location: canonicalPath + url.search, 'Cache-Control': 'no-store' } }))
   if (path === '/sitemap.xml') {
-    const paths = ['/', pricingPath, ...products.map(p => p.path), '/help/', ...publicArticles.map(a => '/help/' + a.slug)]
-    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + paths.map(p => {
-      const lastmod = p.startsWith('/help/') ? `<lastmod>${publicHelpUpdated}</lastmod>` : ''
-      return `<url><loc>${escape(origin + p)}</loc>${lastmod}</url>`
+    const entries = [
+      { path: '/' }, { path: pricingPath }, ...products.map(product => ({ path: product.path })),
+      { path: '/help/', updated: publicHelpUpdated },
+      ...publicArticles.map(article => ({ path: '/help/' + article.slug, updated: article.updated ?? publicHelpUpdated })),
+    ]
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries.map(({ path, updated }) => {
+      const lastmod = updated ? `<lastmod>${escape(updated)}</lastmod>` : ''
+      return `<url><loc>${escape(origin + path)}</loc>${lastmod}</url>`
     }).join('') + '</urlset>'
     return secureResponse(request, new Response(request.method === 'HEAD' ? null : xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' } }))
   }
@@ -464,7 +500,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(description)}">`)
     .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="index, follow">')
     .replace('</head>', () => `<link rel="canonical" href="${escape(origin + canonicalPath)}">${structuredData ? structuredData.jsonLd + structuredData.ogTags : ''}<link rel="stylesheet" href="/storefront-startup.css">${bootstrap}</head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${startupShell(brand)}</div>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${productStartupShell(brand, product)}</div>`)
   return htmlResponse(request, html)
 }
 
