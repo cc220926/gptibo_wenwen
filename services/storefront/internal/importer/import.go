@@ -470,6 +470,18 @@ func transform(table string, source Row, index int, report *Report) (map[string]
 			return nil, e
 		}
 		delete(r, "updated_at")
+	case "partner_domain_pilot":
+		// The immutable archive retains the binding. Go uses its own domain
+		// validation and billing lifecycle; require revalidation before routing.
+		report.Review["pilot_domains_to_reverify"]++
+		return map[string][]Row{}, nil
+	case "orders":
+		// Preserve the hostname in the source archive. The native order keeps
+		// its original partner_id, financial snapshot and delivery state.
+		if value(r, "storefront_hostname") != "" {
+			report.Review["orders_with_archived_pilot_hostname"]++
+		}
+		delete(r, "storefront_hostname")
 	case "partner_payout_accounts":
 		// The exact D1 audit pointer remains in the immutable source archive.
 		delete(r, "last_event_id")

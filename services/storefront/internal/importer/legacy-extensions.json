@@ -31,5 +31,19 @@
       "type": "INTEGER",
       "pk": 0
     }
+  ],
+  "orders": [
+    {
+      "name": "storefront_hostname",
+      "type": "TEXT",
+      "pk": 0
+    }
+  ],
+  "customer_login_codes": [
+    {
+      "name": "storefront_scope",
+      "type": "TEXT",
+      "pk": 0
+    }
   ]
 }

@@ -48,5 +48,45 @@
         "pk": 0
       }
     ]
+  },
+  {
+    "name": "partner_domain_pilot",
+    "columns": [
+      {
+        "name": "partner_id",
+        "type": "TEXT",
+        "pk": 1
+      },
+      {
+        "name": "hostname",
+        "type": "TEXT",
+        "pk": 0
+      },
+      {
+        "name": "challenge",
+        "type": "TEXT",
+        "pk": 0
+      },
+      {
+        "name": "state",
+        "type": "TEXT",
+        "pk": 0
+      },
+      {
+        "name": "records",
+        "type": "TEXT",
+        "pk": 0
+      },
+      {
+        "name": "checked_at",
+        "type": "INTEGER",
+        "pk": 0
+      },
+      {
+        "name": "revision",
+        "type": "INTEGER",
+        "pk": 0
+      }
+    ]
   }
 ]

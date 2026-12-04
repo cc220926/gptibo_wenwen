@@ -37,3 +37,17 @@ func TestNewFinancialAndAttemptFieldsRemainExact(t *testing.T) {
 		t.Fatal("legacy ordinal was inferred", err)
 	}
 }
+
+func TestPilotDomainImportRequiresReverificationAndKeepsOrderSource(t *testing.T) {
+	report := Report{Review: map[string]int64{}}
+	binding, err := transform("partner_domain_pilot", Row{"state": text("active")}, 0, &report)
+	if err != nil || len(binding) != 0 || report.Review["pilot_domains_to_reverify"] != 1 {
+		t.Fatal("pilot binding should remain archived pending verification", err)
+	}
+	source := Row{"storefront_hostname": text("shop.pilot.example"), "partner_id": text("pilot"), "price_cents": text("2500")}
+	mapped, err := transform("orders", source, 0, &report)
+	if err != nil || !reflect.DeepEqual(mapped["orders"][0], Row{"partner_id": text("pilot"), "price_cents": text("2500")}) ||
+		value(source, "storefront_hostname") != "shop.pilot.example" || report.Review["orders_with_archived_pilot_hostname"] != 1 {
+		t.Fatal("pilot order archive or native attribution differs", err)
+	}
+}
