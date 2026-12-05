@@ -44,12 +44,14 @@ function CatalogSkeleton() {
 
 export const CLAUDE_API_URL = 'https://aisvip1688.com/products/Claude-100'
 
-export function ProductCatalog({ polishedLayout = false, searchView = false, onlyCatalogOffers = false, onHelp, onOrders, onNavigate, onGeminiContact, offers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { polishedLayout?: boolean; searchView?: boolean; onlyCatalogOffers?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; offers: CatalogPlan[] }) {
+export function ProductCatalog({ polishedLayout = false, searchView = false, onlyCatalogOffers = false, onHelp, onOrders, onNavigate, onGeminiContact, offers: catalogOffers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { polishedLayout?: boolean; searchView?: boolean; onlyCatalogOffers?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; offers: CatalogPlan[] }) {
   const { t } = useStorefrontI18n()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const [interest, setInterest] = useState<InterestProduct>()
   const [interestOpen, setInterestOpen] = useState(false)
+  const catalogOnly = onlyCatalogOffers || searchView
+  const offers = searchView ? catalogOffers.filter(offer => !offer.delisted && !hiddenProductIds.includes(offer.product_id)) : catalogOffers
   // SMS supply specs surface through the Codex 接码 card instead of a generic product card.
   const serviceOffers = offers.filter(p => (p.delivery_type === 'stock' || p.delivery_type === 'manual') && p.supply_kind !== 'codex-sms')
   const smsOffer = offers.filter(p => p.supply_kind === 'codex-sms').sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
@@ -57,14 +59,14 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   const categoryOptions = [...categories, ...[...new Set(serviceOffers.map(p => p.category ?? '其他商品'))].filter(name => !categories.some(c => c.name === name)).map(name => ({ id: serviceCategory(name), name, icon: Package }))]
   // Only offer filters that lead somewhere in this store; keep every filter while the catalog loads, and keep the active one.
   const productIds = normalizeProductOrder(productOrder)
-  const scopedProducts = onlyCatalogOffers
+  const scopedProducts = catalogOnly
     ? new Set([...publicProducts({ plans: offers, hiddenProductIds }).map(p => p.id), ...UPCOMING_PRODUCTS.map(p => p.id)])
     : undefined
   const orderedIds = scopedProducts ? productIds.filter(id => scopedProducts.has(id)) : productIds
   const filled = filledCategoryGroups({ productIds: orderedIds, hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onGeminiContact) })
   const visibleCategories = visibleCategoryOptions(categoryOptions, filled, category, catalogReady)
   const subscriptionPlans = catalogSubscriptionPlans(offers)
-  const plans = onlyCatalogOffers ? subscriptionPlans.filter(plan => plan.price !== null) : subscriptionPlans
+  const plans = catalogOnly ? subscriptionPlans.filter(plan => plan.price !== null) : subscriptionPlans
   const subscriptionStatus = catalogReady && subscriptionSaleStatus(checkoutEnabled, plans.some(p => p.enabled))
   const startingPrice = catalogStartingPrice(offers)
   const matches = (group: string, text: string) => (category === 'all' || category === group) && text.toLowerCase().includes(query.trim().toLowerCase())
@@ -98,7 +100,10 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   for (const id of [...new Set(serviceOffers.map(p => p.product_id))]) {
     const variants = serviceOffers.filter(p => p.product_id === id)
     const first = variants[0]
-    if (!matches(serviceCategory(first.category ?? '其他商品'), (first.product_name ?? '') + ' ' + (first.description ?? ''))) continue
+    const searchableText = searchView
+      ? variants.flatMap(variant => [variant.product_name, variant.name, variant.description]).join(' ')
+      : [first.product_name, first.description].join(' ')
+    if (!matches(serviceCategory(first.category ?? '其他商品'), searchableText)) continue
     const route = serviceProductRoute(first)
     const artwork = isGptAccountOffer(first) ? <GptAccountScene /> : isMuseOffer(first) ? <MusePromo lazy /> : <div className="service-catalog-visual" aria-hidden="true"><Package size={76} strokeWidth={1} /></div>
     const available = variants.filter(p => p.enabled)
