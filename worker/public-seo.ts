@@ -9,6 +9,7 @@ import { platformProductVisibility } from './platform-product-visibility.ts'
 import { referralCodePattern } from '../shared/partner-link.ts'
 import { publicPrice, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
 import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, supportedRegionsSource, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
+import { musePromoPath } from '../shared/storefront-media.ts'
 
 export type SeoEnv = Env & { STOREFRONT_SEO_ORIGIN?: string; STOREFRONT_BLOG_ORIGIN?: string; STOREFRONT_BLOG_GUIDES?: string; INDEXNOW_KEY?: string; SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> } }
 function structuredDataForHelpArticle(origin: string, brand: string, article: PublicArticle): StructuredData {
@@ -520,6 +521,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const description = product?.description ?? branding.description
   const checkoutEnabled = catalog.checkoutEnabled === true
   const shareTags = storefrontHeadMarkup(origin, brand, title, description, product, checkoutEnabled, blog?.home)
+  const imagePreload = product?.path === '/product/muse' ? `<link rel="preload" as="image" href="${musePromoPath}" type="image/svg+xml" fetchpriority="high">` : ''
   const bootstrap = fresh ? `<script id="storefront-public-catalog" type="application/json">${serializePublicBootstrap(catalog, origin, fetchedAt)}</script>` : ''
   const asset = await env.ASSETS.fetch(new Request(origin + '/', { method: 'GET' }))
   if (!asset.ok) throw new Error('Storefront asset unavailable')
@@ -529,7 +531,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     .replace(/<title>[^]*?<\/title>/, () => `<title>${escape(title)}</title>`)
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(description)}">`)
     .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="index, follow">')
-    .replace('</head>', () => `<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}<link rel="stylesheet" href="/storefront-startup.css">${bootstrap}</head>`)
+    .replace('</head>', () => `${imagePreload}<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}<link rel="stylesheet" href="/storefront-startup.css">${bootstrap}</head>`)
     .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(brand, products, checkoutEnabled)}</div>`)
   return htmlResponse(request, html)
 }

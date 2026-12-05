@@ -12,15 +12,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { OrdersWorkspace } from '@/components/orders-workspace'
 import { translateStorefront } from '@/lib/storefront-locale'
 import { ShopBrand } from '@/components/shop-brand'
-import { RecoveryDialog } from '@/components/order-services'
 import { SupportContactsDialog } from '@/components/support-contacts'
 import { StoreAnnouncement } from '@/components/announcement-dialog'
-import { PurchaseFlow } from '@/components/purchase-flow'
+import { DeferredOrderDialogs } from '@/components/deferred-order-dialogs'
 import { ProductCatalog } from '@/components/product-catalog'
 import { LaunchInterestDialog, type InterestProduct } from '@/components/launch-interest-dialog'
 import { HomeGuidance } from '@/components/home-guidance'
 import { PurchaseWorkspace } from '@/components/purchase-workspace'
-import { RechargeGuide } from '@/components/recharge-guide'
+import { DeferredRechargeGuide as RechargeGuide } from '@/components/deferred-recharge-guide'
 import { PRODUCTS, SMS_STEPS, UPCOMING_PRODUCTS, productPlans, productForPlan, readPage } from '@/lib/products'
 import type { OrderAction, PlanId } from '@/lib/demo-orders'
 import { appearanceKey, applyAppearance, readAppearancePreference, saveAppearancePreference } from '@/lib/appearance'
@@ -328,8 +327,20 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       </DialogContent></Dialog>
     <Dialog open={helpOpen} onOpenChange={setHelpOpen}><DialogContent data-storefront-polished="true" className="info-dialog catalog-help motion-dialog"><DialogHeader><DialogTitle>{t('购买帮助')}</DialogTitle><DialogDescription>{t('先选择商品，再查看对应套餐和服务流程。')}</DialogDescription></DialogHeader><Accordion className="faq-list">{generalFaq.filter(([q]) => !partnerShop || q !== "目前有哪些商品？").map(([q, a], i) => <AccordionItem key={t(q)} value={`general-${i}`}><AccordionTrigger>{t(q)}</AccordionTrigger><AccordionContent>{t(platformBrand && q === '目前有哪些商品？' ? mainStoreCatalogAnswer : a)}</AccordionContent></AccordionItem>)}</Accordion></DialogContent></Dialog>
     {interest && <LaunchInterestDialog product={interest} open onOpenChange={open => { if (!open) setInterest(undefined) }} />}
-    <RecoveryDialog polishedLayout open={recoveryOpen} onClose={() => setRecoveryOpen(false)} onUpdated={() => void store.refresh(true)} />
-    <PurchaseFlow polishedLayout marketingMetric={marketingMetric} presenceOthers={presenceOthers} onPresenceActivityChange={setCheckingOut} couponAvailable={store.catalog.find(item => item.id === purchaseDraft.plan)?.has_coupons === true} shopSlug={store.partner?.slug} notice={purchaseNoticeOpen ? { purchaseNote: purchaseDraft.purchaseNote, supportsWarranty: purchaseDraft.supportsWarranty, onContinue: () => { setAcceptedPlan(purchaseDraft.plan); setPurchaseNoticeOpen(false) } } : undefined} purchaseNote={purchaseDraft.purchaseNote} supportsWarranty={purchaseDraft.supportsWarranty} paymentMethods={store.paymentMethods} onOrderUpdated={store.acceptOrder} testingEnabled={store.testingEnabled} emailMode={emailOpen} draft={purchaseDraft} initialEmail={store.recoveryEmail} onSubmitEmail={create} pendingAction={store.pendingAction?.id === activeId ? store.pendingAction?.action : undefined} onUpdated={() => void store.refresh(true)} busy={store.busy} error={store.error} order={activeOrder} open={checkoutOpen} onOpenChange={changeCheckoutOpen} onCloseComplete={() => setPurchaseNoticeOpen(false)} onAction={onAction} onOrders={() => { changeCheckoutOpen(false); navigate('orders') }} />
+    <DeferredOrderDialogs
+      recovery={{ polishedLayout: true, open: recoveryOpen, onClose: () => setRecoveryOpen(false), onUpdated: () => void store.refresh(true) }}
+      purchase={{ polishedLayout: true, marketingMetric, presenceOthers, onPresenceActivityChange: setCheckingOut,
+        couponAvailable: store.catalog.find(item => item.id === purchaseDraft.plan)?.has_coupons === true,
+        shopSlug: store.partner?.slug,
+        notice: purchaseNoticeOpen ? { purchaseNote: purchaseDraft.purchaseNote, supportsWarranty: purchaseDraft.supportsWarranty, onContinue: () => { setAcceptedPlan(purchaseDraft.plan); setPurchaseNoticeOpen(false) } } : undefined,
+        purchaseNote: purchaseDraft.purchaseNote, supportsWarranty: purchaseDraft.supportsWarranty,
+        paymentMethods: store.paymentMethods, onOrderUpdated: store.acceptOrder, testingEnabled: store.testingEnabled,
+        emailMode: emailOpen, draft: purchaseDraft, initialEmail: store.recoveryEmail, onSubmitEmail: create,
+        pendingAction: store.pendingAction?.id === activeId ? store.pendingAction?.action : undefined,
+        onUpdated: () => void store.refresh(true), busy: store.busy, error: store.error, order: activeOrder,
+        open: checkoutOpen, onOpenChange: changeCheckoutOpen, onCloseComplete: () => setPurchaseNoticeOpen(false),
+        onAction, onOrders: () => { changeCheckoutOpen(false); navigate('orders') } }}
+    />
     <SupportContactsDialog polishedLayout open={supportOpen} onOpenChange={setSupportOpen} contacts={store.supportContacts} name={brandName} description={geminiSupport ? t('Gemini Pro 由人工交付，不支持站内下单。请联系客服确认套餐与交付方式。') : undefined} error={store.error} onHelp={help} onRetry={() => void store.refresh(true)} />
     <StoreAnnouncement announcement={store.announcement} shop={partnerSlug ?? (platformBrand ? '@platform' : undefined)} page={isDetail ? page : page === 'store' ? 'store' : 'orders'} blocked={mainDesignHome || store.shopUnavailable || purchaseNoticeOpen || checkoutOpen || recoveryOpen || helpOpen || supportOpen || noticeOpen || catalogOpen || Boolean(interest)} />
     <Dialog open={noticeOpen} onOpenChange={setNoticeOpen}><DialogContent className="info-dialog motion-dialog"><DialogHeader><DialogTitle>{t('购买前，先了解。')}</DialogTitle><DialogDescription>{brandName} · {t('服务须知')}</DialogDescription></DialogHeader><ul className="notice-list"><li><Check />{t('选择所需服务，确认套餐、金额与适用范围。Pro 10× 支持新开与续费，Pro 25× 支持新开与自动充值。')}</li><li><ShieldCheck />{t('下单需填写可接收邮件的邮箱，付款与服务进度以订单记录为准。')}</li><li><Monitor />{t('订单可通过邮箱验证跨设备找回。遇到问题，请在原订单申请售后。')}</li></ul><Button onClick={() => setNoticeOpen(false)}>{t('了解了')}</Button></DialogContent></Dialog>

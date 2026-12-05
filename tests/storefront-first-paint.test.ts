@@ -27,6 +27,21 @@ function addServiceFixtures(s: Awaited<ReturnType<typeof customerFixture>>) {
   }
 }
 
+test('Muse advertises its hero image before application scripts and catalog refreshes', async t => {
+  const s = await customerFixture(); t.after(() => s.db.close())
+  addServiceFixtures(s)
+  const env = storefrontEnv(s.env)
+  const html = await (await worker.fetch(new Request(origin + '/product/muse'), env)).text()
+  const head = html.split('</head>')[0]
+  assert.match(head, /<link rel="preload" as="image" href="\/images\/muse-ai-promo\.svg"[^>]*fetchpriority="high"/)
+  const artwork = readFileSync(new URL('../public/images/muse-ai-promo.svg', import.meta.url), 'utf8')
+  assert.match(artwork, /viewBox="0 0 1200 900"/)
+  for (const path of ['/', '/product/chatgpt', '/product/gpt-plus', '/product/codex-sms', '/product/unknown']) {
+    const other = await (await worker.fetch(new Request(origin + path), env)).text()
+    assert.doesNotMatch(other, /rel="preload" as="image"/, path)
+  }
+})
+
 const pages = [
   { path: '/' },
   { path: '/product/chatgpt', title: 'ChatGPT 订阅', guide: 'plus-vs-pro', offer: 'Plus' },

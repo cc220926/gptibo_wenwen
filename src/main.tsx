@@ -2,7 +2,7 @@ import { StrictMode, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import Root from './Root.tsx'
-import { RechargeSitePreview } from './components/recharge-site-preview'
+import { DeferredRechargeSitePreview } from './components/deferred-recharge-site-preview'
 import { applyAppearance, readAppearancePreference } from './lib/appearance'
 const SessionPrecheckPreview = import.meta.env.DEV ? lazy(() => import('./components/session-precheck-preview')) : null
 
@@ -16,6 +16,6 @@ if (location.pathname === '/admin' || location.pathname.startsWith('/admin/') ||
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {SessionPrecheckPreview && location.pathname === '/__preview/session-precheck' ? <Suspense fallback={null}><SessionPrecheckPreview /></Suspense> : window.parent !== window && window.frameElement?.getAttribute('data-guide-scene') === 'package' ? <RechargeSitePreview /> : <Root />}
+    {SessionPrecheckPreview && location.pathname === '/__preview/session-precheck' ? <Suspense fallback={null}><SessionPrecheckPreview /></Suspense> : window.parent !== window && window.frameElement?.getAttribute('data-guide-scene') === 'package' ? <DeferredRechargeSitePreview /> : <Root />}
   </StrictMode>,
 )

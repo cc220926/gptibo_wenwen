@@ -1,5 +1,11 @@
 // Chinese source copy is the fallback for untranslated pages and shop-authored content.
 export const englishMessages: Readonly<Record<string, string>> = {
+  '订单窗口暂时无法加载': 'The order window could not load',
+  '正在打开订单窗口': 'Opening the order window',
+  '请重新加载页面后继续，已有订单可通过下单邮箱找回。': 'Reload the page to continue. Existing orders can be recovered with your purchase email.',
+  '正在加载，请稍候。': 'Loading, please wait.',
+  '重新加载页面': 'Reload page',
+  '查看购买指南': 'View buying guides',
   '该商品已下架': 'This product is no longer available',
   '商店暂不销售此商品，已有订单可在「我的订单」中继续处理。': 'This store is not selling this product. You can still manage existing orders in My orders.',
   '返回商店': 'Back to store',

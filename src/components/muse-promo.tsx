@@ -1,5 +1,5 @@
-import promo from '../../design/muse-ai-promo.svg?url'
+import { musePromoPath } from '../../shared/storefront-media'
 
 export function MusePromo({ lazy = false }: { lazy?: boolean }) {
-  return <img className="service-muse-promo" src={promo} width={1200} height={900} alt="" loading={lazy ? 'lazy' : undefined} decoding="async" />
+  return <img className="service-muse-promo" src={musePromoPath} width={1200} height={900} alt="" loading={lazy ? 'lazy' : 'eager'} fetchPriority={lazy ? 'auto' : 'high'} decoding="async" />
 }

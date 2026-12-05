@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 're
 import { ArrowRight, Check, ChevronRight, CircleHelp, ClipboardList, Maximize2, MessageCircle, Play, Search, X } from 'lucide-react'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import type { CatalogPlan } from '@/lib/api'
-import { RechargeGuide } from './recharge-guide'
+import { DeferredRechargeGuide as RechargeGuide } from './deferred-recharge-guide'
 import { homeFeedbackCopy, homeGuideCopy, homeHelpCopy, searchHomeQuestions } from '@/lib/home-guidance'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
