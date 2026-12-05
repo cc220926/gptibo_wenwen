@@ -119,10 +119,10 @@ export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'is-it-safe', category: 'account', title: '用 Session 充值后，订阅中断或账号受限怎么办？',
     updated: '2026-12-05',
-    answer: '本站用目标账号的完整 Session 办理直充。充值后，如果会员提前失效，可以从原订单联系本站核查。账号能否继续使用由 OpenAI 决定，本站的订阅质保不覆盖封号。',
+    answer: '给自己的 ChatGPT 账号充值，需要这个账号的完整 Session。会员还没到期就显示免费版，可以从原订单联系本站核查。若收到 OpenAI 的账号停用通知，可按通知里的说明申请复核。',
     keywords: 'Session 直充 安全 封号 代充安全吗 账号停用 订阅中断 质保 会员掉了 申诉',
     sections: [
-      { title: '会员还没到期，账号却显示免费版', paragraphs: ['先核对当前登录的账号和原订单里的充值账号。若是同一个账号，请从原订单说明会员何时消失。', '标明支持质保的自有账号 Plus / Pro 套餐，从订单显示充值成功起计算 30 天。期间因非用户原因导致的订阅中断，可按该订单的质保条款处理。'] },
+      { title: '会员还没到期，账号却显示免费版', paragraphs: ['先核对当前登录的账号和原订单里的充值账号。若是同一个账号，请从原订单说明会员何时消失。', '标明支持质保的自有账号 Plus / Pro 套餐，从订单显示充值成功起计算 30 天。期间因非用户原因导致的订阅中断，可按该订单的质保条款处理。封号不在订阅质保范围内。'] },
       { title: 'ChatGPT 提示账号已停用', paragraphs: ['先查看 OpenAI 通知里写的原因。如果认为处理有误，可以按通知里的入口申请复核。若提示所在地区不受支持，可查阅下方的官方地区名单。'] },
     ],
     sources: [supportedRegionsSource, { title: 'OpenAI 帮助中心 · 账号受限原因与申诉方式', href: 'https://help.openai.com/en/articles/10562188-openai-account-warnings-safety-suspensions-and-closures' }],
