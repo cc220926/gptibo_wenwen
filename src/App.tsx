@@ -177,7 +177,11 @@ function App() {
       if (canonical !== null) history.replaceState(history.state, '', canonical)
     }
     normalize()
-    const listener = () => { normalize(); setPage(readPage()) }
+    const listener = () => {
+      normalize()
+      setCatalogOpen(false)
+      setPage(readPage())
+    }
     window.addEventListener('hashchange', listener)
     window.addEventListener('popstate', listener)
     return () => { window.removeEventListener('hashchange', listener); window.removeEventListener('popstate', listener) }
