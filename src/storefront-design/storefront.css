@@ -70,6 +70,15 @@ svg { display: block; }
 .store-intro p { margin: 8px 0 0; font-size: 17px; color: var(--ink-2); }
 .store-head-side { font-size: 14px; line-height: 1.43; text-align: right; color: var(--ink); white-space: nowrap; }
 .store-head-side b { display: block; font-weight: 600; }
+.home-polished { --blue-hover: #005bb5; }
+.home-polished .store-head-side { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; white-space: normal; }
+.home-notice { background: var(--mist); border-radius: 12px; }
+.home-notice summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; color: var(--ink); font-size: 14px; font-weight: 600; list-style: none; cursor: pointer; }
+.home-notice summary::-webkit-details-marker { display: none; }
+.home-notice summary span { overflow-wrap: anywhere; }
+.home-notice summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 2px; border-right: 1.5px solid var(--link); border-bottom: 1.5px solid var(--link); transform: translateY(-2px) rotate(45deg); }
+.home-notice[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.home-notice p { margin: 0; padding: 0 14px 15px; max-width: 68ch; color: var(--ink-2); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chiclets { display: flex; gap: 6px; overflow-x: auto; padding: 22px 0 30px; scrollbar-width: none; }
 .chiclets::-webkit-scrollbar { display: none; }
 .chiclet { flex: 0 0 auto; min-width: 104px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 10px; color: var(--ink); background: none; border: 0; border-radius: 12px; cursor: pointer; font-size: 14px; }
@@ -77,6 +86,7 @@ svg { display: block; }
 .chiclet .mark { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; }
 .chiclet .mark svg { width: 30px; height: 30px; }
 .chiclet small { display: block; margin-top: -8px; font-size: 12px; color: var(--ink-3); }
+.home-polished .chiclet small { color: var(--ink-2); }
 .mark-chatgpt { background: #000; color: #fff; }
 .mark-codex { background: #1d1d1f; color: #fff; }
 .mark-claude { background: #f4ebe3; color: #c15f3c; }
@@ -122,6 +132,9 @@ svg { display: block; }
 .hero { padding-top: 64px; }
 .hero h2 { font-size: 80px; line-height: 1.05; letter-spacing: -.015em; }
 .hero .sub { font-size: 28px; }
+.home-hero-links { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 6px; margin: 6px auto 0; }
+.home-hero-links a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 8px; font-size: 14px; }
+#home-plans, #service-protection { scroll-margin-top: calc(var(--nav-h) + 12px); }
 .plan-stage { position: relative; height: 380px; margin: 34px auto 0; max-width: 760px; perspective: 1400px; }
 .card { position: absolute; left: 50%; top: 38px; width: 420px; height: 264px; margin-left: -210px; border-radius: 26px; text-align: left; padding: 30px 32px; color: #10231a; box-shadow: 0 30px 60px -24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.7); transform-style: preserve-3d; }
 .card .c-brand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; opacity: .75; }
@@ -163,6 +176,7 @@ svg { display: block; }
 /* entrance on scroll: one consistent rise, staggered inside a tile */
 .motion [data-rise] { opacity: 0; transform: translateY(28px); transition: opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1); transition-delay: calc(var(--i, 0) * 90ms); }
 .motion [data-rise].in { opacity: 1; transform: none; }
+.home-polished .hero > [data-rise] { opacity: 1; transform: none; transition: none; }
 /* Muse squiggle draws itself */
 .motion .art-muse path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.4s .3s cubic-bezier(.6,0,.2,1); }
 .motion .art-muse.in path { stroke-dashoffset: 0; }
@@ -433,6 +447,10 @@ dialog.shot p { margin: 12px 4px 16px; font-size: 14px; color: var(--ink-2); tex
 @media (max-width: 833px) {
   .gnav-links { display: none; }
   .menu-btn { display: grid; }
+  .home-polished .icon-btn { width: 44px; }
+  .home-polished .gnav .orders-btn { position: relative; isolation: isolate; min-height: 44px; background: transparent; }
+  .home-polished .orders-btn::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border-radius: 999px; background: var(--blue); }
+  .home-polished .orders-btn:hover::before { background: var(--blue-hover); }
   .gnav-sheet { position: fixed; inset: var(--nav-h) 0 0 0; z-index: 49; background: rgba(251,251,253,.97); backdrop-filter: blur(20px); padding: 20px 40px; }
   .gnav-sheet.open { display: block; }
   .gnav-sheet a { display: block; font-size: 28px; font-weight: 600; color: var(--ink); padding: 6px 0; }
@@ -449,10 +467,13 @@ dialog.shot p { margin: 12px 4px 16px; font-size: 14px; color: var(--ink-2); tex
   .store-head { flex-direction: column; align-items: flex-start; padding-top: 34px; }
   .store-head h1 { font-size: 32px; line-height: 1.125; }
   .store-head-side { text-align: left; max-width: 100%; white-space: normal; }
+  .home-polished .store-head { padding-top: 28px; gap: 12px; }
+  .home-polished .store-head-side { justify-content: flex-start; }
   .tiles { padding: 0 0 12px; }
   .tile { padding-top: 46px; }
   .tile h2, .tile-half h2 { font-size: 34px; line-height: 1.12; }
   .hero h2 { font-size: 44px; }
+  .home-polished .hero { padding-top: 28px; }
   .tile .sub, .tile-half .sub, .hero .sub { font-size: 19px; line-height: 1.26; }
   .tile-full { min-height: 0; padding-bottom: 0; }
   .tile-half { min-height: 0; padding-bottom: 40px; }

@@ -68,7 +68,9 @@ export function startEffects(root, get) {
   })
   const scrollTo = (id, smooth = true) => {
     const element = root.getElementById(id)
-    if (element) element.scrollIntoView({ behavior: smooth && !reduced() ? 'smooth' : 'instant' })
+    if (!element) return
+    if (element.hasAttribute('tabindex')) element.focus({ preventScroll: true })
+    element.scrollIntoView({ behavior: smooth && !reduced() ? 'smooth' : 'instant' })
   }
   const phone = matchMedia('(max-width: 760px)')
   const bag = $('.bag')

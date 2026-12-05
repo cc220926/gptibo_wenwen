@@ -4,6 +4,7 @@ import { storefrontHref } from '@/lib/storefront-routing'
 import type { CatalogPlan } from '@/lib/api'
 import type { PlanId } from '@/lib/demo-orders'
 import { publicProducts, type PublicProduct } from '../../shared/public-storefront'
+import { announcementApplies, type AnnouncementSettings } from '../../shared/announcements'
 import { normalizeProductOrder } from '../../shared/product-order'
 import { UPCOMING_PRODUCTS } from '@/lib/products'
 import type { StoreBranding } from '../../shared/store-branding'
@@ -17,6 +18,7 @@ type Props = {
   detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean; checkoutEnabled: boolean
   name: string; branding?: Partial<StoreBranding> | null; contacts?: SupportContacts; completed?: number; blog?: string
   partner: boolean; productOrder: readonly string[]; helpHref?: string
+  announcement?: AnnouncementSettings | null
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
 }
 
@@ -148,6 +150,19 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const subscriptionOffers = props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted && !props.hidden.includes('chatgpt'))
   const tiers = catalogSubscriptionPlans(subscriptionOffers)
   one('.proto-note').hidden = !preview
+  one('.surface').classList.toggle('home-polished', !props.detail && !props.partner)
+  if (!props.partner) {
+    const notice = one<HTMLDetailsElement>('.home-notice')
+    const announcement = props.announcement
+    const show = announcement && announcementApplies(announcement, 'store')
+    notice.hidden = !show
+    if (show) {
+      one('.home-notice summary span').textContent = announcement.title || '站点公告'
+      one('.home-notice p').textContent = announcement.content
+    } else {
+      notice.open = false
+    }
+  }
   for (const node of all('[data-shop]')) node.textContent = props.name
   one('.gnav-logo').setAttribute('aria-label', props.name + ' 首页')
   const { headline, description } = props.branding ?? {}
@@ -205,7 +220,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   one('#chatgpt .fine').textContent = status || [
     plus.enabled ? 'Plus ' + state.prices.plus + ' / 月' : '',
     pro.length ? 'Pro ' + money(Math.min(...pro.map(p => p.price!)) * 100) + ' / 月起' : '',
-  ].filter(Boolean).join('，') + (props.partner ? '。开通进度可在订单中查看。' : '。多数 3 分钟到账，不用交密码。')
+  ].filter(Boolean).join('，') + '。开通进度可在订单中查看。'
   if (props.partner) one('.plan-stage').classList.toggle('single-plan', subscriptionOffers.length === 1)
   for (const tier of tiers) {
     const price = state.prices[tier.id] ?? '—'
@@ -327,7 +342,7 @@ export function StorefrontDesign(props: Props) {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
-  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder])
+  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder, props.announcement])
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <div ref={host} id="storefront-design" />
 }
