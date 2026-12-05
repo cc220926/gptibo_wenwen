@@ -26,7 +26,7 @@ function fulfillmentNotice(plan: PlanId) {
     }
     case 'codex-credits': return {
       emphasis: '点数充到你自己的 ChatGPT 账号，付款后需要该账号的完整 Session。',
-      steps: ['核对一次性购买的点数及金额。', 'Session 是登录凭据，持有者可能访问你的账号。只在原订单的账号连接表单提交，不要发给客服。', '确认目标账号后，从原订单查看充值进度。'],
+      steps: ['核对一次性购买的点数及金额。', '充值服务会用这份登录凭据访问你的 ChatGPT 账号。', '确认目标账号后，从原订单查看充值进度。'],
     }
     case 'codex-sms': return {
       emphasis: '单次接码服务，请先确认适用范围。',
@@ -34,7 +34,7 @@ function fulfillmentNotice(plan: PlanId) {
     }
     case 'chatgpt': return {
       emphasis: ORDER_PLANS.find(item => item.id === plan)?.renewalOnly ? '仅支持已有订阅续费，付款后需要该 ChatGPT 账号的完整 Session。' : '订阅充到你自己的 ChatGPT 账号，付款后需要该账号的完整 Session。',
-      steps: ['核对套餐和金额。Session 是登录凭据，持有者可能访问你的账号。', '只在原订单的账号连接表单提交，核对充值账号后查看进度。不要把 Session 发给客服。'],
+      steps: ['核对所选套餐和金额。', '充值服务会用这份登录凭据访问你的 ChatGPT 账号。', '付款后从原订单查看进度。'],
     }
     default: return {
       emphasis: '下单前请确认所选商品的交付方式。',

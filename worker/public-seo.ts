@@ -45,7 +45,6 @@ ChatGPT Pro 档位对应：Pro 5× = 官方 Pro 100，Pro 10× = 官方 Pro 200�
 - 本站按人民币标价，最终金额和可用支付方式以结算页为准。
 - ${purchaseGuidance.progress}
 - ${purchaseGuidance.credentials}
-- ${purchaseGuidance.sessionPrivacy}
 - ${purchaseGuidance.region} [${supportedRegionsSource.title}](${supportedRegionsSource.href})
 - 账号当前有未到期订阅时可能无法充值。
 - ${purchaseGuidance.warranty}
@@ -64,7 +63,7 @@ ${blogHome ? `- [教程笔记](${blogHome})\n` : ''}`
 // catalog snapshot; ordering still happens on the unchanged product pages.
 const officialTiers: Record<string, string> = { plus: '官方 Plus（$20/月）', 'pro-5x': '官方 Pro 100（$100/月）', 'pro-20x': '官方 Pro 200（$200/月）', 'pro-25x': '官方 Pro 500（$500/月）' }
 const pricingFaq = [
-  { q: '哪些商品需要提供 ChatGPT Session？', a: purchaseGuidance.credentials + purchaseGuidance.sessionPrivacy },
+  { q: '哪些商品需要提供 ChatGPT Session？', a: purchaseGuidance.credentials },
   { q: '付款后多久到账？', a: purchaseGuidance.progress },
   { q: '哪些套餐有 30 天订阅质保？', a: purchaseGuidance.warranty },
   { q: '能在本站付款，是否就能在当地使用 ChatGPT？', a: purchaseGuidance.region },

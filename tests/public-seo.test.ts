@@ -408,9 +408,16 @@ test('public buying guidance distinguishes payment, fulfilment, warranty, locati
     assert.ok(!/3\s*分钟/.test(page), 'No unsupported delivery time is promised')
     assert.ok(page.includes('正在充值'), 'The order status explains where to check progress')
   }
-  for (const page of [pricing, summary, safety, credentials]) {
-    assert.ok(/Session.{0,12}登录凭据/.test(page), 'Disclose the access risk even without a password')
+  const payment = await read('/help/after-payment')
+  const genericWarning = /部分自有账号充值套餐涉及\s*Session|持有者[^。<]{0,18}访问[^。<]{0,8}账号|个人账号由创建者本人使用|请勿向他人分享登录凭据/
+  for (const [path, page] of [
+    ['/pricing', pricing], ['/llms.txt', summary], ['/help/after-payment', payment],
+    ['/help/recharge-in-progress', progress], ['/help/account-credentials', credentials],
+    ['/help/is-it-safe', safety], ['/help/after-sales', support],
+  ]) {
+    assert.ok(!genericWarning.test(page), path + ' should answer the buying question without the generic warning')
   }
+  assert.match(articleCopy(credentials), /Session\s*是[^。<]{0,20}登录凭据/)
   const regions = new URL(supportedRegionsSource.href)
   assert.equal(regions.hostname, 'help.openai.com')
   assert.match(regions.pathname, /^\/en\/articles\/7947663-/)

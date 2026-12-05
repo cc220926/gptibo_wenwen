@@ -32,11 +32,9 @@ const accountSharingSource = {
 }
 const rechargeRequirement = '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或充值 Codex 点数，都需要该账号的完整 Session。'
 const separateDelivery = '购买 ChatGPT Plus 成品号、Muse 成品号或 Codex 接码，无需提供你已有账号的 Session。'
-const sessionPrivacy = 'Session 是敏感登录凭据，持有者可能借此访问你的账号。请勿把 Session、密码或验证码发给客服，售后截图中也要遮住这些信息。'
 export const purchaseGuidance = {
   progress: '原订单显示「连接你的账号」时，自有账号充值还需要该账号的完整 Session。显示「正在充值」时请等待处理，无需再次提交或付款。显示「充值已完成」后，到同一账号核对订阅或点数。',
   credentials: rechargeRequirement + '付款确认后，在原订单的「连接你的账号」提交。' + separateDelivery,
-  sessionPrivacy,
   region: '本站的付款方式不会改变 ChatGPT 的地区限制。中国大陆目前未列入 OpenAI 的支持地区，购买前请核对官方最新名单。',
   warranty: '标明支持质保的自有账号 ChatGPT Plus / Pro 充值套餐，从原订单显示充值成功时起享有 30 天订阅质保。期间因非用户原因导致订阅中断，可从原订单联系支持。封号、多人共享、反向代理、违规使用和主动拒付不在保障范围内。成品号、Codex 点数和接码的售后范围见各自商品的购买须知。',
 }
@@ -68,7 +66,7 @@ export const publicArticles: readonly PublicArticle[] = [
     slug: 'after-payment', category: 'order', title: '付款后还需要完成哪些步骤？',
     updated: '2026-12-05',
     keywords: '已付钱 已付款 没到账 付款后没开通 等待充值 处理中',
-    answer: rechargeRequirement + '付款确认后，到原订单的「连接你的账号」提交并核对目标账号。购买成品号或接码 CDK 的，请到原订单或下单邮箱查看交付资料。',
+    answer: '付款确认后，回到「我的订单」打开这笔订单。给自己的 ChatGPT 账号充 Plus、Pro 或 Codex 点数，需要在「连接你的账号」核对账号并提交完整 Session。购买成品号或接码 CDK，可在原订单或下单邮箱领取。',
     sections: [
       { title: '查看原订单', paragraphs: ['进入“我的订单”，找到对应订单并查看最新状态。若页面暂未更新，先刷新订单进度；请求超时本身不能证明付款或交付失败。'] },
       { title: '查看交付资料', paragraphs: [separateDelivery, '成品号交付账号资料，接码商品交付兑换码。若所选规格标明由人工交付，请按购买须知联系支持。'] },
@@ -125,10 +123,9 @@ export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'is-it-safe', category: 'account', title: '在本站充值安全吗？会不会封号？',
     updated: '2026-12-05',
-    answer: rechargeRequirement + 'Session 可用于访问账号。充值后，账号仍受 OpenAI 的地区和使用规则约束，本站无法保证账号免受限制或封禁。',
+    answer: '充值后的账号仍适用 OpenAI 的地区和使用规则。本站的订阅质保处理符合条件的订阅中断，封号不在质保范围内。',
     keywords: '安全 封号 代充安全吗 密码 风险 会不会被封',
     sections: [
-      { title: '哪些信息需要保护', paragraphs: [sessionPrivacy, separateDelivery] },
       { title: '如何确认所在地区是否受支持', paragraphs: [purchaseGuidance.region] },
       { title: '订阅中断时如何处理', paragraphs: [purchaseGuidance.warranty, '本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。'] },
     ],
@@ -158,10 +155,9 @@ export const publicArticles: readonly PublicArticle[] = [
     answer: purchaseGuidance.credentials + '无需把密码发给客服。',
     keywords: '账号安全 密码 验证码 token Access Token 凭据 隐私 如何获取 Session',
     sections: [
-      { title: 'Session 可以访问什么', paragraphs: [sessionPrivacy] },
-      { title: '联系支持时提供订单号', paragraphs: ['遇到问题，请提供订单号和报错文字。如果问题涉及兑换码，截图前也请遮住完整卡密。'] },
+      { title: 'Session 在充值时有什么用？', paragraphs: ['Session 是 ChatGPT 的登录凭据。自有账号直充时，充值服务会用它访问你要充值的账号。'] },
+      { title: '联系支持时提供订单号', paragraphs: ['查询充值进度或反馈报错时，给客服订单号和页面上的报错文字即可。'] },
     ],
-    sources: [accountSharingSource],
   },
   {
     slug: 'session-expired', category: 'account', title: 'Session 已过期或无权访问，怎么办？',
