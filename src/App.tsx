@@ -4,7 +4,7 @@ import { ServiceProductPage } from '@/components/service-product'
 import { isGptAccountOffer, isMuseOffer } from '../shared/service-presentation'
 import type { CatalogPlan } from '@/lib/api'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, Clock3, CreditCard, FileKey2, LifeBuoy, Monitor, Moon, Search, ShieldCheck, Sparkles, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -61,12 +61,39 @@ const generalFaq = [
 ]
 const mainStoreCatalogAnswer = 'ChatGPT 提供 Plus、Pro 5×、Pro 10×、Pro 25× 四档订阅；Gemini Pro 由人工交付，请联系支持；多邻国提供 1 年会员，通过邮件发货；Gmail 提供美国个人白号，付款后自动邮件发货；Codex 提供按次接码。Claude 与 Grok 待上架，可登记上线提醒。'
 function App() {
+  const [page, setPage] = useState(readPage)
+  const store = useStore(page)
+  const [startup, setStartup] = useState(() => {
+    const view = document.querySelector<HTMLElement>('#root > [data-storefront-startup]')
+    if (!view) return null
+    return {
+      page: readPage({ pathname: location.pathname, search: location.search, hash: '' }),
+      view,
+    }
+  })
+  const waiting = Boolean(startup && page === startup.page && !store.catalogReady && !store.error)
+  const attachStartup = useCallback((host: HTMLDivElement | null) => {
+    if (host && startup) host.append(startup.view)
+  }, [startup])
+  useEffect(() => {
+    if (!waiting) return
+    const sync = () => setPage(readPage())
+    window.addEventListener('popstate', sync)
+    window.addEventListener('hashchange', sync)
+    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync) }
+  }, [waiting])
+  if (waiting) return <div ref={attachStartup} />
+  // Drop the read-only DOM once the interactive storefront takes over, including on errors or navigation.
+  if (startup) setStartup(null)
+  return <Storefront page={page} setPage={setPage} store={store} />
+}
+
+function Storefront({ page, setPage, store }: { page: string; setPage: (page: string) => void; store: ReturnType<typeof useStore> }) {
   const { locale, setLocale, t } = useStorefrontI18n()
   const [appearance, setAppearance] = useState(readAppearancePreference)
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   const dark = appearance ?? systemDark
   const headerRef = useRef<HTMLElement>(null)
-  const [page, setPage] = useState(readPage)
   const [catalogOpen, setCatalogOpen] = useState(false)
   const [interest, setInterest] = useState<InterestProduct>()
   const [emailOpen, setEmailOpen] = useState(false)
@@ -75,7 +102,6 @@ function App() {
   const [recoveryOpen, setRecoveryOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [selected, setSelected] = useState<PlanId>('plus')
-  const store = useStore(page)
   const partnerSlug = store.partner?.slug
   const platformBrand = store.catalogReady && !store.partner
   const { publicSeo, publicHelp, scopedHelp, publicOrigin, publicBlog } = document.documentElement.dataset
@@ -98,8 +124,8 @@ function App() {
     if (icon) { icon.href = brandLogo || (platformBrand ? '/favicon.svg' : '/brands/shop.svg'); icon.type = brandLogo ? 'image/png' : 'image/svg+xml' }
   }, [brandName, platformBrand, brandLogo, locale, pageTitle, description, customName])
   useEffect(() => {
-    syncPublicPageMetadata(page, { plans: store.catalog, hiddenProductIds: store.hiddenProductIds, platformBranding: store.platformBranding }, pageTitle || brandName, description, store.catalogReady)
-  }, [page, store.catalog, store.hiddenProductIds, store.platformBranding, store.catalogReady, pageTitle, brandName, description])
+    syncPublicPageMetadata(page, { plans: store.catalog, hiddenProductIds: store.hiddenProductIds, platformBranding: store.platformBranding, checkoutEnabled: store.checkoutEnabled }, pageTitle || brandName, description, store.catalogReady)
+  }, [page, store.catalog, store.hiddenProductIds, store.platformBranding, store.checkoutEnabled, store.catalogReady, pageTitle, brandName, description])
   const { orders } = store
   const [activeId, setActiveId] = useState<string>()
   const [checkoutOpen, setCheckoutOpen] = useState(false)
@@ -211,7 +237,7 @@ function App() {
     window.addEventListener('hashchange', listener)
     window.addEventListener('popstate', listener)
     return () => { window.removeEventListener('hashchange', listener); window.removeEventListener('popstate', listener) }
-  }, [])
+  }, [setPage])
   useLayoutEffect(() => {
     // Reset the viewport before the storefront scrolls to a fragment on the next frame.
     window.scrollTo({ top: 0, behavior: 'instant' })

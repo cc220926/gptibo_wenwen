@@ -8,6 +8,7 @@ export type PublicOffer = {
 }
 export type PublicCatalog = {
   plans: PublicOffer[]; hiddenProductIds?: readonly string[]
+  checkoutEnabled?: boolean
   platformBranding?: { name: string; pageTitle: string; headline: string; description: string } | null
 }
 export type PublicProduct = { id: string; path: string; name: string; description: string; offers: PublicOffer[] }
@@ -47,9 +48,9 @@ const productTitles: Record<string, string> = {
 export function publicProductTitle(product: PublicProduct, brand: string) { return (productTitles[product.id] ?? product.name) + ' · ' + brand }
 export function publicPrice(cents: number) { return (cents / 100).toFixed(cents % 100 ? 2 : 0) }
 
-export function publicPageMetadata(page: string, catalog: PublicCatalog, homeTitle: string, homeDescription: string) {
+export function publicPageMetadata(page: string, catalog: PublicCatalog, homeTitle: string, homeDescription: string): { title: string; description: string; path: string; product?: PublicProduct } | null {
   const brand = catalog.platformBranding?.name || '商店'
   if (page === 'store') return { title: homeTitle, description: homeDescription, path: '/' }
-  const product = publicProducts(catalog).find(p => 'product/' + p.path.slice('/product/'.length) === page)
-  return product ? { title: publicProductTitle(product, brand), description: product.description, path: product.path } : null
+  const product = publicProducts(catalog).find(p => p.path === '/' + page)
+  return product ? { title: publicProductTitle(product, brand), description: product.description, path: product.path, product } : null
 }

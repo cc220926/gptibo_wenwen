@@ -22,6 +22,20 @@ export type PublicArticle = {
 // Operational guidance is checked against this repository's storefront and order UI.
 // No promises of supplier entitlement, delivery time, refund outcome or invented reviews.
 export const publicHelpUpdated = '2026-11-24'
+export const supportedRegionsSource = {
+  title: 'OpenAI 帮助中心 · ChatGPT 支持的国家和地区',
+  href: 'https://help.openai.com/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories',
+}
+const accountSharingSource = {
+  title: 'OpenAI 帮助中心 · 个人账号使用与凭据共享',
+  href: 'https://help.openai.com/en/articles/10471989-openai-account-sharing-policy',
+}
+export const purchaseGuidance = {
+  progress: '付款后请回原订单查看充值进度。显示「正在充值」时仍在处理，显示「充值已完成」后可到对应账号核对订阅或点数。实际到账时间随套餐和订单状态而异。',
+  credentials: '部分自有账号充值套餐涉及 Session。Session 是敏感登录凭据，持有者可能借此访问账号。OpenAI 规定个人账号由创建者本人使用。请勿向他人分享登录凭据或验证码，联系客服时请遮盖截图中的这些信息。',
+  region: '本站的付款方式不会改变 ChatGPT 的地区限制。中国大陆目前未列入 OpenAI 的支持地区，购买前请核对官方最新名单。',
+  warranty: '标明支持质保的自有账号 ChatGPT Plus / Pro 充值套餐，从原订单显示充值成功时起享有 30 天订阅质保。期间因非用户原因导致订阅中断，可从原订单联系支持。封号、多人共享、反向代理、违规使用和主动拒付不在保障范围内。成品号、Codex 点数和接码的售后范围见各自商品的购买须知。',
+}
 export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'recharge-or-account', category: 'buying', title: 'ChatGPT 充值和成品账号有什么区别？',
@@ -47,11 +61,12 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'after-payment', category: 'order', title: '付款后还需要完成哪些步骤？',
+    updated: '2026-12-05',
     keywords: '已付钱 已付款 没到账 付款后没开通 等待充值 处理中',
     answer: '完成付款后回到原订单，先查看付款状态，再根据商品的交付指引继续操作。付款完成、账号连接和交付完成是不同步骤。',
     sections: [
       { title: '查看原订单', paragraphs: ['进入“我的订单”，找到对应订单并查看最新状态。若页面暂未更新，先刷新订单进度；请求超时本身不能证明付款或交付失败。'] },
-      { title: '按商品继续操作', paragraphs: ['账号充值可能需要在订单中连接账号；自动发货商品在订单或下单邮箱中查看交付资料；人工交付商品按购买须知等待处理或联系支持。', 'Session 属于登录凭据，只在订单指定的账号连接步骤按指引提交，不要写入售后备注、公开截图或发给其他人。'] },
+      { title: '按商品继续操作', paragraphs: ['自有账号充值请在原订单查看连接账号和充值进度。自动发货商品的交付资料可在订单或下单邮箱查看，人工交付商品请查看购买须知中的交付方式。', purchaseGuidance.credentials] },
       { title: '不要重复提交', paragraphs: ['遇到处理中或网络超时，先核对原订单，再按订单提供的操作继续。不要因为页面没有立即更新就重复购买。'] },
     ],
   },
@@ -67,11 +82,12 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'after-sales', category: 'support', title: '如何申请售后，退款范围如何确认？',
+    updated: '2026-12-05',
     answer: '先查看所购商品的购买须知，再从原订单查看或申请售后。商品是否支持售后、可申请金额和处理方式以订单页面为准，提交申请不等于退款已经完成。',
     sections: [
-      { title: '从原订单处理', paragraphs: ['在”我的订单”打开对应订单，查看可用的售后入口和当前进度。如果商品已明确说明不支持售后质保，订单会显示相应提示。'] },
-      { title: '金额和进度以订单为准', paragraphs: ['订单会根据实际情况显示可申请金额、审核或自动处理状态。不要将”可申请”理解为所有情况都能无条件退款，也不要将提交时间当作到账承诺。'] },
-      { title: 'ChatGPT 订阅的质保范围', paragraphs: ['充值到自己账号的 ChatGPT Plus 和 Pro 订阅享有 30 天质保，从订单显示充值成功时起算。30 天内因非用户原因导致订阅中断，可从原订单联系支持处理。多人共享、反向代理、违规使用和主动拒付属于用户原因，不在质保范围内。质保订阅本身，不质保封号。成品号、Codex 点数和接码按各自商品的购买须知处理。'] },
+      { title: '从原订单处理', paragraphs: ['在「我的订单」打开对应订单，查看可用的售后入口和当前进度。如果商品已明确说明不支持售后质保，订单会显示相应提示。'] },
+      { title: '金额和进度以订单为准', paragraphs: ['原订单会显示可申请金额、处理方式和最新进度。退款结果和到账时间请查看后续状态。'] },
+      { title: 'ChatGPT 订阅的质保范围', paragraphs: [purchaseGuidance.warranty] },
       { title: '说明问题时保护凭据', paragraphs: ['填写发生的问题及必要截图，不填写账号密码、Session、邮箱验证码或完整卡密。申请后的服务状态和后续操作以原订单提示为准。'] },
     ],
   },
@@ -103,13 +119,15 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'is-it-safe', category: 'account', title: '在本站充值安全吗？会不会封号？',
-    answer: '会员开在你自己的账号上，本站不需要你的密码。充值只是换了一种付款方式，不会改变 OpenAI 的使用规则，所以没有平台能保证”永不封号”。',
+    updated: '2026-12-05',
+    answer: '自有账号充值后，账号仍受 OpenAI 的地区和使用规则约束，本站无法保证账号免受限制或封禁。购买前请核对适用地区、所需的登录凭据和所选规格的质保范围。',
     keywords: '安全 封号 代充安全吗 密码 风险 会不会被封',
     sections: [
-      { title: '本站怎么保护你的账号', paragraphs: ['下单和充值都不需要 ChatGPT 密码或短信验证码。需要提交 Session 的套餐，只在原订单的账号连接步骤提交，不要发给任何私信联系你的人。Session 是临时登录凭证，在 chatgpt.com 退出登录后会失效。'] },
-      { title: '哪些行为容易触发风控', paragraphs: ['OpenAI 的使用条款禁止共享账号、转售访问权限和自动抓取数据。多人共用一个账号、频繁切换登录地区、使用反向代理，都更容易被限制。正常一个人使用自己的账号，风险相对较低。'] },
-      { title: '出了问题怎么办', paragraphs: ['充值到自己账号的 ChatGPT Plus 和 Pro 订阅享有 30 天质保，从订单显示充值成功时起算。30 天内因非用户原因导致订阅中断，可从原订单联系支持处理。多人共享、反向代理、违规使用和主动拒付属于用户原因，不在质保范围内。质保订阅本身，不质保封号。成品号、Codex 点数和接码按各自商品的购买须知处理。', '本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。'] },
+      { title: '购买前如何判断凭据风险', paragraphs: [purchaseGuidance.credentials] },
+      { title: '如何确认所在地区是否受支持', paragraphs: [purchaseGuidance.region] },
+      { title: '订阅中断时如何处理', paragraphs: [purchaseGuidance.warranty, '本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。'] },
     ],
+    sources: [supportedRegionsSource, accountSharingSource],
   },
   {
     slug: 'invoice', category: 'order', title: '可以开发票吗？公司能报销吗？',
@@ -131,12 +149,14 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'account-credentials', category: 'account', title: '充值时，需要把账号密码发给客服吗？',
-    answer: '无需把 ChatGPT 密码或验证码发给客服。若所购套餐要求提交 Session，只在原订单的账号连接步骤提交。',
+    updated: '2026-12-05',
+    answer: '无需把账号密码发给客服。' + purchaseGuidance.credentials,
     keywords: '账号安全 密码 验证码 token Access Token 凭据 隐私 如何获取 Session',
     sections: [
-      { title: '在订单页查看获取说明', paragraphs: ['付款后打开原订单。如果页面要求连接账号，先确认当前登录的是要充值的 ChatGPT 账号，再按订单里「获取 Session 说明」操作。'] },
+      { title: '下单前核对商品要求', paragraphs: ['先查看所选规格的购买须知。若你不愿提供该规格要求的登录凭据，请在付款前停止下单。'] },
       { title: '联系支持时提供订单号', paragraphs: ['遇到问题可以发订单号和报错文字。提交截图前遮住密码、Session、验证码和完整卡密。'] },
     ],
+    sources: [accountSharingSource],
   },
   {
     slug: 'session-expired', category: 'account', title: 'Session 已过期或无权访问，怎么办？',
@@ -173,10 +193,11 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'recharge-in-progress', category: 'activation', title: '订单显示充值中，还要等多久？',
-    answer: '打开原订单查看最新进度。多数订单 3 分钟内完成，不同套餐和处理状态的用时可能不同，以商品说明和订单状态为准。',
+    updated: '2026-12-05',
+    answer: purchaseGuidance.progress,
     keywords: '到账时间 什么时候到账 刷新进度 等多久 转圈 提交待确认 超时',
     sections: [
-      { title: '看订单上显示的进度', paragraphs: ['如果页面提示先连接账号，请按订单指引提交。已经提交、页面显示「正在充值」时，可以稍后回原订单查看。多数订单 3 分钟内完成。'] },
+      { title: '看订单上显示的进度', paragraphs: ['如果原订单显示还需要连接账号，请先查看订单指引。「正在充值」表示充值尚在处理中，可稍后再查看这笔订单，无需重复付款。'] },
       { title: '页面提示提交待确认', paragraphs: ['先点「刷新进度」，并按订单提示核对这一次提交。仍有疑问时，带订单号联系支持。'] },
     ],
   },

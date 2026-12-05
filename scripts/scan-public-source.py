@@ -147,7 +147,9 @@ def scan(root, files):
                     parsed_url.scheme == 'https' and parsed_url.netloc == 'help.openai.com'
                     and name == 'shared/public-help.ts' and parsed_url.path in {
                         '/en/articles/6950777-what-is-chatgpt-plus',
+                        '/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories',
                         '/en/articles/9793128-about-chatgpt-pro-tiers',
+                        '/en/articles/10471989-openai-account-sharing-policy',
                         '/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans',
                     }
                 )
