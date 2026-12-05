@@ -31,7 +31,7 @@ test('all guides remain standalone without a catalog, limiter or database',async
  for(const path of ['/help/', ...publicArticles.map(article=>'/help/'+article.slug)]){
   const r=await s.get(path);const html=await r.text();assert.equal(r.status,200);assert.match(html,/<h1/)
   const scripts=Array.from(html.matchAll(/<script[^>]+src="([^"]+)"/g),match=>match[1])
-  assert.deepEqual(scripts,path==='/help/'?['/help-search.js']:[])
+  assert.deepEqual(scripts,path==='/help/'?['/storefront-appearance.js','/help-search.js']:['/storefront-appearance.js'])
   if(path.endsWith('order-recovery'))assert.match(html,/关闭页面后如何找回订单/)
  }
 })

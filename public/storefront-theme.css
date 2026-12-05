@@ -1,0 +1,29 @@
+:root {
+  --store-canvas: #f5f5f7;
+  --store-paper: #fff;
+  --store-ink: #1d1d1f;
+  --store-muted: #64646b;
+  --store-rule: #dcdce1;
+  --store-blue: #0066cc;
+  --store-pressed: #005bb5;
+  --store-focus: var(--store-blue);
+  --store-tint: #edf5ff;
+  --store-success: #21764a;
+  --store-notice: #9b4200;
+  --store-scheme: light;
+  --store-type: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+}
+
+:root[data-storefront-theme="dark"] {
+  --store-canvas: #151517;
+  --store-paper: #222225;
+  --store-ink: #f5f5f7;
+  --store-muted: #b5b5bc;
+  --store-rule: #424247;
+  --store-blue: #8bc5ff;
+  --store-pressed: #b5dbff;
+  --store-tint: #1d3045;
+  --store-success: #a7d7b8;
+  --store-notice: #ffb776;
+  --store-scheme: dark;
+}

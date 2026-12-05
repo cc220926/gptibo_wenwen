@@ -3,14 +3,15 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import Root from './Root.tsx'
 import { RechargeSitePreview } from './components/recharge-site-preview'
+import { applyAppearance, readAppearancePreference } from './lib/appearance'
 const SessionPrecheckPreview = import.meta.env.DEV ? lazy(() => import('./components/session-precheck-preview')) : null
-
-// Apply the saved appearance before React mounts to avoid a light flash.
-try { if (localStorage.getItem('ymx-theme') === 'dark') document.documentElement.classList.add('dark') } catch { /* default light */ }
 
 // Storefront HTML stays neutral until its catalog identifies the shop.
 if (location.pathname === '/admin' || location.pathname.startsWith('/admin/') || ['/join', '/join/', '/partner'].includes(location.pathname)) {
+  if (readAppearancePreference()) document.documentElement.classList.add('dark')
   document.title = location.pathname.startsWith('/admin') ? '管理工作台 · GPTibo' : '代理工作台 · GPTibo'
+} else {
+  applyAppearance(readAppearancePreference() ?? matchMedia('(prefers-color-scheme: dark)').matches, { persist: false, animate: false })
 }
 
 createRoot(document.getElementById('root')!).render(

@@ -542,9 +542,7 @@ body:has(.catalog) #main-content { min-height:calc(100svh - 290px); }
 }
 
 /* The reference storefront owns its typography and layout inside a shadow root. */
-#storefront-design { isolation: isolate; background: white; min-height: 100vh; }
-html:has(#storefront-design) { scroll-behavior: smooth; scroll-padding-top: 100px; }
-@media (prefers-reduced-motion: reduce) { html:has(#storefront-design) { scroll-behavior: auto; } }
+#storefront-design { isolation: isolate; background: var(--store-paper); }
 .design-catalog-dialog {
   width: min(700px, calc(100vw - 32px));
   max-width: none;

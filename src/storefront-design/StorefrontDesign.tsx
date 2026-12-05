@@ -164,9 +164,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     }
   }
   for (const node of all('[data-shop]')) node.textContent = props.name
-  one('.gnav-logo').setAttribute('aria-label', props.name + ' 首页')
   const { headline, description } = props.branding ?? {}
-  const logo = props.branding?.logo || (props.partner ? '/brands/shop.svg' : '')
   const title = one('[data-headline]')
   title.textContent = headline || ''
   title.hidden = !headline
@@ -174,14 +172,6 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const intro = one('[data-description]')
   intro.textContent = description || ''
   intro.hidden = !description
-  const image = one<HTMLImageElement>('.gnav-logo img')
-  if (logo) {
-    if (image.getAttribute('src') !== logo) image.src = logo
-  } else {
-    image.removeAttribute('src')
-  }
-  image.hidden = !logo
-  one('.gnav-logo svg').toggleAttribute('hidden', Boolean(logo))
   for (const node of all('[data-wechat]')) node.textContent = state.wechat
   one('[data-contact=wechat]').textContent = '微信 ' + (state.wechat || '—')
   one('[data-contact=qq]').textContent = 'QQ ' + (props.contacts?.qq || '—')
@@ -210,7 +200,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   for (const id of ['chatgpt','muse','codex']) {
     const visible = id === 'codex' ? product('codex-credits') || product('codex-sms') : product(id)
     one('#' + id).hidden = !visible
-    const links = id === 'chatgpt' ? '[data-chatgpt-link], .gnav-links a:first-child, .gnav-sheet a:first-child, .fcols > div:first-child li:first-child' : '[data-jump="' + id + '"]'
+    const links = id === 'chatgpt' ? '[data-chatgpt-link], .fcols > div:first-child li:first-child' : '[data-jump="' + id + '"]'
     for (const el of all(links)) el.hidden = !visible
   }
   const plus = tiers[0]

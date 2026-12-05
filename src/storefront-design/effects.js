@@ -74,7 +74,9 @@ export function startEffects(root, get) {
   }
   const phone = matchMedia('(max-width: 760px)')
   const bag = $('.bag')
-  const navBuy = $('.lnav [data-buy]')
+  const nav = $('.lnav')
+  const navBuy = nav.querySelector('[data-buy]')
+  const sharedHeader = root.host.closest('.store-layout')?.querySelector('.site-header')
   let optionsObserver
   const watchPurchaseOptions = () => {
     optionsObserver?.disconnect()
@@ -82,7 +84,7 @@ export function startEffects(root, get) {
     bag.removeAttribute('inert')
     navBuy.removeAttribute('inert')
     if (!phone.matches || !get().detail) return
-    const headerHeight = $('.gnav').offsetHeight + $('.lnav').offsetHeight
+    const headerHeight = (sharedHeader?.offsetHeight ?? 0) + nav.offsetHeight
     const current = new IntersectionObserver(([entry]) => {
       if (current !== optionsObserver) return
       bag.toggleAttribute('inert', entry.isIntersecting)
@@ -92,6 +94,10 @@ export function startEffects(root, get) {
     current.observe($('#opts'))
   }
   on(phone, 'change', watchPurchaseOptions)
+  const headerObserver = new ResizeObserver(watchPurchaseOptions)
+  if (sharedHeader) headerObserver.observe(sharedHeader)
+  headerObserver.observe(nav)
+  observers.push(headerObserver)
   const present = () => {
     const state = get()
     const detail = state.detail
@@ -116,22 +122,11 @@ export function startEffects(root, get) {
     if (anchor && !anchor.startsWith('plan-')) frame(() => scrollTo(anchor, changed))
   }
   on(window, 'hashchange', present)
-  const menuButton = $('#menuBtn')
-  const sheet = $('#sheet')
   on(root, 'click', event => {
     const el = event.target.closest('a,button')
     if (!el) {
       if (event.target.closest('#claude')) $('[data-claude]')?.click()
       return
-    }
-    if (el === menuButton) {
-      sheet.style.top = $('.gnav').getBoundingClientRect().bottom + 'px'
-      menuButton.setAttribute('aria-expanded', String(sheet.classList.toggle('open')))
-      return
-    }
-    if (sheet.classList.contains('open')) {
-      sheet.classList.remove('open')
-      menuButton.setAttribute('aria-expanded', 'false')
     }
     if (el.hasAttribute('data-buy')) {
       if (!el.disabled) {

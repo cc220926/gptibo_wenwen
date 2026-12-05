@@ -1,4 +1,4 @@
-.public-document-header, .public-document, .public-document-footer { width:min(100% - 48px,1040px); }
+.public-header-inner, .public-document, .public-document-footer { width:min(100% - 48px,1040px); }
 .help-article-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(205px,260px); gap:clamp(28px,5vw,64px); align-items:start; }
 .help-article { min-width:0; }
 .help-article-breadcrumb { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
@@ -38,4 +38,4 @@
   .help-article-body { margin-top:18px; }
 }
 
-@media (max-width: 580px) { .public-document-header, .public-document, .public-document-footer { width:calc(100% - 32px); } }
+@media (max-width: 580px) { .public-header-inner, .public-document, .public-document-footer { width:calc(100% - 32px); } }

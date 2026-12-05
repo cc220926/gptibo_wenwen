@@ -1,46 +1,31 @@
 .store-polished,
 .storefront-catalog-sheet[data-slot=dialog-content],
 [data-storefront-polished][data-slot=dialog-content] {
-  --store-canvas: #f5f5f7;
-  --store-paper: #fff;
-  --store-ink: #1d1d1f;
-  --store-muted: #64646b;
-  --store-rule: #dcdce1;
-  --store-blue: #0066cc;
-  --store-pressed: #005bb5;
-  --store-focus: #0066cc;
-  --store-tint: #edf5ff;
-  --store-success: #21764a;
-  --store-type: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
-  color: var(--store-ink);
-  font-family: var(--store-type);
-}
-.dark :is(.store-polished, .storefront-catalog-sheet[data-slot=dialog-content], [data-storefront-polished][data-slot=dialog-content]) {
-  --store-canvas: #151517;
-  --store-paper: #222225;
-  --store-ink: #f5f5f7;
-  --store-muted: #b5b5bc;
-  --store-rule: #424247;
-  --store-blue: #8bc5ff;
-  --store-pressed: #b5dbff;
-  --store-focus: #8bc5ff;
-  --store-tint: #1d3045;
-  --store-success: #a7d7b8;
-}
-.store-polished {
   --background: var(--store-canvas);
   --card: var(--store-paper);
+  --card-foreground: var(--store-ink);
+  --popover: var(--store-paper);
+  --popover-foreground: var(--store-ink);
   --foreground: var(--store-ink);
+  --secondary: var(--store-canvas);
+  --secondary-foreground: var(--store-ink);
+  --muted: var(--store-canvas);
   --muted-foreground: var(--store-muted);
+  --accent: var(--store-tint);
+  --accent-foreground: var(--store-ink);
   --border: var(--store-rule);
+  --input: var(--store-rule);
   --ring: var(--store-focus);
   --panel-tint: var(--store-canvas);
   --selected-surface: var(--store-tint);
   --success: var(--store-success);
   --primary: var(--store-blue);
   --primary-foreground: var(--store-paper);
-  background: var(--store-canvas);
+  color: var(--store-ink);
+  font-family: var(--store-type);
 }
+.store-polished { background: var(--store-canvas); }
+html:has(.store-polished) { scroll-padding-top: calc(var(--store-header-height, 54px) + 8px); }
 .store-polished .page-width { width: min(1040px, calc(100% - 48px)); }
 .store-polished .site-header { height: 54px; background: var(--store-paper); backdrop-filter: none; }
 .store-polished .header-inner { width: min(1040px, calc(100% - 48px)); gap: 16px; }
@@ -190,14 +175,6 @@
 .storefront-catalog-sheet.design-catalog-dialog .store-product .store-spec { color: var(--store-muted); font-size: 14px; }
 
 [data-storefront-polished][data-slot=dialog-content] {
-  --primary: var(--store-blue);
-  --primary-foreground: var(--store-paper);
-  --foreground: var(--store-ink);
-  --card: var(--store-paper);
-  --background: var(--store-canvas);
-  --muted-foreground: var(--store-muted);
-  --border: var(--store-rule);
-  --ring: var(--store-focus);
   background: var(--store-paper);
   border-radius: 24px;
 }
@@ -217,8 +194,9 @@
 
 @media (max-width: 790px) {
   .store-polished .site-header { height: auto; }
-  .store-polished .header-inner { width: calc(100% - 28px); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; min-height: 54px; }
-  .store-polished .header-inner nav { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; gap: 4px; }
+  .store-polished .header-inner { width: calc(100% - 28px); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(54px, auto) minmax(44px, auto); gap: 0 8px; min-height: 54px; }
+  .store-polished .header-inner nav { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; height: auto; gap: 4px; }
+  .store-polished .nav-link { white-space: normal; }
   .store-polished .header-actions { grid-column: 2; grid-row: 1; }
   .store-polished .header-actions button { min-width: 44px; padding-inline: 6px; }
   .store-polished .header-actions .support-button, .store-polished .header-inner .help-nav { display: inline-flex; }

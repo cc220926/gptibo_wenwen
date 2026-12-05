@@ -85,7 +85,8 @@ test('help pages provide standalone answers and no transactional scripts', async
   assert.match(html, /<link rel="stylesheet" href="\/help-article-v2\.css">/)
   assert.match(html, /<article class="help-article" aria-labelledby="help-article-title">/)
   assert.match(html, /<a class="help-article-primary" href="\/orders">查看或找回订单/)
-  assert.doesNotMatch(html, /<script[^>]+src=|aggregateRating|ratingValue/)
+  assert.deepEqual([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]), ['/storefront-appearance.js'])
+  assert.doesNotMatch(html, /aggregateRating|ratingValue/)
 })
 
 test('partner help uses the shared guides with scoped search, product, and order links', async t => {
@@ -113,7 +114,8 @@ test('partner help uses the shared guides with scoped search, product, and order
       assert.match(res.headers.get('X-Robots-Tag') ?? '', /noindex/)
       const html = await res.text()
       assert.ok(html.includes(`href="${base}/orders">查看或找回订单`))
-      assert.ok(html.includes(`class="public-store-back" href="${base}"`))
+      assert.ok(html.includes(`class="public-store-brand" href="${base}"`))
+      assert.ok(html.includes(`href="${base}/help/" aria-current="location"`))
       assert.ok(html.includes(`href="${base}/help/#help-${guide.category}"`))
       assert.doesNotMatch(html, /href="\/(?:orders|product\/|help\/)|storefront-public-catalog|rel="canonical"/)
       if (guide.related === '/product/chatgpt') assert.ok(html.includes(`href="${base}/product/chatgpt">查看商品与教程`))
@@ -168,7 +170,8 @@ test('every help article has category navigation, reading time and existing orde
     assert.equal(html.includes('rel="next"'), Boolean(next), article.slug)
     if (previous) assert.ok(html.includes(`rel="prev" href="/help/${previous.slug}"`), article.slug)
     if (next) assert.ok(html.includes(`rel="next" href="/help/${next.slug}"`), article.slug)
-    assert.doesNotMatch(html, /<script[^>]+src=|payforchat\.com/, article.slug)
+    assert.deepEqual([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]), ['/storefront-appearance.js'], article.slug)
+    assert.doesNotMatch(html, /payforchat\.com/, article.slug)
   }
 })
 
@@ -408,7 +411,8 @@ test('pricing page is a standalone server-rendered price list from the live cata
   const jumpLinks = [...html.matchAll(/href="#(pricing-[a-z0-9_-]+)"/g)].map(([, id]) => id)
   assert.ok(jumpLinks.includes('pricing-chatgpt'))
   for (const id of jumpLinks) assert.ok(html.includes(`id="${id}"`), `Missing pricing section for ${id}`)
-  assert.doesNotMatch(html, /<script[^>]+src=|storefront-public-catalog|aggregateRating|ratingValue/)
+  assert.deepEqual([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]), ['/storefront-appearance.js'])
+  assert.doesNotMatch(html, /storefront-public-catalog|aggregateRating|ratingValue/)
   const types = jsonLd(html).map(item => item['@type'])
   assert.deepEqual(types.slice(0, 2), ['BreadcrumbList', 'FAQPage'])
   const plus = jsonLd(html).filter(item => item['@type'] === 'Product').flatMap(item => item.offers).find((offer: { name: string }) => offer.name === 'Plus')
