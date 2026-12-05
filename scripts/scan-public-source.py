@@ -139,9 +139,6 @@ def scan(root, files):
                     ('tests/muse-native.test.ts', 'ai.aikm.workers.dev', '/guide'),
                     ('tests/muse-native.test.ts', 'sms.llvi.de', '/'),
                 )
-                claude_card = parsed_url.scheme == 'https' and (name, parsed_url.netloc, parsed_url.path) == (
-                    'src/components/product-catalog.tsx', 'aisvip1688.com', '/products/Claude-100',
-                )
                 # Only these official documentation links in the public buying guides.
                 help_reference = (
                     parsed_url.scheme == 'https' and parsed_url.netloc == 'help.openai.com'
@@ -153,7 +150,7 @@ def scan(root, files):
                         '/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans',
                     }
                 )
-                if not (allowed_host(host) or documented_storefront or codex_redemption or claude_card or help_reference):
+                if not (allowed_host(host) or documented_storefront or codex_redemption or help_reference):
                     findings.append((name, line, 'unexpected external host'))
     return sorted(set(findings))
 

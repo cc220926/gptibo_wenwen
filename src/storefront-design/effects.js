@@ -138,7 +138,7 @@ export function startEffects(root, get) {
     if (el.hasAttribute('data-copy-wx')) {
       event.preventDefault()
       const wx = get().wechat
-      if (!wx) { get().action('support'); return }
+      if (!wx || !navigator.clipboard?.writeText) { get().action(el.hasAttribute('data-claude') ? 'claude-api' : 'support'); return }
       navigator.clipboard?.writeText(wx).then(() => say('已复制微信号 ' + wx + '，去微信添加'), () => say('微信号：' + wx))
       return
     }

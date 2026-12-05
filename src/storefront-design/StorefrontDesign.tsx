@@ -9,7 +9,6 @@ import { normalizeProductOrder } from '../../shared/product-order'
 import { UPCOMING_PRODUCTS } from '@/lib/products'
 import type { StoreBranding } from '../../shared/store-branding'
 import type { SupportContacts } from '../../shared/support-contacts'
-import { CLAUDE_API_URL } from '@/components/product-catalog'
 import { startEffects, type DesignState } from './effects.js'
 import markup from './storefront.html?raw'
 import css from './storefront.css?raw'
@@ -29,8 +28,7 @@ function bindLinks(root: ShadowRoot, props: Props) {
   for (const link of root.querySelectorAll<HTMLAnchorElement>('a')) {
     const action = link.dataset.action
     const hash = link.getAttribute('href') ?? ''
-    if (link.hasAttribute('data-claude')) link.href = CLAUDE_API_URL
-    else if (action === 'orders' || action?.startsWith('product/')) {
+    if (action === 'orders' || action?.startsWith('product/')) {
       link.href = storefrontHref(action)
       link.dataset.page = action
     }

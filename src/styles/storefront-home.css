@@ -18,8 +18,10 @@
 .store-search>svg { position:absolute; left:13px; z-index:1; color:var(--muted-foreground); pointer-events:none; }
 .store-search input { border-radius:22px; padding-left:36px; height:37px; font-size:12px; background:transparent; box-shadow:none; }
 .store-featured { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
-.store-claude-api-card a, .store-claude-api-card img { display:block; }
-.store-claude-api-card a:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+.store-claude-api-card button, .store-claude-api-card img { display:block; }
+.store-claude-api-card button { width:100%; padding:0; border:0; background:transparent; color:inherit; cursor:pointer; }
+.store-claude-api-card .store-action { margin-top:10px; }
+.store-claude-api-card button:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
 .store-claude-api-card img { width:100%; height:auto; }
 @media(min-width:561px) {
   .store-featured>[data-muse-column="1"] { grid-column:1; }

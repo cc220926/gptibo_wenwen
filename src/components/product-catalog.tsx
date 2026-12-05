@@ -42,16 +42,14 @@ function CatalogSkeleton() {
   </div>
 }
 
-export const CLAUDE_API_URL = 'https://aisvip1688.com/products/Claude-100'
-
-export function ProductCatalog({ polishedLayout = false, searchView = false, onlyCatalogOffers = false, onHelp, onOrders, onNavigate, onGeminiContact, offers: catalogOffers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { polishedLayout?: boolean; searchView?: boolean; onlyCatalogOffers?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; offers: CatalogPlan[] }) {
+export function ProductCatalog({ polishedLayout = false, searchView = false, onlyCatalogOffers = false, onHelp, onOrders, onNavigate, onGeminiContact, onClaudeContact, offers: catalogOffers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { polishedLayout?: boolean; searchView?: boolean; onlyCatalogOffers?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; onClaudeContact?: () => void; offers: CatalogPlan[] }) {
   const { t } = useStorefrontI18n()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const [interest, setInterest] = useState<InterestProduct>()
   const [interestOpen, setInterestOpen] = useState(false)
   const catalogOnly = onlyCatalogOffers || searchView
-  const showClaudeApiCard = Boolean(onGeminiContact) && !searchView
+  const showClaudeApiCard = Boolean(onClaudeContact) && !searchView
   const offers = searchView ? catalogOffers.filter(offer => !offer.delisted && !hiddenProductIds.includes(offer.product_id)) : catalogOffers
   // SMS supply specs surface through the Codex 接码 card instead of a generic product card.
   const serviceOffers = offers.filter(p => (p.delivery_type === 'stock' || p.delivery_type === 'manual') && p.supply_kind !== 'codex-sms')
@@ -118,7 +116,7 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   if (onGeminiContact && matches(CARD_GROUP['gemini-contact'], 'Gemini Pro 谷歌 Google 人工交付')) ordered.push({ id: 'gemini-contact', node: <GeminiContactCard onContact={onGeminiContact} /> })
   const arranged = swapGeminiWithCodexCredits(placeMuseBelowSms(ordered, serviceOffers.find(isMuseOffer)?.product_id))
   if (showClaudeApiCard && matches(CARD_GROUP['claude-api-card'], 'Claude API 中转')) {
-    arranged.splice(2, 0, { id: 'claude-api-card', node: <article id="claude-api-card" className="store-claude-api-card"><a href={CLAUDE_API_URL}><img src="/products/claude-api-original-motion.webp" alt="Claude API 中转" width="576" height="384" loading="lazy" decoding="async" /></a></article> })
+    arranged.splice(2, 0, { id: 'claude-api-card', node: <article id="claude-api-card" className="store-claude-api-card"><button type="button" onClick={onClaudeContact} aria-haspopup="dialog" aria-label={t('联系支持咨询 Claude API')}><img src="/products/claude-api-original-motion.webp" alt="Claude API 中转" width="576" height="384" loading="lazy" decoding="async" /><span className="store-action">{t('联系客服')}</span></button></article> })
   }
   const groups: typeof arranged[] = []
   for (const card of arranged) {
