@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { customerFixture } from './customer-fixture.ts'
 import type { Env } from '../worker/platform.ts'
-import { publicArticles } from '../shared/public-help.ts'
+import { publicArticles, supportedRegionsSource } from '../shared/public-help.ts'
 
 // Resolve the configured production entry rather than testing an unused helper.
 const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'))
@@ -339,19 +339,36 @@ test('a stalled public catalog falls back within its deadline while buyer initia
   assert.equal(await response.text(), template.replace('<html', `<html data-public-help="true" data-public-origin="${origin}"`))
 })
 
-const jsonLd = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">([^]*?)<\/script>/g)].map(match => JSON.parse(match[1]))
+const jsonLd = (html: string) => [...html.matchAll(/<script (?:data-storefront-meta )?type="application\/ld\+json">([^]*?)<\/script>/g)].map(match => JSON.parse(match[1]))
 
 test('public pages carry structured data and share tags without ratings', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   s.db.prepare("UPDATE catalog_plans SET price_cents=12345 WHERE id='plus'").run()
+  s.db.prepare("UPDATE catalog_plans SET enabled=0 WHERE product_id='codex-sms'").run()
   const home = await (await s.get('/')).text()
   assert.deepEqual(jsonLd(home).map(item => item['@type']), ['Organization', 'WebSite'])
-  assert.match(home, /<meta property="og:url" content="https:\/\/shop\.example\.invalid\/">/)
+  const [shop, site] = jsonLd(home)
+  assert.equal(shop['@id'], origin + '/#organization')
+  assert.equal(site.publisher['@id'], shop['@id'])
+  assert.match(home, /<meta data-storefront-meta property="og:url" content="https:\/\/shop\.example\.invalid\/">/)
   const productHtml = await (await s.get('/product/chatgpt')).text()
   assert.match(productHtml, /<title>ChatGPT Plus \/ Pro 代充 · 支付宝付款 · /)
-  const product = jsonLd(productHtml).find(item => item['@type'] === 'Product')
-  assert.ok(product)
-  assert.ok(product.offers.some((offer: { name: string; price: string; priceCurrency: string }) => offer.name === 'Plus' && offer.price === '123.45' && offer.priceCurrency === 'CNY'))
+  const service = jsonLd(productHtml).find(item => item['@type'] === 'Service')
+  assert.equal(service.provider['@id'], shop['@id'])
+  assert.equal(service.provider.name, shop.name)
+  assert.equal(service.brand, undefined)
+  assert.ok(service.offers.some((offer: { name: string; price: string; priceCurrency: string }) => offer.name === 'Plus' && offer.price === '123.45' && offer.priceCurrency === 'CNY'))
+  for (const offer of service.offers) {
+    assert.equal(offer.seller['@id'], shop['@id'])
+    assert.equal(offer.url, origin + '/product/chatgpt')
+  }
+  const credits = jsonLd(await (await s.get('/product/codex-credits')).text()).find(item => item['@type'] === 'Service')
+  assert.equal(credits.provider['@id'], shop['@id'])
+  assert.equal(credits.url, origin + '/product/codex-credits')
+  const sms = jsonLd(await (await s.get('/product/codex-sms')).text()).find(item => item['@type'] === 'Product')
+  assert.equal(sms.name, 'Codex 接码')
+  assert.equal(sms.brand, undefined)
+  assert.equal(sms.offers, undefined, 'The disabled SMS plan must not have a price or availability claim')
   const article = await (await s.get('/help/plus-vs-pro')).text()
   assert.deepEqual(jsonLd(article).map(item => item['@type']), ['FAQPage', 'BreadcrumbList'])
   for (const html of [home, productHtml, article]) assert.doesNotMatch(html, /aggregateRating|ratingValue|"review"/i)
@@ -361,8 +378,96 @@ test('structured data cannot be closed by catalog text', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   s.db.prepare("UPDATE platform_branding SET name='A</script><b>x' WHERE id=1").run()
   const html = await (await s.get('/')).text()
-  for (const block of html.matchAll(/<script type="application\/ld\+json">([^]*?)<\/script>/g)) assert.doesNotMatch(block[1], /</)
+  for (const block of html.matchAll(/<script (?:data-storefront-meta )?type="application\/ld\+json">([^]*?)<\/script>/g)) assert.doesNotMatch(block[1], /</)
   assert.equal(jsonLd(html)[0].name, 'A</script><b>x')
+})
+
+test('digital product quotes identify the shop as seller and follow its enabled price', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.prepare("UPDATE catalog_plans SET price_cents=865, enabled=1 WHERE id='codex-sms-once'").run()
+  const url = origin + '/product/codex-sms'
+  const product = jsonLd(await (await s.get('/product/codex-sms')).text()).find(item => item['@type'] === 'Product')
+  assert.equal(product.url, url)
+  assert.equal(product.brand, undefined)
+  const offer = product.offers.find((entry: { name: string }) => entry.name === '单次接码')
+  assert.equal(offer.price, '8.65')
+  assert.equal(offer.priceCurrency, 'CNY')
+  assert.equal(offer.seller['@id'], origin + '/#organization')
+})
+
+test('public buying guidance distinguishes payment, fulfilment, warranty, location and credentials', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const read = async (path: string) => (await s.get(path)).text()
+  const pricing = await read('/pricing')
+  const summary = await read('/llms.txt')
+  const progress = await read('/help/recharge-in-progress')
+  const safety = await read('/help/is-it-safe')
+  const credentials = await read('/help/account-credentials')
+  const support = await read('/help/after-sales')
+  for (const page of [pricing, summary, progress]) {
+    assert.ok(!/3\s*分钟/.test(page), 'No unsupported delivery time is promised')
+    assert.ok(page.includes('正在充值'), 'The order status explains where to check progress')
+  }
+  const payment = await read('/help/after-payment')
+  const genericWarning = /部分自有账号充值套餐涉及\s*Session|持有者[^。<]{0,18}访问[^。<]{0,8}账号|个人账号由创建者本人使用|请勿向他人分享登录凭据/
+  for (const [path, page] of [
+    ['/pricing', pricing], ['/llms.txt', summary], ['/help/after-payment', payment],
+    ['/help/recharge-in-progress', progress], ['/help/account-credentials', credentials],
+    ['/help/is-it-safe', safety], ['/help/after-sales', support],
+  ]) {
+    assert.ok(!genericWarning.test(page), path + ' should answer the buying question without the generic warning')
+  }
+  assert.match(articleCopy(credentials), /Session\s*是[^。<]{0,20}登录凭据/)
+  const regions = new URL(supportedRegionsSource.href)
+  assert.equal(regions.hostname, 'help.openai.com')
+  assert.match(regions.pathname, /^\/en\/articles\/7947663-/)
+  for (const page of [pricing, summary, safety]) assert.ok(page.includes(regions.href), 'Link regional eligibility to OpenAI')
+  for (const page of [pricing, summary, safety, support]) {
+    assert.ok(/支持质保.{0,30}Plus \/ Pro/.test(page), 'Warranty is limited to eligible personal subscription plans')
+    assert.ok(page.includes('充值成功') && page.includes('30 天') && page.includes('封号'))
+  }
+  const domesticGuide = await read('/help/open-plus-in-china')
+  assert.match(domesticGuide, /class="help-article-answer">可以。/)
+  assert.ok(domesticGuide.includes('datetime="2026-11-24"'))
+})
+
+function articleCopy(html: string) {
+  const answer = html.match(/<p class="help-article-answer">([^]*?)<\/p>/)?.[1]
+  const body = html.match(/<div class="help-article-body">([^]*?)<\/div>/)?.[1]
+  assert.ok(answer && body, 'Expected a visible article answer and body')
+  return (answer + ' ' + body).replace(/<[^>]+>/g, ' ')
+}
+
+test('public Session disclosures distinguish account top-ups from delivered goods', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const pricing = await (await s.get('/pricing')).text()
+  const faq = jsonLd(pricing).find(item => item['@type'] === 'FAQPage')
+  const question = faq.mainEntity.find((item: { name: string }) => /密码|凭据|Session/.test(item.name))
+  assert.ok(question, 'Pricing FAQ addresses the credential requirement')
+  const answer: string = question.acceptedAnswer.text
+  assert.ok(pricing.includes('<h3>' + question.name + '</h3><p>' + answer + '</p>'))
+  const guide = articleCopy(await (await s.get('/help/account-credentials')).text())
+  const summary = await (await s.get('/llms.txt')).text()
+  const guidance = summary.split('## 常用页面')[0]
+  for (const [source, text] of [['pricing FAQ', answer], ['credential guide', guide], ['AI summary', guidance]]) {
+    assert.match(text, /ChatGPT/, source)
+    assert.match(text, /Codex\s*点数/, source)
+    assert.match(text, /(?<![不无])(?:需要|须|需在|都要|必须|付款后[^。\n]{0,20}提交)[^。\n]{0,45}Session/, source)
+    assert.doesNotMatch(text, /部分自有账号充值套餐涉及 Session/, source)
+  }
+  assert.match(guide, /成品[号账]/)
+  assert.match(guide, /接码/)
+  assert.match(guide, /(?:无需|不需(?:要)?|不用)[^。<]{0,30}Session/)
+})
+
+test('paid top-up help distinguishes connecting the account from an order already processing', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  for (const path of ['/help/after-payment', '/help/recharge-in-progress']) {
+    const guide = articleCopy(await (await s.get(path)).text())
+    assert.match(guide, /连接[^。<]{0,5}账号/, path)
+    assert.match(guide, /Session/, path)
+    if (path.endsWith('/recharge-in-progress')) assert.match(guide, /正在充值[^。]{0,60}(?:处理|等待|稍后)/)
+  }
 })
 
 test('llms.txt summarises live prices, help pages and the service boundary', async t => {
@@ -391,7 +496,9 @@ test('product offers are withheld from structured data while checkout is closed'
   const html = await (await s.get('/product/chatgpt')).text()
   const catalog = bootstrap(html)
   assert.equal(catalog.checkoutEnabled, false, 'fixture must close checkout')
-  assert.equal(jsonLd(html).some(item => item['@type'] === 'Product'), false)
+  const service = jsonLd(html).find(item => item['@type'] === 'Service')
+  assert.ok(service)
+  assert.equal(service.offers, undefined)
   assert.ok(jsonLd(html).some(item => item['@type'] === 'BreadcrumbList'))
 })
 
@@ -402,7 +509,7 @@ test('pricing page is a standalone server-rendered price list from the live cata
   assert.equal(response.status, 200)
   assert.match(response.headers.get('X-Robots-Tag')!, /^index/)
   const html = await response.text()
-  assert.match(html, /<h1[^>]*>ChatGPT Plus \/ Pro 代充价格表<\/h1>/)
+  assert.match(html, /<h1[^>]*>ChatGPT 订阅与 Codex 点数价格表<\/h1>/)
   assert.match(html, /<link rel="canonical" href="https:\/\/shop\.example\.invalid\/pricing">/)
   assert.match(html, /<link rel="stylesheet" href="\/pricing-v1\.css">/)
   assert.match(html, /<td>Plus<\/td><td>官方 Plus（\$20\/月）<\/td><td class="pricing-price">¥123\.45<\/td>/)
@@ -415,8 +522,14 @@ test('pricing page is a standalone server-rendered price list from the live cata
   assert.doesNotMatch(html, /storefront-public-catalog|aggregateRating|ratingValue/)
   const types = jsonLd(html).map(item => item['@type'])
   assert.deepEqual(types.slice(0, 2), ['BreadcrumbList', 'FAQPage'])
-  const plus = jsonLd(html).filter(item => item['@type'] === 'Product').flatMap(item => item.offers).find((offer: { name: string }) => offer.name === 'Plus')
-  assert.equal(plus.price, '123.45')
+  assert.ok(!types.includes('Product') && !types.includes('Service'))
+  const faq = jsonLd(html).find(item => item['@type'] === 'FAQPage')
+  for (const question of faq.mainEntity) {
+    assert.ok(html.includes('<h3>' + question.name + '</h3><p>' + question.acceptedAnswer.text + '</p>'))
+  }
+  const listedLinks = [...html.matchAll(/class="pricing-product"[^]*?<h2[^>]*>[^<]*<a href="([^"]+)"/g)].map(match => origin + match[1])
+  assert.ok(listedLinks.includes(origin + '/product/chatgpt'))
+  assert.deepEqual(jsonLd(html).find(item => item['@type'] === 'ItemList').itemListElement.map((entry: { url: string }) => entry.url), listedLinks)
   assert.equal((await s.get('/pricing/')).status, 308)
   assert.equal((await s.get('/pricing/', 'HEAD')).headers.get('Location'), '/pricing')
   assert.match(await (await s.get('/sitemap.xml')).text(), /<loc>https:\/\/shop\.example\.invalid\/pricing<\/loc>/)

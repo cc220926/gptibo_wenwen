@@ -4,6 +4,7 @@ import original from '../worker/index.ts'
 import { withPublicStorefront } from '../worker/storefront-entry.ts'
 import { readOnlyDatabase, seoOrigin } from '../worker/public-seo.ts'
 import { publicProducts, publicPageMetadata, type PublicOffer } from '../shared/public-storefront.ts'
+import { syncPublicPageMetadata } from '../src/lib/public-seo-metadata.ts'
 import type { Env } from '../worker/platform.ts'
 
 const offer = (input: Partial<PublicOffer> = {}): PublicOffer => ({ id: 'plus', product_id: 'chatgpt', name: 'Plus', price_cents: 13800, enabled: 1, ...input })
@@ -61,6 +62,72 @@ test('metadata is page specific; orders, hidden products and unknown routes cann
   assert.equal(publicPageMetadata('product/chatgpt', catalog, '', '')?.title, 'ChatGPT Plus / Pro 代充 · 支付宝付款 · 测试店')
   for (const page of ['orders', 'product/missing', 'admin', 'partner']) assert.equal(publicPageMetadata(page, catalog, '', ''), null)
   assert.equal(publicPageMetadata('product/chatgpt', { ...catalog, hiddenProductIds: ['chatgpt'] }, '', ''), null)
+})
+
+test('SPA navigation updates owned share tags and quotes, removes them on orders, and restores them on return', t => {
+  const origin = 'https://shop.example.invalid'
+  let canonical: { href: string; remove(): void } | undefined
+  let share = ''
+  const description = { setAttribute() {} }
+  const robots = { content: '' }
+  const dataset = { publicOrigin: origin, publicSeo: 'true' }
+  const document = {
+    documentElement: { dataset }, title: '',
+    head: {
+      append(node: typeof canonical) { canonical = node },
+      querySelectorAll(selector: string) {
+        assert.equal(selector, '[data-storefront-meta]')
+        return [{ remove: () => { share = '' } }]
+      },
+      insertAdjacentHTML(position: string, html: string) { assert.equal(position, 'beforeend'); share += html },
+    },
+    querySelector(selector: string) {
+      if (selector === 'link[rel="canonical"]') return canonical
+      if (selector === 'meta[name="description"]') return description
+      if (selector === 'meta[name="robots"]') return robots
+      throw Error('Unexpected selector ' + selector)
+    },
+    createElement() { return { href: '', remove() { canonical = undefined } } },
+  }
+  for (const [key, value] of Object.entries({ document, location: { origin } })) {
+    const saved = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => { if (saved) Object.defineProperty(globalThis, key, saved); else Reflect.deleteProperty(globalThis, key) })
+  }
+  const catalog = { plans: [offer(), offer({ id: 'sms', product_id: 'codex-sms', name: '接码' })], checkoutEnabled: true, hiddenProductIds: [] as string[] }
+  const navigate = (page: string) => syncPublicPageMetadata(page, catalog, '商店', '首页说明', true)
+  navigate('store')
+  assert.ok(share.includes('"@type":"WebSite"'), 'Homepage must have its own schema')
+  navigate('product/chatgpt')
+  assert.ok(share.includes('"@type":"Service"') && share.includes('"price":"138"'))
+  assert.ok(share.includes('property="og:url" content="' + origin + '/product/chatgpt"'))
+  assert.ok(!share.includes('"@type":"WebSite"'))
+  catalog.plans[0].price_cents = 10500
+  navigate('product/chatgpt')
+  assert.ok(share.includes('"price":"105"') && !share.includes('"price":"138"'))
+  catalog.checkoutEnabled = false
+  navigate('product/chatgpt')
+  assert.ok(share.includes('"@type":"Service"') && !share.includes('"offers"'))
+  navigate('product/codex-sms')
+  assert.ok(share.includes('"@type":"Product"') && !share.includes('/product/chatgpt'))
+  catalog.hiddenProductIds = ['codex-sms']
+  navigate('product/codex-sms')
+  assert.equal(share, '')
+  assert.equal(robots.content, 'noindex, nofollow')
+  navigate('product/chatgpt')
+  assert.ok(share.includes('"@type":"Service"'))
+  navigate('orders')
+  assert.equal(share, '')
+  assert.equal(canonical, undefined)
+  assert.equal(robots.content, 'noindex, nofollow')
+  navigate('store')
+  assert.ok(share.includes('"@type":"WebSite"'))
+  assert.equal(canonical?.href, origin + '/')
+  assert.equal(robots.content, 'index, follow')
+  dataset.publicSeo = 'false'
+  const before = share
+  navigate('product/chatgpt')
+  assert.equal(share, before, 'Scoped or unavailable storefronts do not participate')
 })
 
 test('SEO cache maintenance failure cannot alter a successful pricing settings response',async()=>{

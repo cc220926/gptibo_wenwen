@@ -52,4 +52,7 @@
 }
 .storefront-startup-guide { margin: 16px 0 0; }
 .storefront-startup-status { margin: 24px 0 0; font-size: 13px; }
+@media (scripting: none) {
+  .storefront-startup-status { display: none; }
+}
 .storefront-product-startup .storefront-startup-recovery { margin-top: 4px; }

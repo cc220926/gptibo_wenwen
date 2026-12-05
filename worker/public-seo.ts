@@ -1,3 +1,4 @@
+import { escapeHtml as escape, jsonLdTags as ld, openGraphTags as og, storefrontHeadMarkup, type StructuredData } from '../shared/public-seo-tags.ts'
 import { serializePublicBootstrap } from '../shared/public-bootstrap.ts'
 import { commerce } from './commerce.ts'
 import { secureResponse } from './security.ts'
@@ -7,31 +8,9 @@ import { partnerCatalog, resolvePartner } from './partners.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { referralCodePattern } from '../shared/partner-link.ts'
 import { publicPrice, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
-import { publicArticles, publicHelpCategories, publicHelpUpdated, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
+import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, supportedRegionsSource, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
 
 export type SeoEnv = Env & { STOREFRONT_SEO_ORIGIN?: string; STOREFRONT_BLOG_ORIGIN?: string; STOREFRONT_BLOG_GUIDES?: string; INDEXNOW_KEY?: string; SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> } }
-const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-
-type StructuredData = { jsonLd: string; ogTags: string }
-// JSON-LD inside <script>: escape "<" so catalog text can never close the element.
-const ld = (...items: object[]) => items.map(item => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...item }).replace(/</g, '\\u003c')}</script>`).join('')
-const og = (type: string, url: string, title: string, description: string, site: string) =>
-  `<meta property="og:type" content="${type}"><meta property="og:url" content="${escape(url)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}">${site ? `<meta property="og:site_name" content="${escape(site)}">` : ''}<meta property="og:locale" content="zh_CN"><meta name="twitter:card" content="summary">`
-function structuredDataForHome(origin: string, brand: string, title: string, description: string, blogHome?: string): StructuredData {
-  return {
-    jsonLd: ld({ '@type': 'Organization', name: brand, url: origin + '/', description, ...(blogHome ? { sameAs: [blogHome] } : {}) }, { '@type': 'WebSite', name: brand, url: origin + '/', inLanguage: 'zh-CN' }),
-    ogTags: og('website', origin + '/', title, description, brand),
-  }
-}
-// Only offers currently purchasable on the storefront; no ratings or reviews.
-function structuredDataForProduct(origin: string, brand: string, product: PublicProduct, title: string, purchasable: boolean): StructuredData {
-  const url = origin + product.path
-  const offers = purchasable ? product.offers.filter(offer => offer.enabled).map(offer => ({ '@type': 'Offer', name: offer.name, price: publicPrice(offer.price_cents), priceCurrency: 'CNY', availability: 'https://schema.org/InStock', url })) : []
-  const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: brand, item: origin + '/' }, { '@type': 'ListItem', position: 2, name: product.name, item: url }] }
-  const items: object[] = [breadcrumb]
-  if (offers.length) items.unshift({ '@type': 'Product', name: product.name, description: product.description, url, brand: { '@type': 'Brand', name: brand }, offers })
-  return { jsonLd: ld(...items), ogTags: og('product', url, title, product.description, brand) }
-}
 function structuredDataForHelpArticle(origin: string, brand: string, article: PublicArticle): StructuredData {
   const url = origin + '/help/' + article.slug
   const category = publicHelpCategories.find(group => group.id === article.category)!
@@ -63,9 +42,12 @@ ChatGPT Pro 档位对应：Pro 5× = 官方 Pro 100，Pro 10× = 官方 Pro 200�
 
 ## 购买与售后
 
-- ChatGPT 订阅充到用户自己的账号。付款后在原订单提交要充值账号的 Session，不需要密码或短信验证码。多数订单 3 分钟内完成。
+- 本站按人民币标价，最终金额和可用支付方式以结算页为准。
+- ${purchaseGuidance.progress}
+- ${purchaseGuidance.credentials}
+- ${purchaseGuidance.region} [${supportedRegionsSource.title}](${supportedRegionsSource.href})
 - 账号当前有未到期订阅时可能无法充值。
-- 充值到自己账号的 ChatGPT Plus / Pro 订阅质保 30 天，从订单显示充值成功时起算；质保订阅，不质保封号。多人共享、反向代理、违规使用和主动拒付不在质保范围内。
+- ${purchaseGuidance.warranty}
 - 可开增值税普通发票，从原订单联系客服申请。
 
 ## 常用页面
@@ -81,9 +63,10 @@ ${blogHome ? `- [教程笔记](${blogHome})\n` : ''}`
 // catalog snapshot; ordering still happens on the unchanged product pages.
 const officialTiers: Record<string, string> = { plus: '官方 Plus（$20/月）', 'pro-5x': '官方 Pro 100（$100/月）', 'pro-20x': '官方 Pro 200（$200/月）', 'pro-25x': '官方 Pro 500（$500/月）' }
 const pricingFaq = [
-  { q: '充值需要提供 ChatGPT 账号密码吗？', a: '不需要。付款后在原订单提交要充值账号的 Session 即可，不需要密码或短信验证码。' },
-  { q: '付款后多久到账？', a: '多数订单 3 分钟内完成，进度可在原订单随时查看。' },
-  { q: '有质保吗？', a: '充值到自己账号的 ChatGPT Plus / Pro 订阅享有 30 天质保，从订单显示充值成功时起算。质保订阅本身，不质保封号；多人共享、反向代理、违规使用和主动拒付不在质保范围内。' },
+  { q: '哪些商品需要提供 ChatGPT Session？', a: purchaseGuidance.credentials },
+  { q: '付款后多久到账？', a: purchaseGuidance.progress },
+  { q: '哪些套餐有 30 天订阅质保？', a: purchaseGuidance.warranty },
+  { q: '能在本站付款，是否就能在当地使用 ChatGPT？', a: purchaseGuidance.region },
   { q: '可以开发票吗？', a: '可以开增值税普通发票，从原订单联系客服申请。' },
   { q: '本站 Pro 各档对应官方哪一档？', a: 'Pro 5× 对应官方 Pro 100，Pro 10× 对应官方 Pro 200，Pro 25× 对应官方 Pro 500。各档额度由 OpenAI 决定，以官方说明为准。' },
 ] as const
@@ -108,16 +91,15 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
   }).join('')
   const body = `<div class="help-article pricing-page">
     <nav class="help-article-breadcrumb" aria-label="当前位置"><a href="/">${escape(brand)}</a><span aria-hidden="true">›</span><span aria-current="page">价格表</span></nav>
-    <h1 id="pricing-title">ChatGPT Plus / Pro 代充价格表</h1>
-    <p class="pricing-lead">以下为本站当前在售规格的实时价格，下单时以商品页显示的最终金额为准。</p>
+    <h1 id="pricing-title">ChatGPT 订阅与 Codex 点数价格表</h1>
+    <p class="pricing-lead">下表列出本站各规格的人民币价格。最终金额和可用支付方式以结算页为准。</p>
     ${purchasable ? '' : '<p class="pricing-notice" role="status">商店当前暂停下单，价格仅供参考。</p>'}
     ${listed.length > 1 ? `<nav class="pricing-index" aria-label="按商品查看价格">${productLinks}</nav>` : ''}
     ${tables || '<p class="pricing-notice">当前没有在售商品。</p>'}
     <section aria-labelledby="pricing-facts-title"><h2 id="pricing-facts-title">购买说明</h2><ul class="pricing-facts">
-      <li>会员充到你自己的 ChatGPT 账号，支付宝付款，不需要账号密码。</li>
-      <li>多数订单 3 分钟内完成，进度可在原订单查看。</li>
-      <li>充值到自己账号的 ChatGPT 订阅享有 30 天质保；质保订阅，不质保封号。成品号、Codex 点数和接码按各自商品的购买须知处理。</li>
-      <li>可开增值税普通发票。</li>
+      <li>购买自有账号充值前，请核对账号当前套餐和到期时间，并确认所选规格的购买须知。</li>
+      <li>购买 ChatGPT 订阅前，请确认使用地点在 <a href="${supportedRegionsSource.href}">OpenAI 支持的国家和地区</a>内。</li>
+      <li>付款后从原订单查看进度。遇到订阅中断，可以查看<a href="/help/after-sales">售后申请和质保范围</a>。</li>
     </ul></section>
     <section class="pricing-faq" aria-labelledby="pricing-faq-title"><h2 id="pricing-faq-title">常见问题</h2>${pricingFaq.map(item => `<h3>${escape(item.q)}</h3><p>${escape(item.a)}</p>`).join('')}</section>
     <div class="pricing-actions"><a class="pricing-primary" href="/">去商店选购</a><a href="/help/plus-vs-pro">Plus 和 Pro 怎么选</a><a href="/help/">帮助中心</a>${blogHome ? `<a href="${escape(blogHome)}">教程笔记</a>` : ''}</div>
@@ -128,9 +110,14 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
     { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: brand, item: origin + '/' }, { '@type': 'ListItem', position: 2, name: '价格表', item: url }] },
     { '@type': 'FAQPage', mainEntity: pricingFaq.map(item => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: item.a } })) },
   ]
-  if (purchasable) items.push(...listed.map(({ product, offers }) => ({ '@type': 'Product', name: product.name, description: product.description, url: origin + product.path, brand: { '@type': 'Brand', name: brand }, offers: offers.map(offer => ({ '@type': 'Offer', name: offer.name, price: publicPrice(offer.price_cents), priceCurrency: 'CNY', availability: 'https://schema.org/InStock', url: origin + product.path })) })))
+  if (listed.length) items.push({
+    '@type': 'ItemList',
+    itemListElement: listed.map(({ product }, index) => ({
+      '@type': 'ListItem', position: index + 1, name: product.name, url: origin + product.path,
+    })),
+  })
   const title = 'ChatGPT Plus / Pro 代充价格表 · Codex 点数价格 · ' + brand
-  const description = (listed.length ? '实时价格：' + listed.flatMap(({ product, offers }) => offers.slice(0, 2).map(offer => `${product.name} ${offer.name} ¥${publicPrice(offer.price_cents)}`)).slice(0, 4).join('，') + '。' : '') + '支付宝付款，不需要密码，多数 3 分钟内到账，订阅质保 30 天，可开普票。'
+  const description = (listed.length ? '本站报价：' + listed.flatMap(({ product, offers }) => offers.slice(0, 2).map(offer => `${product.name} ${offer.name} ¥${publicPrice(offer.price_cents)}`)).slice(0, 4).join('，') + '。' : '') + '查看各规格人民币价格、充值进度查询方式、账号凭据要求、适用地区和订阅质保范围。'
   return { brand, title, description, body, structured: { jsonLd: ld(...items), ogTags: og('website', url, title, description, brand) } }
 }
 
@@ -242,34 +229,69 @@ function shopScope(pathname: string) {
   return { base: '/' + kind + '/' + slug, slug, path }
 }
 // React replaces the initial view for browsers. All clients receive the same HTML.
-const startupRecovery = '<p class="storefront-startup-recovery">如果页面没有继续打开，可以<a href="">重新加载</a>，或查看<a href="/help/">购买指南</a>和<a href="' + pricingPath + '">价格表</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后即可选购。</p></noscript>'
+const startupRecovery = '<p class="storefront-startup-recovery"><a href="' + pricingPath + '">价格表</a> · <a href="/help/">购买指南</a> · <a href="/help/after-sales">售后与退款说明</a>。页面加载遇到问题时，可以<a href="">重新加载</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后可查看完整商店。</p></noscript>'
 const startupShell = (brand: string) => `<main class="storefront-startup" data-storefront-startup aria-labelledby="storefront-startup-title"><p class="storefront-startup-brand">${escape(brand)}</p><p id="storefront-startup-title" class="storefront-startup-title" role="status">正在加载页面…</p><div class="storefront-startup-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i><i></i></div></div>${startupRecovery}</main>`
 
-const productStartupCopy = {
+function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnabled: boolean) {
+  const hasSubscription = products.some(product => product.path === '/product/chatgpt')
+  const hasCredits = products.some(product => product.path === '/product/codex-credits')
+  const subjects = [hasSubscription && 'ChatGPT 订阅', hasCredits && 'Codex 点数'].filter(Boolean).join('与 ')
+  const summary = [
+    hasSubscription && 'ChatGPT 订阅按所选套餐开通到你自己的账号。',
+    hasCredits && 'Codex 点数包用于一次性补充账号的 Codex 用量。',
+    (hasSubscription || hasCredits) && '上述自有账号充值需要目标 ChatGPT 账号的完整 Session。',
+  ].filter(Boolean).join('') || '选择商品可查看对应规格的交付内容、价格和售后条件。'
+  const links = products.map(product => {
+    const available = checkoutEnabled && product.offers.some(offer => offer.enabled)
+    return `<li><a href="${escape(product.path)}">${escape(product.name)}</a>${available ? '' : '（暂不可购买）'}</li>`
+  }).join('')
+  return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
+    <p class="storefront-startup-brand">${escape(brand)} · 独立第三方服务商</p>
+    <h1 class="storefront-startup-title" id="storefront-startup-title">${subjects ? subjects + '服务' : '数字商品与服务'}</h1>
+    <p class="storefront-startup-summary">${summary}</p>
+    ${links ? `<nav aria-label="商品目录"><ul class="storefront-startup-offers">${links}</ul></nav>` : '<p>目前没有已上架的商品。</p>'}
+    <p class="storefront-startup-status" role="status">正在加载商店…</p>
+    ${startupRecovery}
+  </main>`
+}
+
+const productStartupCopy: Record<string, { title?: string; summary?: string; guide: string; guideTitle: string }> = {
   '/product/chatgpt': {
     title: 'ChatGPT 订阅',
-    summary: '在自己的 ChatGPT 账号上开通 Plus 或 Pro。根据日常使用量选套餐，购买前核对账号的订阅状态。',
     guide: '/help/plus-vs-pro',
     guideTitle: 'Plus 和 Pro 怎么选',
   },
   '/product/codex-credits': {
     title: 'Codex 点数',
-    summary: '给需要补充 Codex 用量的账号选择一次性点数包。可选规格以当前商品页为准。',
     guide: '/help/codex-credits',
     guideTitle: 'Codex 点数怎么选',
   },
-} as const
+  '/product/codex-sms': {
+    title: 'Codex 接码 CDK',
+    guide: '/help/codex-credits',
+    guideTitle: '接码和点数有什么区别',
+  },
+  '/product/gpt-plus': {
+    summary: '本商品单独交付一个 ChatGPT 成品账号，无需提供你原账号的 Session。原账号的聊天记录不会转入新账号。交付内容与售后按所选规格的购买须知确认。',
+    guide: '/help/recharge-or-account',
+    guideTitle: '充值和成品账号有什么区别',
+  },
+  '/product/muse': {
+    summary: 'Muse 成品账号资料按所选规格交付，无需提供你已有账号的 Session。购买前先核对规格额度、交付说明和售后范围，付款后回到原订单查看进度。',
+    guide: '/help/after-payment',
+    guideTitle: '付款后如何查看交付',
+  },
+}
 
-function productStartupShell(brand: string, product?: PublicProduct) {
-  const copy = product?.path === '/product/chatgpt' || product?.path === '/product/codex-credits'
-    ? productStartupCopy[product.path] : null
-  if (!copy || !product) return startupShell(brand)
-  const names = [...new Set(product.offers.filter(offer => offer.enabled).map(offer => offer.name))]
+function productStartupShell(brand: string, product: PublicProduct, checkoutEnabled: boolean) {
+  const copy = productStartupCopy[product.path]
+  if (!copy) return startupShell(brand)
+  const names = checkoutEnabled ? [...new Set(product.offers.filter(offer => offer.enabled).map(offer => offer.name))] : []
   return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
     <p class="storefront-startup-brand">${escape(brand)}</p>
-    <h1 class="storefront-startup-title" id="storefront-startup-title">${copy.title}</h1>
-    <p class="storefront-startup-summary">${copy.summary}</p>
-    ${names.length ? `<ul class="storefront-startup-offers" aria-label="套餐规格">${names.map(name => `<li>${escape(name)}</li>`).join('')}</ul>` : ''}
+    <h1 class="storefront-startup-title" id="storefront-startup-title">${escape(copy.title ?? product.name)}</h1>
+    <p class="storefront-startup-summary">${escape(copy.summary ?? product.description)}</p>
+    ${names.length ? `<ul class="storefront-startup-offers" aria-label="可选规格">${names.map(name => `<li>${escape(name)}</li>`).join('')}</ul>` : '<p>此商品当前暂不可购买。</p>'}
     <p class="storefront-startup-guide"><a href="${copy.guide}">${copy.guideTitle}</a></p>
     <p class="storefront-startup-status" role="status">正在加载商品详情…</p>
     ${startupRecovery}
@@ -496,7 +518,8 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   }
   const title = product ? publicProductTitle(product, brand) : branding.pageTitle || brand
   const description = product?.description ?? branding.description
-  const structuredData = product ? structuredDataForProduct(origin, brand, product, title, (catalog as { checkoutEnabled?: boolean }).checkoutEnabled !== false) : structuredDataForHome(origin, brand, title, description, blog?.home)
+  const checkoutEnabled = catalog.checkoutEnabled === true
+  const shareTags = storefrontHeadMarkup(origin, brand, title, description, product, checkoutEnabled, blog?.home)
   const bootstrap = fresh ? `<script id="storefront-public-catalog" type="application/json">${serializePublicBootstrap(catalog, origin, fetchedAt)}</script>` : ''
   const asset = await env.ASSETS.fetch(new Request(origin + '/', { method: 'GET' }))
   if (!asset.ok) throw new Error('Storefront asset unavailable')
@@ -506,8 +529,8 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     .replace(/<title>[^]*?<\/title>/, () => `<title>${escape(title)}</title>`)
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(description)}">`)
     .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="index, follow">')
-    .replace('</head>', () => `<link rel="canonical" href="${escape(origin + canonicalPath)}">${structuredData ? structuredData.jsonLd + structuredData.ogTags : ''}<link rel="stylesheet" href="/storefront-startup.css">${bootstrap}</head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${productStartupShell(brand, product)}</div>`)
+    .replace('</head>', () => `<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}<link rel="stylesheet" href="/storefront-startup.css">${bootstrap}</head>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(brand, products, checkoutEnabled)}</div>`)
   return htmlResponse(request, html)
 }
 
