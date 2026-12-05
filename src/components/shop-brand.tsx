@@ -4,9 +4,11 @@ import { Store } from 'lucide-react'
 import './shop-brand.css'
 
 function ShopLogo({ logo }: { logo: string }) {
-  const [loaded, setLoaded] = useState(false)
-  const [failed, setFailed] = useState(false)
-  return <span className="shop-brand-avatar"><Store aria-hidden="true" />{!failed && <img className="shop-brand-logo" src={logo} alt="" width={32} height={32} style={{ opacity: loaded ? 1 : 0 }} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}</span>
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading')
+  return <span className="shop-brand-avatar">
+    {status !== 'loaded' && <Store aria-hidden="true" />}
+    {status !== 'failed' && <img className="shop-brand-logo" src={logo} alt="" width={32} height={32} hidden={status === 'loading'} onLoad={() => setStatus('loaded')} onError={() => setStatus('failed')} />}
+  </span>
 }
 
 export function ShopBrand({ name, logo, pending = false, platform = false }: { name?: string; logo?: string; pending?: boolean; platform?: boolean }) {

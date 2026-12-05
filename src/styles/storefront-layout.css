@@ -31,7 +31,7 @@ html:has(.store-polished) { scroll-padding-top: calc(var(--store-header-height, 
 .store-polished .header-inner { width: min(1040px, calc(100% - 48px)); gap: 16px; }
 .store-polished .header-inner nav { gap: clamp(12px, 2.2vw, 30px); margin: 0; }
 .store-polished .header-inner .brand { min-width: 0; font-size: 15px; letter-spacing: 0; }
-.store-polished .header-inner .brand :is(svg, img) { width: 24px; height: 24px; flex: none; }
+.store-polished .header-inner .brand > :is(svg, .shop-brand-avatar) { width: 24px; height: 24px; flex: none; }
 .store-polished .nav-link { min-height: 44px; font-size: 13px; white-space: nowrap; }
 .store-polished .nav-link.selected::after { height: 2px; background: var(--store-blue); }
 .store-polished .header-actions { gap: 2px; }
