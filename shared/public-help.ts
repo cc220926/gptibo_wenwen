@@ -26,10 +26,6 @@ export const supportedRegionsSource = {
   title: 'OpenAI 帮助中心 · ChatGPT 支持的国家和地区',
   href: 'https://help.openai.com/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories',
 }
-const accountSharingSource = {
-  title: 'OpenAI 帮助中心 · 个人账号使用与凭据共享',
-  href: 'https://help.openai.com/en/articles/10471989-openai-account-sharing-policy',
-}
 const rechargeRequirement = '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或充值 Codex 点数，都需要该账号的完整 Session。'
 const separateDelivery = '购买 ChatGPT Plus 成品号、Muse 成品号或 Codex 接码，无需提供你已有账号的 Session。'
 export const purchaseGuidance = {
@@ -121,15 +117,15 @@ export const publicArticles: readonly PublicArticle[] = [
     related: '/product/chatgpt',
   },
   {
-    slug: 'is-it-safe', category: 'account', title: '在本站充值安全吗？会不会封号？',
+    slug: 'is-it-safe', category: 'account', title: '用 Session 充值后，订阅中断或账号受限怎么办？',
     updated: '2026-12-05',
-    answer: '充值后的账号仍适用 OpenAI 的地区和使用规则。本站的订阅质保处理符合条件的订阅中断，封号不在质保范围内。',
-    keywords: '安全 封号 代充安全吗 密码 风险 会不会被封',
+    answer: '本站用目标账号的完整 Session 办理直充。充值后，如果会员提前失效，可以从原订单联系本站核查。账号能否继续使用由 OpenAI 决定，本站的订阅质保不覆盖封号。',
+    keywords: 'Session 直充 安全 封号 代充安全吗 账号停用 订阅中断 质保 会员掉了 申诉',
     sections: [
-      { title: '如何确认所在地区是否受支持', paragraphs: [purchaseGuidance.region] },
-      { title: '订阅中断时如何处理', paragraphs: [purchaseGuidance.warranty, '本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。'] },
+      { title: '会员还没到期，账号却显示免费版', paragraphs: ['先核对当前登录的账号和原订单里的充值账号。若是同一个账号，请从原订单说明会员何时消失。', '标明支持质保的自有账号 Plus / Pro 套餐，从订单显示充值成功起计算 30 天。期间因非用户原因导致的订阅中断，可按该订单的质保条款处理。'] },
+      { title: 'ChatGPT 提示账号已停用', paragraphs: ['先查看 OpenAI 通知里写的原因。如果认为处理有误，可以按通知里的入口申请复核。若提示所在地区不受支持，可查阅下方的官方地区名单。'] },
     ],
-    sources: [supportedRegionsSource, accountSharingSource],
+    sources: [supportedRegionsSource, { title: 'OpenAI 帮助中心 · 账号受限原因与申诉方式', href: 'https://help.openai.com/en/articles/10562188-openai-account-warnings-safety-suspensions-and-closures' }],
   },
   {
     slug: 'invoice', category: 'order', title: '可以开发票吗？公司能报销吗？',
@@ -150,13 +146,13 @@ export const publicArticles: readonly PublicArticle[] = [
     ], related: '/product/chatgpt',
   },
   {
-    slug: 'account-credentials', category: 'account', title: '哪些商品需要 ChatGPT Session？需要把密码发给客服吗？',
+    slug: 'account-credentials', category: 'account', title: '给自己的 ChatGPT 账号充值，为什么需要 Session？',
     updated: '2026-12-05',
-    answer: purchaseGuidance.credentials + '无需把密码发给客服。',
-    keywords: '账号安全 密码 验证码 token Access Token 凭据 隐私 如何获取 Session',
+    answer: '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或者充值 Codex 点数，都需要这个账号的完整 Session。Session 是 ChatGPT 的登录凭据，充值服务用它访问你指定的账号并办理充值。你不用把登录密码发给客服。',
+    keywords: '自有账号 直充 Session 登录凭据 密码 邮箱 客服 充值账号 成品号 接码',
     sections: [
-      { title: 'Session 在充值时有什么用？', paragraphs: ['Session 是 ChatGPT 的登录凭据。自有账号直充时，充值服务会用它访问你要充值的账号。'] },
-      { title: '联系支持时提供订单号', paragraphs: ['查询充值进度或反馈报错时，给客服订单号和页面上的报错文字即可。'] },
+      { title: '怎么确认充到哪个账号？', paragraphs: ['付款确认后，打开原订单的「连接你的账号」。确认充值前，请核对「充值目标账号」显示的邮箱。下单时填写的收件邮箱用来接收订单通知，两者可以不同。'] },
+      { title: '买成品号或接码也需要 Session 吗？', paragraphs: ['不用。ChatGPT Plus 成品号和 Muse 成品号交付的是另一个账号，Codex 接码交付的是兑换码。这几种商品都无需提供你现有账号的 Session。'] },
     ],
   },
   {

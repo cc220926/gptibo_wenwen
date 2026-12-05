@@ -149,7 +149,7 @@ def scan(root, files):
                         '/en/articles/6950777-what-is-chatgpt-plus',
                         '/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories',
                         '/en/articles/9793128-about-chatgpt-pro-tiers',
-                        '/en/articles/10471989-openai-account-sharing-policy',
+                        '/en/articles/10562188-openai-account-warnings-safety-suspensions-and-closures',
                         '/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans',
                     }
                 )
