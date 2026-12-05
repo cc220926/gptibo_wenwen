@@ -21,7 +21,6 @@ import { LaunchInterestDialog, type InterestProduct } from '@/components/launch-
 import { HomeGuidance } from '@/components/home-guidance'
 import { PurchaseWorkspace } from '@/components/purchase-workspace'
 import { RechargeGuide } from '@/components/recharge-guide'
-import { CODEX_SMS_REDEEM_URL } from '../shared/codex-sms-redemption.ts'
 import { PRODUCTS, SMS_STEPS, UPCOMING_PRODUCTS, productPlans, productForPlan, readPage } from '@/lib/products'
 import type { OrderAction, PlanId } from '@/lib/demo-orders'
 import { applyAppearance } from '@/lib/appearance'
@@ -52,7 +51,7 @@ const smsFaq = [
   ['Codex 接码怎么购买？', '选择单次接码并完成付款。付款确认后，接码 CDK 自动显示在原订单，并发送到下单邮箱。价格以订单确认金额为准。'],
   ['需要提交 Session 吗？', '不需要。接码与 ChatGPT 订阅是两种独立服务，下单不需要账号密码或 Session。'],
   ['没收到验证码怎么办？', '先确认 CDK 已在兑换站成功兑换，并按兑换站提示重新查询。仍未收到时，保留订单号和兑换站截图，通过原订单申请售后，不要重复付款。'],
-  ['在哪里查看手机号和结果？', `CDK 在原订单与邮件中查看；手机号和验证码在 ${CODEX_SMS_REDEEM_URL} 兑换后显示。换设备后，可通过下单邮箱验证找回订单。`],
+  ['在哪里查看手机号和结果？', 'CDK 在原订单与邮件中查看。兑换后可看到手机号和验证码。换设备后，可通过下单邮箱验证找回订单。'],
 ]
 const generalFaq = [
   ['如何购买？', '选择服务，再进入详情页选择套餐。下单需填写可接收邮件的邮箱，服务开放情况以商品详情为准。'],
@@ -257,7 +256,7 @@ function App() {
         {isCredits ? <section className="delivery-guide page-width" id="how-it-works" aria-label="点数直充流程">{[['01', '选择点数', '选择套餐并核对购买说明。'], ['02', '完成付款', '使用订单内的支付二维码完成付款。'], ['03', '提交 Session 直充', '在原订单提交要充值账号的 Session，核对邮箱后等待到账。']].map(([n, title, text]) => <article key={n}><small>{n} / 点数直充</small><h3>{title}</h3><p>{text}</p></article>)}</section> : isXGift ? <section className="delivery-guide page-width" id="how-it-works" aria-label="充值流程">{[['01', '填写用户名', '输入 @ 用户名，验证账号。'], ['02', '确认账号并付款', '确认账号，通过支付宝付款。'], ['03', '等待到账', '自动处理，进度随时可查。']].map(([n, title, text]) => <article key={n}><small>{n} / 账号充值</small><h3>{title}</h3><p>{text}</p></article>)}</section> : isEmailProduct ? <section className="delivery-guide page-width" id="how-it-works" aria-label="邮件交付流程">{[['01', isGmail ? '选择账号并付款' : '选择会员并付款', '填写能够正常接收邮件的邮箱，核对购买说明后完成支付。'], ['02', isGmail ? '付款后自动发货' : '等待工作人员发货', product.method + '，发货状态会同步到原订单。'], ['03', isGmail ? '查收资料，登录账号' : '查看邮件，完成领取', isGmail ? '在购买当天按邮件说明首次登录，遇到问题及时通过原订单联系支持。' : '按邮件中的说明领取或兑换，遇到问题可通过原订单联系支持。']].map(([n, title, text]) => <article key={n}><small>{n} / 邮件交付</small><h3>{title}</h3><p>{text}</p></article>)}</section> : isSms ? <section data-scroll-reveal className="how-section page-width" id="how-it-works"><div className="section-heading"><span className="section-kicker">简单三步</span><h2>从选择，到开始。</h2><p>每一步都清楚，每个结果都可查。</p></div><div className="how-grid">{[
           { n: '01', icon: CreditCard, title: isSms ? SMS_STEPS[0] : '选择并付款', text: '选好适合自己的计划，通过支付宝完成订单付款。' },
           { n: '02', icon: FileKey2, title: isSms ? SMS_STEPS[1] : '连接你的账号', text: isSms ? '付款确认后，CDK 自动显示在原订单并发送到下单邮箱。' : '付款确认后，按指引提交账号凭据，进入开通流程。' },
-          { n: '03', icon: Sparkles, title: isSms ? SMS_STEPS[2] : '等待开通结果', text: isSms ? <>前往 <a href={CODEX_SMS_REDEEM_URL} className="codex-sms-redeem-link" target="_blank" rel="noopener noreferrer">{CODEX_SMS_REDEEM_URL}</a> 兑换 CDK，获取手机号及验证码。</> : '随时在订单页查看进度，开通后继续使用原来的账号。' },
+          { n: '03', icon: Sparkles, title: isSms ? SMS_STEPS[2] : '等待开通结果', text: isSms ? '兑换 CDK 后可获取手机号和验证码。' : '随时在订单页查看进度，开通后继续使用原来的账号。' },
         ].map(({ n, icon: Icon, title, text }) => <div className="how-step" key={n}><div className="how-step-top"><Icon size={22} strokeWidth={1.4} /><span>{n}</span></div><h3>{title}</h3><p>{text}</p></div>)}</div></section> : <RechargeGuide offers={store.catalog} />}
         <section data-scroll-reveal className="faq-section page-width" id="help"><div className="faq-heading"><span className="section-kicker">你可能想知道</span><h2>一些问题，<br />提前说清楚。</h2><button className="text-button" onClick={openSupport}>还有疑问？联系支持 <ArrowRight size={15} /></button></div><Accordion className="faq-list">{(isCredits ? [['如何领取点数？', '本站采用账号直充，不发放兑换码。付款后在原订单提交要充值账号的完整 ChatGPT Session JSON，核对目标邮箱后充值到账。这是一次性点数包，不是月度订阅。'], ['需要提供账号密码吗？', '不需要账号密码，只需在原订单提交 Session。请勿把 Session 发给客服或其他人。'], ['付款后一直没到账怎么办？', '先确认已在原订单提交 Session，再刷新订单查看充值结果。等待或超时不要重复付款；仍未到账可通过原订单联系支持。']] : isXGift ? [['需要提供密码吗？', '只需接收账号的 X 用户名，不需要密码或 Cookie。'], ['我的账号可以用吗？', '下单前会验证账号，以检测结果为准。'], ['付款后怎么查看结果？', '在原订单查看进度，处理完成后前往 X 核对到账；有疑问可联系支持。']] : isEmailProduct ? [['如何发货？', isGmail ? '付款确认后，账号资料与使用说明自动发送到下单邮箱，可在原订单查看发货进度。' : '付款后由工作人员处理，发货内容与领取说明发送到下单邮箱。发货进度可在原订单查看。'], ['需要提交账号密码吗？', isGmail ? '不需要提供账号密码或 Session。收到邮件后按资料登录，勿将账号或验证密钥转发给他人。' : '下单不需要提供账号密码或 Session。收到邮件后，按领取链接或兑换说明操作。'], ['没有收到邮件怎么办？', '请先确认订单是否已发货，再检查收件箱和垃圾邮件；仍未找到可通过原订单联系支持。']] : isSms ? smsFaq : subscriptionFaq).map(([q, a], i) => <AccordionItem key={q} value={`faq-${i}`}><AccordionTrigger>{q}</AccordionTrigger><AccordionContent>{a}</AccordionContent></AccordionItem>)}</Accordion></section>
       </> : page === 'orders' ? <OrdersWorkspace
