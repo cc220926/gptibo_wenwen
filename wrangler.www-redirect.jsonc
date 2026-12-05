@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gptpay1688-www-redirect",
+  "main": "worker/www-redirect.ts",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "www.gptpay1688.com", "custom_domain": true }
+  ]
+}
