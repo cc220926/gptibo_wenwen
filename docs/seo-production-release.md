@@ -1,5 +1,16 @@
 # SEO production release
 
+## 2026-12-05 公开页面与 SEO 范围发布
+
+用户确认将 `ae31081` 中验收过的首页、商品页、价格页、帮助页和 SEO 更新到原站。发布分支为 `codex/public-seo-release`，运行页面源码提交为 `892665d`，基于线上源码 `50d1687`。下单须知组件 `purchase-notice.tsx`、`order-services.tsx` 使用线上基线内容。
+
+生产主域 `gptpay1688.com` 当前 Worker 为 `f255e568-4c1e-44e6-860e-bb8cf2c1e957`，deployment 为 `713b9cb9-ce00-4075-88d6-9a02d2c54461`。配套回退版本为 `e12cd2d8-4374-43a8-bf58-c17ce21bf629`。两个版本均包含新旧静态资源。恢复前需核对线上仍为本轮版本。
+
+生产包只替换公开内容和 SEO 模块，其他编译后模块沿用发布前线上字节。实际上传模块、59 个生产绑定、运行参数、静态资源路由及定时任务均经过云端核对。未运行数据库迁移。发布证据留在主检出目录的忽略路径 `artifacts/releases/2026-12-05-public-seo-release.GnVXhS/`，包括模块证明、回退包、云端核对、HTTP 及浏览器验收。
+
+802 项 Node 测试、构建、公开源码扫描、精确发布包的页面及 5 项买家接口对比通过。17 项生产 HTTP 响应通过，商品价格、可售状态和匿名买家接口与发布前一致，新旧入口资源哈希通过。Chrome 手机视图检查了首页搜索、ChatGPT 和 Codex 点数购买入口、订单找回及帮助导航。验证未创建订单，真实支付和履约未做实单测试。
+
+
 ## 2026-11-28 Claude API 商品卡
 
 - 主站 `gptpay1688.com`，部署源码 `8e33ab49a40da939685b8292cf045d64e961a347`（`codex/claude-api-catalog-card`），发布标签 `release-2026-11-28-claude-api-card`。基线为博客版 `9881145`、Worker `de398db3-23b0-4f31-80e5-18110c178f6e`。
