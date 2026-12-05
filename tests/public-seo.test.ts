@@ -419,7 +419,48 @@ test('public buying guidance distinguishes payment, fulfilment, warranty, locati
     assert.ok(/支持质保.{0,30}Plus \/ Pro/.test(page), 'Warranty is limited to eligible personal subscription plans')
     assert.ok(page.includes('充值成功') && page.includes('30 天') && page.includes('封号'))
   }
-  assert.ok((await read('/help/open-plus-in-china')).includes('datetime="2026-11-24"'))
+  const domesticGuide = await read('/help/open-plus-in-china')
+  assert.match(domesticGuide, /class="help-article-answer">可以。/)
+  assert.ok(domesticGuide.includes('datetime="2026-11-24"'))
+})
+
+function articleCopy(html: string) {
+  const answer = html.match(/<p class="help-article-answer">([^]*?)<\/p>/)?.[1]
+  const body = html.match(/<div class="help-article-body">([^]*?)<\/div>/)?.[1]
+  assert.ok(answer && body, 'Expected a visible article answer and body')
+  return (answer + ' ' + body).replace(/<[^>]+>/g, ' ')
+}
+
+test('public Session disclosures distinguish account top-ups from delivered goods', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const pricing = await (await s.get('/pricing')).text()
+  const faq = jsonLd(pricing).find(item => item['@type'] === 'FAQPage')
+  const question = faq.mainEntity.find((item: { name: string }) => /密码|凭据|Session/.test(item.name))
+  assert.ok(question, 'Pricing FAQ addresses the credential requirement')
+  const answer: string = question.acceptedAnswer.text
+  assert.ok(pricing.includes('<h3>' + question.name + '</h3><p>' + answer + '</p>'))
+  const guide = articleCopy(await (await s.get('/help/account-credentials')).text())
+  const summary = await (await s.get('/llms.txt')).text()
+  const guidance = summary.split('## 常用页面')[0]
+  for (const [source, text] of [['pricing FAQ', answer], ['credential guide', guide], ['AI summary', guidance]]) {
+    assert.match(text, /ChatGPT/, source)
+    assert.match(text, /Codex\s*点数/, source)
+    assert.match(text, /(?<![不无])(?:需要|须|需在|都要|必须|付款后[^。\n]{0,20}提交)[^。\n]{0,45}Session/, source)
+    assert.doesNotMatch(text, /部分自有账号充值套餐涉及 Session/, source)
+  }
+  assert.match(guide, /成品[号账]/)
+  assert.match(guide, /接码/)
+  assert.match(guide, /(?:无需|不需(?:要)?|不用)[^。<]{0,30}Session/)
+})
+
+test('paid top-up help distinguishes connecting the account from an order already processing', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  for (const path of ['/help/after-payment', '/help/recharge-in-progress']) {
+    const guide = articleCopy(await (await s.get(path)).text())
+    assert.match(guide, /连接[^。<]{0,5}账号/, path)
+    assert.match(guide, /Session/, path)
+    if (path.endsWith('/recharge-in-progress')) assert.match(guide, /正在充值[^。]{0,60}(?:处理|等待|稍后)/)
+  }
 })
 
 test('llms.txt summarises live prices, help pages and the service boundary', async t => {

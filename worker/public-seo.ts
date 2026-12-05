@@ -45,6 +45,7 @@ ChatGPT Pro 档位对应：Pro 5× = 官方 Pro 100，Pro 10× = 官方 Pro 200�
 - 本站按人民币标价，最终金额和可用支付方式以结算页为准。
 - ${purchaseGuidance.progress}
 - ${purchaseGuidance.credentials}
+- ${purchaseGuidance.sessionPrivacy}
 - ${purchaseGuidance.region} [${supportedRegionsSource.title}](${supportedRegionsSource.href})
 - 账号当前有未到期订阅时可能无法充值。
 - ${purchaseGuidance.warranty}
@@ -63,7 +64,7 @@ ${blogHome ? `- [教程笔记](${blogHome})\n` : ''}`
 // catalog snapshot; ordering still happens on the unchanged product pages.
 const officialTiers: Record<string, string> = { plus: '官方 Plus（$20/月）', 'pro-5x': '官方 Pro 100（$100/月）', 'pro-20x': '官方 Pro 200（$200/月）', 'pro-25x': '官方 Pro 500（$500/月）' }
 const pricingFaq = [
-  { q: '充值需要把账号密码发给客服吗？', a: '无需把账号密码发给客服。' + purchaseGuidance.credentials },
+  { q: '哪些商品需要提供 ChatGPT Session？', a: purchaseGuidance.credentials + purchaseGuidance.sessionPrivacy },
   { q: '付款后多久到账？', a: purchaseGuidance.progress },
   { q: '哪些套餐有 30 天订阅质保？', a: purchaseGuidance.warranty },
   { q: '能在本站付款，是否就能在当地使用 ChatGPT？', a: purchaseGuidance.region },
@@ -239,6 +240,7 @@ function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnab
   const summary = [
     hasSubscription && 'ChatGPT 订阅按所选套餐开通到你自己的账号。',
     hasCredits && 'Codex 点数包用于一次性补充账号的 Codex 用量。',
+    (hasSubscription || hasCredits) && '上述自有账号充值需要目标 ChatGPT 账号的完整 Session。',
   ].filter(Boolean).join('') || '选择商品可查看对应规格的交付内容、价格和售后条件。'
   const links = products.map(product => {
     const available = checkoutEnabled && product.offers.some(offer => offer.enabled)
@@ -257,13 +259,11 @@ function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnab
 const productStartupCopy: Record<string, { title?: string; summary?: string; guide: string; guideTitle: string }> = {
   '/product/chatgpt': {
     title: 'ChatGPT 订阅',
-    summary: '在自己的 ChatGPT 账号上开通 Plus 或 Pro。根据日常使用量选套餐，购买前核对账号的订阅状态。',
     guide: '/help/plus-vs-pro',
     guideTitle: 'Plus 和 Pro 怎么选',
   },
   '/product/codex-credits': {
     title: 'Codex 点数',
-    summary: '给需要补充 Codex 用量的账号选择一次性点数包。可选规格以当前商品页为准。',
     guide: '/help/codex-credits',
     guideTitle: 'Codex 点数怎么选',
   },
@@ -273,12 +273,12 @@ const productStartupCopy: Record<string, { title?: string; summary?: string; gui
     guideTitle: '接码和点数有什么区别',
   },
   '/product/gpt-plus': {
-    summary: '本商品单独交付一个 ChatGPT 成品账号。原有账号的订阅和聊天记录不会转入新账号。交付内容与售后按所选规格的购买须知确认。',
+    summary: '本商品单独交付一个 ChatGPT 成品账号，无需提供你原账号的 Session。原账号的聊天记录不会转入新账号。交付内容与售后按所选规格的购买须知确认。',
     guide: '/help/recharge-or-account',
     guideTitle: '充值和成品账号有什么区别',
   },
   '/product/muse': {
-    summary: 'Muse 成品账号资料按所选规格交付。购买前先核对规格额度、交付说明和售后范围，付款后回到原订单查看进度。',
+    summary: 'Muse 成品账号资料按所选规格交付，无需提供你已有账号的 Session。购买前先核对规格额度、交付说明和售后范围，付款后回到原订单查看进度。',
     guide: '/help/after-payment',
     guideTitle: '付款后如何查看交付',
   },

@@ -13,9 +13,9 @@ export type PublicCatalog = {
 }
 export type PublicProduct = { id: string; path: string; name: string; description: string; offers: PublicOffer[] }
 const descriptions: Record<string, string> = {
-  chatgpt: '使用自己的账号购买 ChatGPT 订阅。先选择套餐并确认购买须知，付款后按原订单指引连接账号。',
-  'codex-credits': 'Codex 一次性点数包，与月度订阅及接码服务分别销售。付款后按原订单指引连接账号并查看进度。',
-  'codex-sms': '付款确认后交付接码 CDK，按订单中的兑换说明获取手机号和验证码。此服务与订阅、点数包分别销售。',
+  chatgpt: '在自己的 ChatGPT 账号上开通或续费 Plus、Pro，需要该账号的完整 Session。付款后在原订单核对账号和充值进度。',
+  'codex-credits': 'Codex 点数包一次性补充你账号的 Codex 用量。点数直充需要目标 ChatGPT 账号的完整 Session。',
+  'codex-sms': '付款确认后交付接码 CDK，按订单中的兑换说明获取手机号和验证码。购买接码 CDK 无需提供你的 ChatGPT Session。',
 }
 export function publicProducts(catalog: PublicCatalog): PublicProduct[] {
   const hidden = new Set(catalog.hiddenProductIds ?? [])

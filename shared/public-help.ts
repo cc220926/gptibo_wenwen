@@ -30,18 +30,23 @@ const accountSharingSource = {
   title: 'OpenAI 帮助中心 · 个人账号使用与凭据共享',
   href: 'https://help.openai.com/en/articles/10471989-openai-account-sharing-policy',
 }
+const rechargeRequirement = '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或充值 Codex 点数，都需要该账号的完整 Session。'
+const separateDelivery = '购买 ChatGPT Plus 成品号、Muse 成品号或 Codex 接码，无需提供你已有账号的 Session。'
+const sessionPrivacy = 'Session 是敏感登录凭据，持有者可能借此访问你的账号。请勿把 Session、密码或验证码发给客服，售后截图中也要遮住这些信息。'
 export const purchaseGuidance = {
-  progress: '付款后请回原订单查看充值进度。显示「正在充值」时仍在处理，显示「充值已完成」后可到对应账号核对订阅或点数。实际到账时间随套餐和订单状态而异。',
-  credentials: '部分自有账号充值套餐涉及 Session。Session 是敏感登录凭据，持有者可能借此访问账号。OpenAI 规定个人账号由创建者本人使用。请勿向他人分享登录凭据或验证码，联系客服时请遮盖截图中的这些信息。',
+  progress: '原订单显示「连接你的账号」时，自有账号充值还需要该账号的完整 Session。显示「正在充值」时请等待处理，无需再次提交或付款。显示「充值已完成」后，到同一账号核对订阅或点数。',
+  credentials: rechargeRequirement + '付款确认后，在原订单的「连接你的账号」提交。' + separateDelivery,
+  sessionPrivacy,
   region: '本站的付款方式不会改变 ChatGPT 的地区限制。中国大陆目前未列入 OpenAI 的支持地区，购买前请核对官方最新名单。',
   warranty: '标明支持质保的自有账号 ChatGPT Plus / Pro 充值套餐，从原订单显示充值成功时起享有 30 天订阅质保。期间因非用户原因导致订阅中断，可从原订单联系支持。封号、多人共享、反向代理、违规使用和主动拒付不在保障范围内。成品号、Codex 点数和接码的售后范围见各自商品的购买须知。',
 }
 export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'recharge-or-account', category: 'buying', title: 'ChatGPT 充值和成品账号有什么区别？',
-    answer: '充值是给自己的账号购买所选套餐；成品账号属于另一个商品，按其规格交付账号资料。购买前先确认你希望继续使用自己的账号，还是购买单独交付的账号。',
+    updated: '2026-12-05',
+    answer: '给自己的账号充 ChatGPT Plus 或 Pro，需要该账号的完整 Session。购买 ChatGPT Plus 成品号会收到另一个账号的登录资料，无需提供原账号的 Session。',
     sections: [
-      { title: '继续使用自己的账号', paragraphs: ['选择 ChatGPT 充值商品，确认套餐和购买须知。付款后是否需要连接账号、如何提交凭据，以原订单的指引为准。', '现有充值教程可在 ChatGPT 商品页的“如何开通”区域查看，继续使用原有示意图。'] },
+      { title: '继续使用自己的账号', paragraphs: ['选择 ChatGPT 订阅并确认套餐。付款确认后，原订单会显示「连接你的账号」。充值完成后可在同一账号查看订阅。'] },
       { title: '购买成品账号', paragraphs: ['成品账号的交付内容、使用条件和售后范围以对应商品的购买须知为准，不能套用自有账号充值流程。账号内原有数据也不会因此迁移。'] },
       { title: '下单前核对', paragraphs: ['核对商品、规格、最终金额以及售后范围。本站提供独立服务，品牌名称用于识别商品，不表示获得品牌方授权或背书。'] },
     ], related: '/product/chatgpt',
@@ -54,7 +59,7 @@ export const publicArticles: readonly PublicArticle[] = [
     sections: [
       { title: '250 点还是 500 点', paragraphs: ['先到 Codex 查看最近的点数消耗。偶尔有一个项目需要补充用量，可以从 250 点开始。经常运行长任务或多轮修改，可以根据近期的消耗考虑 500 点。两档的人民币价格和可售状态在商品页更新。'] },
       { title: '一个任务会用多少点', paragraphs: ['点数消耗会随模型、任务和使用方式变化，同一项目的不同操作也可能消耗不同。可以用自己的近期用量估算，点数包没有固定的任务次数。'] },
-      { title: '下单前核对什么', paragraphs: ['在平时使用 Codex 的账号里核对当前套餐和余额，再到商品页确认账号适用条件、规格和售后范围。付款后可从原订单查看进度，到账后回到同一账号核对用量或余额。'] },
+      { title: '下单前核对什么', paragraphs: ['在平时使用 Codex 的账号里核对当前套餐和余额，再到商品页确认账号适用条件、规格和售后范围。点数直充需要这个账号的完整 Session。付款后从原订单查看进度，到账后回到同一账号核对余额。'] },
     ],
     sources: [{ title: 'OpenAI 帮助中心 · 个人套餐如何使用点数', href: 'https://help.openai.com/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans' }],
     related: '/product/codex-credits',
@@ -63,10 +68,10 @@ export const publicArticles: readonly PublicArticle[] = [
     slug: 'after-payment', category: 'order', title: '付款后还需要完成哪些步骤？',
     updated: '2026-12-05',
     keywords: '已付钱 已付款 没到账 付款后没开通 等待充值 处理中',
-    answer: '完成付款后回到原订单，先查看付款状态，再根据商品的交付指引继续操作。付款完成、账号连接和交付完成是不同步骤。',
+    answer: rechargeRequirement + '付款确认后，到原订单的「连接你的账号」提交并核对目标账号。购买成品号或接码 CDK 的，请到原订单或下单邮箱查看交付资料。',
     sections: [
       { title: '查看原订单', paragraphs: ['进入“我的订单”，找到对应订单并查看最新状态。若页面暂未更新，先刷新订单进度；请求超时本身不能证明付款或交付失败。'] },
-      { title: '按商品继续操作', paragraphs: ['自有账号充值请在原订单查看连接账号和充值进度。自动发货商品的交付资料可在订单或下单邮箱查看，人工交付商品请查看购买须知中的交付方式。', purchaseGuidance.credentials] },
+      { title: '查看交付资料', paragraphs: [separateDelivery, '成品号交付账号资料，接码商品交付兑换码。若所选规格标明由人工交付，请按购买须知联系支持。'] },
       { title: '不要重复提交', paragraphs: ['遇到处理中或网络超时，先核对原订单，再按订单提供的操作继续。不要因为页面没有立即更新就重复购买。'] },
     ],
   },
@@ -120,10 +125,10 @@ export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'is-it-safe', category: 'account', title: '在本站充值安全吗？会不会封号？',
     updated: '2026-12-05',
-    answer: '自有账号充值后，账号仍受 OpenAI 的地区和使用规则约束，本站无法保证账号免受限制或封禁。购买前请核对适用地区、所需的登录凭据和所选规格的质保范围。',
+    answer: rechargeRequirement + 'Session 可用于访问账号。充值后，账号仍受 OpenAI 的地区和使用规则约束，本站无法保证账号免受限制或封禁。',
     keywords: '安全 封号 代充安全吗 密码 风险 会不会被封',
     sections: [
-      { title: '购买前如何判断凭据风险', paragraphs: [purchaseGuidance.credentials] },
+      { title: '哪些信息需要保护', paragraphs: [sessionPrivacy, separateDelivery] },
       { title: '如何确认所在地区是否受支持', paragraphs: [purchaseGuidance.region] },
       { title: '订阅中断时如何处理', paragraphs: [purchaseGuidance.warranty, '本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。'] },
     ],
@@ -148,13 +153,13 @@ export const publicArticles: readonly PublicArticle[] = [
     ], related: '/product/chatgpt',
   },
   {
-    slug: 'account-credentials', category: 'account', title: '充值时，需要把账号密码发给客服吗？',
+    slug: 'account-credentials', category: 'account', title: '哪些商品需要 ChatGPT Session？需要把密码发给客服吗？',
     updated: '2026-12-05',
-    answer: '无需把账号密码发给客服。' + purchaseGuidance.credentials,
+    answer: purchaseGuidance.credentials + '无需把密码发给客服。',
     keywords: '账号安全 密码 验证码 token Access Token 凭据 隐私 如何获取 Session',
     sections: [
-      { title: '下单前核对商品要求', paragraphs: ['先查看所选规格的购买须知。若你不愿提供该规格要求的登录凭据，请在付款前停止下单。'] },
-      { title: '联系支持时提供订单号', paragraphs: ['遇到问题可以发订单号和报错文字。提交截图前遮住密码、Session、验证码和完整卡密。'] },
+      { title: 'Session 可以访问什么', paragraphs: [sessionPrivacy] },
+      { title: '联系支持时提供订单号', paragraphs: ['遇到问题，请提供订单号和报错文字。如果问题涉及兑换码，截图前也请遮住完整卡密。'] },
     ],
     sources: [accountSharingSource],
   },
@@ -197,16 +202,17 @@ export const publicArticles: readonly PublicArticle[] = [
     answer: purchaseGuidance.progress,
     keywords: '到账时间 什么时候到账 刷新进度 等多久 转圈 提交待确认 超时',
     sections: [
-      { title: '看订单上显示的进度', paragraphs: ['如果原订单显示还需要连接账号，请先查看订单指引。「正在充值」表示充值尚在处理中，可稍后再查看这笔订单，无需重复付款。'] },
+      { title: '看订单上显示的进度', paragraphs: ['先核对原订单上的商品和账号。系统处理所需的时间随套餐和订单状态而异，可稍后点「刷新进度」查看结果。'] },
       { title: '页面提示提交待确认', paragraphs: ['先点「刷新进度」，并按订单提示核对这一次提交。仍有疑问时，带订单号联系支持。'] },
     ],
   },
   {
     slug: 'confirm-recharge', category: 'activation', title: '怎么确认订阅或 Codex 点数已经到账？',
+    updated: '2026-12-05',
     answer: '先在原订单确认显示「充值已完成」，再登录该订单对应的 ChatGPT 账号，查看订阅套餐或 Codex 点数。',
     keywords: '怎么确认开通 到账确认 充值结果 查看订阅 查看点数 购买完成',
     sections: [
-      { title: '先核对原订单', paragraphs: ['打开「我的订单」，对照商品名称和页面显示的账号线索，确认查看的是这次要核对的订单。付款确认后还可能需要连接账号。'] },
+      { title: '先核对原订单', paragraphs: ['打开「我的订单」，对照商品名称和页面显示的账号线索，确认查看的是这次要核对的订单。自有账号充值在付款确认后需要有目标账号的完整 Session 才能继续。'] },
       { title: '再到账户里确认', paragraphs: ['购买会员就查看 ChatGPT 的订阅套餐；购买点数就查看对应账号里的 Codex 用量或点数。若订单已完成但权益显示不一致，从原订单联系支持。'] },
     ],
   },

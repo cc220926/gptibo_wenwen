@@ -94,8 +94,8 @@ export function PurchaseEmail({ couponAvailable = false, shopSlug, purchasePlan,
     {paymentMethods !== undefined && <PaymentMethodSelector methods={paymentMethods} value={method} busy={busy || checking} onChange={setSelectedMethod} />}
     {paymentMethods !== undefined && method && <dl className="purchase-fee-summary" aria-live="polite"><div><dt>商品金额</dt><dd>¥{payablePrice.toFixed(2)}</dd></div><div><dt>平台手续费（{feeBps / 100}%）</dt><dd>¥{(feeCents / 100).toFixed(2)}</dd></div><div><dt>实付金额</dt><dd>¥{((Math.round(payablePrice * 100) + feeCents) / 100).toFixed(2)}</dd></div></dl>}
     {chatgptTerms && <div className="purchase-terms">
-      <p className="purchase-terms-emphasis"><Info size={17} aria-hidden="true" /><strong>付款后需连接账号并提交充值。</strong></p>
-      <details className="purchase-terms-details"><summary>下单须知</summary><div><p>请核对 {chatgptTerms.planName} 套餐及金额。付款后按订单指引连接 ChatGPT 账号，在原订单查看进度与结果。等待或超时时请勿重复下单。</p>{chatgptTerms.supportsWarranty === false && <p>该商品不支持售后质保，购买后无法提交售后申请。</p>}{chatgptTerms.purchaseNote?.trim() && <p>{chatgptTerms.purchaseNote}</p>}</div></details>
+      <p className="purchase-terms-emphasis"><Info size={17} aria-hidden="true" /><strong>给自己的 ChatGPT 账号充值需要完整 Session。它是登录凭据，持有者可能访问你的账号。</strong></p>
+      <details className="purchase-terms-details"><summary>下单须知</summary><div><p>请核对 {chatgptTerms.planName} 套餐及金额。付款后只在原订单的账号连接表单提交 Session，核对充值账号。请勿把 Session 发给客服。等待或超时时请勿重复下单。</p>{chatgptTerms.supportsWarranty === false && <p>该商品不支持售后质保，购买后无法提交售后申请。</p>}{chatgptTerms.purchaseNote?.trim() && <p>{chatgptTerms.purchaseNote}</p>}</div></details>
       <label className="purchase-terms-consent"><input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)} disabled={busy} /><span>我已确认套餐、金额及下单须知。</span></label>
     </div>}
     {!chatgptTerms && <OrderVerification key={verificationRevision} onChange={setVerification} />}

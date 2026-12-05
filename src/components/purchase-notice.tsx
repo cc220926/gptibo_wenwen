@@ -25,16 +25,20 @@ function fulfillmentNotice(plan: PlanId) {
       steps: ['填写并验证用户名，无需提供密码或 Cookie。', '付款后在订单查看进度，完成后前往 X 确认会员。'],
     }
     case 'codex-credits': return {
-      emphasis: '一次性点数包，付款后需提交账号 Session 完成充值。',
-      steps: ['核对所选点数及金额；这不是月度订阅。', '付款后登录要充值的 ChatGPT 账号，提交完整 Session JSON，并核对目标邮箱。', '在原订单查看充值结果；等待或超时时不要重复下单。'],
+      emphasis: '点数充到你自己的 ChatGPT 账号，付款后需要该账号的完整 Session。',
+      steps: ['核对一次性购买的点数及金额。', 'Session 是登录凭据，持有者可能访问你的账号。只在原订单的账号连接表单提交，不要发给客服。', '确认目标账号后，从原订单查看充值进度。'],
     }
     case 'codex-sms': return {
       emphasis: '单次接码服务，请先确认适用范围。',
       steps: ['付款后在订单获取手机号，再按指引查询验证码。', '接收结果在原订单查看，无需提交 ChatGPT Session。'],
     }
+    case 'chatgpt': return {
+      emphasis: ORDER_PLANS.find(item => item.id === plan)?.renewalOnly ? '仅支持已有订阅续费，付款后需要该 ChatGPT 账号的完整 Session。' : '订阅充到你自己的 ChatGPT 账号，付款后需要该账号的完整 Session。',
+      steps: ['核对套餐和金额。Session 是登录凭据，持有者可能访问你的账号。', '只在原订单的账号连接表单提交，核对充值账号后查看进度。不要把 Session 发给客服。'],
+    }
     default: return {
-      emphasis: ORDER_PLANS.find(item => item.id === plan)?.renewalOnly ? '仅支持已有订阅续费，请确认账号符合要求。' : '付款后需连接账号并提交充值。',
-      steps: ['核对套餐和金额，付款后按指引连接 ChatGPT 账号。', '在原订单查看结果；等待或超时时请勿重复下单。'],
+      emphasis: '下单前请确认所选商品的交付方式。',
+      steps: ['核对规格和金额，付款后从原订单查看交付进度。'],
     }
   }
 }
