@@ -35,12 +35,13 @@ type FilledGroupsInput = {
   hiddenProductIds: readonly string[]
   /** Self-serve service products with the filter group their category maps to. */
   services: readonly { productId: string; group: string }[]
-  /** Main store: Gemini is shown as a contact card and the Claude API card is added. */
+  /** Main store: Gemini is shown as a contact card instead of a subscription. */
   mainStoreCards: boolean
+  includeClaudeApi?: boolean
 }
 
 /** Filter groups that have at least one card in this store when nothing is searched. */
-export function filledCategoryGroups({ productIds, hiddenProductIds, services, mainStoreCards }: FilledGroupsInput): Set<string> {
+export function filledCategoryGroups({ productIds, hiddenProductIds, services, mainStoreCards, includeClaudeApi = mainStoreCards }: FilledGroupsInput): Set<string> {
   const groups = new Set<string>(['all'])
   for (const id of productIds) {
     if (hiddenProductIds.includes(id) || !(id in CARD_GROUP)) continue
@@ -48,7 +49,8 @@ export function filledCategoryGroups({ productIds, hiddenProductIds, services, m
     groups.add(CARD_GROUP[id as BuiltInCard])
   }
   for (const service of services) if (!hiddenProductIds.includes(service.productId)) groups.add(service.group)
-  if (mainStoreCards) { groups.add(CARD_GROUP['gemini-contact']); groups.add(CARD_GROUP['claude-api-card']) }
+  if (mainStoreCards) groups.add(CARD_GROUP['gemini-contact'])
+  if (includeClaudeApi) groups.add(CARD_GROUP['claude-api-card'])
   return groups
 }
 

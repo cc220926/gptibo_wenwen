@@ -51,6 +51,7 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   const [interest, setInterest] = useState<InterestProduct>()
   const [interestOpen, setInterestOpen] = useState(false)
   const catalogOnly = onlyCatalogOffers || searchView
+  const showClaudeApiCard = Boolean(onGeminiContact) && !searchView
   const offers = searchView ? catalogOffers.filter(offer => !offer.delisted && !hiddenProductIds.includes(offer.product_id)) : catalogOffers
   // SMS supply specs surface through the Codex 接码 card instead of a generic product card.
   const serviceOffers = offers.filter(p => (p.delivery_type === 'stock' || p.delivery_type === 'manual') && p.supply_kind !== 'codex-sms')
@@ -63,7 +64,7 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
     ? new Set([...publicProducts({ plans: offers, hiddenProductIds }).map(p => p.id), ...UPCOMING_PRODUCTS.map(p => p.id)])
     : undefined
   const orderedIds = scopedProducts ? productIds.filter(id => scopedProducts.has(id)) : productIds
-  const filled = filledCategoryGroups({ productIds: orderedIds, hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onGeminiContact) })
+  const filled = filledCategoryGroups({ productIds: orderedIds, hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onGeminiContact), includeClaudeApi: showClaudeApiCard })
   const visibleCategories = visibleCategoryOptions(categoryOptions, filled, category, catalogReady)
   const subscriptionPlans = catalogSubscriptionPlans(offers)
   const plans = catalogOnly ? subscriptionPlans.filter(plan => plan.price !== null) : subscriptionPlans
@@ -116,7 +117,7 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   })
   if (onGeminiContact && matches(CARD_GROUP['gemini-contact'], 'Gemini Pro 谷歌 Google 人工交付')) ordered.push({ id: 'gemini-contact', node: <GeminiContactCard onContact={onGeminiContact} /> })
   const arranged = swapGeminiWithCodexCredits(placeMuseBelowSms(ordered, serviceOffers.find(isMuseOffer)?.product_id))
-  if (onGeminiContact && matches(CARD_GROUP['claude-api-card'], 'Claude API 中转')) {
+  if (showClaudeApiCard && matches(CARD_GROUP['claude-api-card'], 'Claude API 中转')) {
     arranged.splice(2, 0, { id: 'claude-api-card', node: <article id="claude-api-card" className="store-claude-api-card"><a href={CLAUDE_API_URL}><img src="/products/claude-api-original-motion.webp" alt="Claude API 中转" width="576" height="384" loading="lazy" decoding="async" /></a></article> })
   }
   const groups: typeof arranged[] = []

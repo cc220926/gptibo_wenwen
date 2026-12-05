@@ -34,6 +34,12 @@ test('the main store shows Gemini as a contact card even when the Gemini product
   assert.ok(filled.has('tool'), 'Claude API card')
 })
 
+test('hiding the Claude API card in search keeps Gemini and does not add an empty tools filter', () => {
+  const search = { hiddenProductIds: [], services: [], mainStoreCards: true, includeClaudeApi: false }
+  assert.deepEqual([...filledCategoryGroups({ ...search, productIds: [] })], ['all', 'ai'])
+  assert.ok(filledCategoryGroups({ ...search, productIds: ['codex-credits'] }).has('tool'))
+})
+
 test('hidden service products do not keep their category', () => {
   const filled = filledCategoryGroups({ productIds: [], hiddenProductIds: ['custom-muse'], services: [{ productId: 'custom-muse', group: 'service:账密交付' }], mainStoreCards: false })
   assert.ok(!filled.has('service:账密交付'))
