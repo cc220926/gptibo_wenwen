@@ -96,6 +96,7 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
   const brand = catalog.platformBranding?.name || '商店'
   const purchasable = (catalog as { checkoutEnabled?: boolean }).checkoutEnabled !== false
   const listed = products.map(product => ({ product, offers: product.offers.filter(offer => offer.enabled) })).filter(item => item.offers.length)
+  const productLinks = listed.map(({ product }) => `<a href="#pricing-${escape(product.id)}">${escape(product.name)}</a>`).join('')
   const tables = listed.map(({ product, offers }) => {
     const tier = offers.some(offer => officialTiers[offer.id])
     const rows = offers.map(offer => `<tr><td>${escape(offer.name)}</td>${tier ? `<td>${escape(officialTiers[offer.id] ?? '—')}</td>` : ''}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td></tr>`).join('')
@@ -110,6 +111,7 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
     <h1 id="pricing-title">ChatGPT Plus / Pro 代充价格表</h1>
     <p class="pricing-lead">以下为本站当前在售规格的实时价格，下单时以商品页显示的最终金额为准。</p>
     ${purchasable ? '' : '<p class="pricing-notice" role="status">商店当前暂停下单，价格仅供参考。</p>'}
+    ${listed.length > 1 ? `<nav class="pricing-index" aria-label="按商品查看价格">${productLinks}</nav>` : ''}
     ${tables || '<p class="pricing-notice">当前没有在售商品。</p>'}
     <section aria-labelledby="pricing-facts-title"><h2 id="pricing-facts-title">购买说明</h2><ul class="pricing-facts">
       <li>会员充到你自己的 ChatGPT 账号，支付宝付款，不需要账号密码。</li>

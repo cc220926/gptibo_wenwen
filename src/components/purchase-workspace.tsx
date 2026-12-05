@@ -27,10 +27,11 @@ export function PurchaseWorkspace({ presenceOthers = null, marketingMetric, prod
   const isEmail = product.id === 'gemini' || product.id === 'duolingo' || isGmail
   const purchaseNote = store.catalog?.find(p => p.id === plan.id)?.purchase_note
   const isSms = product.id === 'codex-sms'
+  const ProductHeading = product.id === 'chatgpt' ? 'h2' : 'h1'
   return (<section className="purchase-workspace page-width reveal-in delay-1" aria-label={product.name + ' 套餐选择'} id="subscriptions">
           <div className="product-area">
-            <div className="product-topline"><span className="section-kicker">01 / 选择套餐</span><span className="availability"><span />{store.checkoutEnabled && plan.enabled ? '可购买' : '待开放'}</span></div>
-            <div className="product-heading"><ProductMark productId={product.id} /><div><h2>{product.name}</h2><p>{product.tagline}</p></div><Badge variant="outline" className="personal-badge"><UserRound size={12} />{product.badge}</Badge></div>
+            <div className="product-topline"><span className="section-kicker">{product.id === 'chatgpt' ? '01 / 选择套餐' : '选择套餐'}</span><span className="availability"><span />{store.checkoutEnabled && plan.enabled ? '可购买' : '待开放'}</span></div>
+            <div className="product-heading"><ProductMark productId={product.id} /><div><ProductHeading>{product.name}</ProductHeading><p>{product.tagline}</p></div><Badge variant="outline" className="personal-badge"><UserRound size={12} />{product.badge}</Badge></div>
             <div className="product-pitch"><h3 key={selected} className="state-enter">{plan.subtitle}</h3><p>{plan.renewalOnly ? '本套餐仅支持已有订阅续费，暂不支持新开。' : product.pitch}</p></div>
             {isCredits && <CodexCreditsScene large />}
             {isEmail && !isGmail && <MembershipScene productId={product.id as 'gemini' | 'duolingo'} />}

@@ -29,6 +29,7 @@ export const englishMessages: Readonly<Record<string, string>> = {
   '搜索结果': 'Search results',
   '为你精选。': 'Picked for you.',
   '搜索商品': 'Search products',
+  '输入商品名称或按品类筛选。': 'Enter a product name or filter by category.',
   '没有找到相关商品，试试其他名称。': 'No matching products. Try another name.',
   '付款、交付与售后，都可以在': 'Manage payments, delivery and support in',
   '「我的订单」': 'My orders',

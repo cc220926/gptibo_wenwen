@@ -24,7 +24,7 @@ async function post(path: string, body: unknown) {
   return data as { manageable?: boolean }
 }
 
-export function LaunchInterestDialog({ product, open, onOpenChange }: { product: InterestProduct; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function LaunchInterestDialog({ polishedLayout = false, product, open, onOpenChange }: { polishedLayout?: boolean; product: InterestProduct; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useStorefrontI18n()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [receipt, setReceipt] = useState(() => readReceipt(product.id))
@@ -68,7 +68,7 @@ export function LaunchInterestDialog({ product, open, onOpenChange }: { product:
   }
   const registered = result === 'received' || receipt?.confirmed
   return <Dialog open={open} onOpenChange={next => { if (!busy) onOpenChange(next) }}>
-    <DialogContent className="interest-dialog motion-dialog" initialFocus={titleRef} showCloseButton={!busy} aria-busy={busy}>
+    <DialogContent data-storefront-polished={polishedLayout || undefined} className="interest-dialog motion-dialog" initialFocus={titleRef} showCloseButton={!busy} aria-busy={busy}>
       <ProductMark productId={product.id} />
       <DialogHeader>
         <DialogTitle ref={titleRef} tabIndex={-1}>{registered ? t('已记下你的期待') : result === 'cancelled' ? t('登记已取消') : t('{product} 上线提醒', { product: product.name })}</DialogTitle>

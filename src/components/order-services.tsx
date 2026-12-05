@@ -106,10 +106,10 @@ export function PurchaseEmail({ couponAvailable = false, shopSlug, purchasePlan,
   </form>
 }
 
-export function RecoveryDialog({ open, onClose, onUpdated }: { open: boolean; onClose: () => void; onUpdated: () => void }) {
+export function RecoveryDialog({ polishedLayout = false, open, onClose, onUpdated }: { polishedLayout?: boolean; open: boolean; onClose: () => void; onUpdated: () => void }) {
   const [busy, setBusy] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  return <Dialog open={open} disablePointerDismissal onOpenChange={value => { if (!value && !busy) onClose() }}><DialogContent className="motion-dialog service-dialog recovery-dialog" initialFocus={titleRef} showCloseButton={!busy}><RecoveryContent titleRef={titleRef} onClose={onClose} onUpdated={onUpdated} onBusyChange={setBusy} /></DialogContent></Dialog>
+  return <Dialog open={open} disablePointerDismissal onOpenChange={value => { if (!value && !busy) onClose() }}><DialogContent data-storefront-polished={polishedLayout || undefined} className="motion-dialog service-dialog recovery-dialog" initialFocus={titleRef} showCloseButton={!busy}><RecoveryContent titleRef={titleRef} onClose={onClose} onUpdated={onUpdated} onBusyChange={setBusy} /></DialogContent></Dialog>
 }
 function RecoveryContent({ titleRef, onClose, onUpdated, onBusyChange }: { titleRef?: RefObject<HTMLHeadingElement | null>; onClose: () => void; onUpdated: () => void; onBusyChange: (busy: boolean) => void }) {
   const [revision, setRevision] = useState(0)

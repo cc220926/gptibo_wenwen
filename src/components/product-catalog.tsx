@@ -44,7 +44,7 @@ function CatalogSkeleton() {
 
 export const CLAUDE_API_URL = 'https://aisvip1688.com/products/Claude-100'
 
-export function ProductCatalog({ searchView = false, onlyCatalogOffers = false, onHelp, onOrders, onNavigate, onGeminiContact, offers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { searchView?: boolean; onlyCatalogOffers?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; offers: CatalogPlan[] }) {
+export function ProductCatalog({ polishedLayout = false, searchView = false, onlyCatalogOffers = false, onHelp, onOrders, onNavigate, onGeminiContact, offers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { polishedLayout?: boolean; searchView?: boolean; onlyCatalogOffers?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; offers: CatalogPlan[] }) {
   const { t } = useStorefrontI18n()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
@@ -140,6 +140,6 @@ export function ProductCatalog({ searchView = false, onlyCatalogOffers = false, 
       </>}
       <p className="store-order-note"><ReceiptText size={15} />{t('付款、交付与售后，都可以在')}<button onClick={onOrders}>{t('「我的订单」')}</button>{t('中继续。')}</p>
     </div>
-    {interest && <LaunchInterestDialog key={interest.id} product={interest} open={interestOpen} onOpenChange={setInterestOpen} />}
+    {interest && <LaunchInterestDialog polishedLayout={polishedLayout} key={interest.id} product={interest} open={interestOpen} onOpenChange={setInterestOpen} />}
   </section>
 }
