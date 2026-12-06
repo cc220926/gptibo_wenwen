@@ -28,6 +28,7 @@ import { useStore } from '@/lib/use-store'
 import { useCheckoutPresence } from '@/lib/use-checkout-presence'
 import { CheckoutPresence } from '@/components/checkout-presence'
 import { CustomerHistory } from '@/components/customer-history'
+import { OrderActivity } from '@/components/order-activity'
 import { canonicalStorefrontUrl, storefrontHref } from '@/lib/storefront-routing'
 import { trackVisitor } from '@/lib/visitor-tracking'
 import { isClosedHomepage } from '@/components/site-closed'
@@ -166,6 +167,33 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const activeOrder = orders.find(o => o.id === activeId)
   const presenceEnabled = store.ready && store.checkoutEnabled && !store.testingEnabled && !store.shopUnavailable && !store.hiddenProductIds.includes('chatgpt') && ((isDetail && product.id === 'chatgpt') || (checkoutOpen && productForPlan(emailOpen ? purchaseDraft.plan : activeOrder?.plan ?? purchaseDraft.plan).id === 'chatgpt'))
   const presenceOthers = useCheckoutPresence(presenceEnabled, checkingOut, partnerSlug)
+  const storefrontDialogOpen = purchaseNoticeOpen || checkoutOpen || recoveryOpen || helpOpen || supportOpen ||
+    noticeOpen || catalogOpen || Boolean(interest)
+  const orderActivityEnabled = store.catalogReady && store.checkoutEnabled && !store.testingEnabled &&
+    !store.shopUnavailable && !storefrontDialogOpen &&
+    (page === 'store' || Boolean(serviceProductId) || (isDetail && !productHidden))
+  useLayoutEffect(() => {
+    if (!orderActivityEnabled || page === 'store') return
+    const bar = design
+      ? document.getElementById('storefront-design')?.shadowRoot?.querySelector<HTMLElement>('.bag')
+      : document.querySelector<HTMLElement>('.mobile-purchase-bar, .service-mobile-purchase')
+    if (!bar) return
+    const property = '--order-activity-purchase-bar'
+    const update = () => {
+      const height = bar.inert ? 0 : Math.ceil(bar.getBoundingClientRect().height)
+      document.body.style.setProperty(property, `${height}px`)
+    }
+    const size = new ResizeObserver(update)
+    const visibility = new MutationObserver(update)
+    size.observe(bar)
+    visibility.observe(bar, { attributes: true, attributeFilter: ['inert'] })
+    update()
+    return () => {
+      size.disconnect()
+      visibility.disconnect()
+      document.body.style.removeProperty(property)
+    }
+  }, [orderActivityEnabled, page, design, store.catalog])
   useEffect(() => {
     const bar = document.querySelector<HTMLElement>('.mobile-purchase-bar')
     if (!bar) return
@@ -344,7 +372,8 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
         onAction, onOrders: () => { changeCheckoutOpen(false); navigate('orders') } }}
     />
     <SupportContactsDialog polishedLayout open={supportOpen} onOpenChange={setSupportOpen} contacts={store.supportContacts} name={brandName} description={supportProduct === 'gemini' ? t('Gemini Pro 由人工交付，不支持站内下单。请联系客服确认套餐与交付方式。') : supportProduct === 'claude-api' ? t('Claude API 的套餐、价格与接入方式，请联系客服确认。') : undefined} error={store.error} onHelp={help} onRetry={() => void store.refresh(true)} />
-    <StoreAnnouncement announcement={store.announcement} shop={partnerSlug ?? (platformBrand ? '@platform' : undefined)} page={isDetail ? page : page === 'store' ? 'store' : 'orders'} blocked={mainDesignHome || store.shopUnavailable || purchaseNoticeOpen || checkoutOpen || recoveryOpen || helpOpen || supportOpen || noticeOpen || catalogOpen || Boolean(interest)} />
+    <OrderActivity key={partnerSlug ?? 'platform'} enabled={orderActivityEnabled} partner={partnerSlug} />
+    <StoreAnnouncement announcement={store.announcement} shop={partnerSlug ?? (platformBrand ? '@platform' : undefined)} page={isDetail ? page : page === 'store' ? 'store' : 'orders'} blocked={mainDesignHome || store.shopUnavailable || storefrontDialogOpen} />
     <Dialog open={noticeOpen} onOpenChange={setNoticeOpen}><DialogContent className="info-dialog motion-dialog"><DialogHeader><DialogTitle>{t('购买前，先了解。')}</DialogTitle><DialogDescription>{brandName} · {t('服务须知')}</DialogDescription></DialogHeader><ul className="notice-list"><li><Check />{t('选择所需服务，确认套餐、金额与适用范围。Pro 10× 支持新开与续费，Pro 25× 支持新开与自动充值。')}</li><li><ShieldCheck />{t('下单需填写可接收邮件的邮箱，付款与服务进度以订单记录为准。')}</li><li><Monitor />{t('订单可通过邮箱验证跨设备找回。遇到问题，请在原订单申请售后。')}</li></ul><Button onClick={() => setNoticeOpen(false)}>{t('了解了')}</Button></DialogContent></Dialog>
   </div>
 }
