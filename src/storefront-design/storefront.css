@@ -75,7 +75,6 @@ svg { display: block; }
 
 /* ---------- tiles ---------- */
 .tiles { display: grid; gap: 12px; padding: 0 12px 12px; }
-#apple-id:empty { display: none; }
 .tile { position: relative; overflow: hidden; text-align: center; padding: 56px 24px 0; }
 .tile h2 { margin: 0; font-size: 56px; line-height: 1.07; font-weight: 600; letter-spacing: -.005em; }
 .tile .sub { margin: 6px auto 0; font-size: 28px; line-height: 1.14; font-weight: 400; letter-spacing: .007em; max-width: 22em; }

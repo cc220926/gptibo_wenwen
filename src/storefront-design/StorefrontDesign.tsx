@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AppleIdCard } from '@/components/apple-id-card'
 import { appleIdPurchaseUrl } from '@/lib/apple-id'
 import { catalogSubscriptionPlans, subscriptionSaleStatus } from '@/lib/catalog-display'
 import { storefrontHref } from '@/lib/storefront-routing'
@@ -312,11 +311,6 @@ export function StorefrontDesign(props: Props) {
     slot.className = 'wrap order-activity-slot'
     return slot
   })
-  const [appleIdSlot] = useState(() => {
-    const slot = document.createElement('div')
-    slot.id = 'apple-id'
-    return slot
-  })
   const prices = Object.fromEntries(props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted && !props.hidden.includes('chatgpt')).map(p => [p.id, money(p.price_cents)]))
   const state = { ...props, prices, wechat: props.contacts?.wechat ?? '' }
   const latest = useRef({ props, state })
@@ -339,12 +333,11 @@ export function StorefrontDesign(props: Props) {
     surface.append(template.content)
     root.replaceChildren(style, surface)
     surface.querySelector('#home .chiclets')?.after(activitySlot)
-    surface.querySelector('[data-apple-id-slot]')?.replaceWith(appleIdSlot)
     bindLinks(root, latest.current.props)
     renderData(root, latest.current.props, latest.current.state)
     active.current = startEffects(root, () => latest.current.state)
     return () => { active.current?.dispose(); active.current = null; root.replaceChildren() }
-  }, [activitySlot, appleIdSlot])
+  }, [activitySlot])
   useLayoutEffect(() => {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
@@ -358,6 +351,5 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <><div ref={host} id="storefront-design" />
     {!props.detail && createPortal(props.homeActivity, activitySlot)}
-    {!props.detail && !props.partner && createPortal(<AppleIdCard featured />, appleIdSlot)}
   </>
 }

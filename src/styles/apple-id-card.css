@@ -13,25 +13,16 @@
   text-decoration: none;
 }
 
-.apple-id-card-featured {
-  justify-content: center;
-  padding: clamp(26px, 3.6vw, 48px) 22px;
-  gap: clamp(22px, 4vw, 48px);
-  border-radius: 0;
-  border: 0;
-}
-
 .apple-id-card:hover { text-decoration: none; }
 .apple-id-card:focus-visible { outline: 2px solid var(--store-blue); outline-offset: -4px; }
 .apple-id-copy { min-width: 0; }
-.apple-id-copy :is(h2, h3) {
+.apple-id-copy h3 {
   margin: 0;
   font-weight: 650;
   font-size: 25px;
   line-height: 1.13;
   letter-spacing: -.025em;
 }
-.apple-id-card-featured h2 { font-size: clamp(30px, 3vw, 40px); }
 .apple-id-copy p { margin: 8px 0 16px; color: var(--store-muted); font-size: 15px; }
 .apple-id-action {
   display: inline-flex;
@@ -55,4 +46,3 @@
   -webkit-mask: url('/brands/apple.svg') center / contain no-repeat;
   mask: url('/brands/apple.svg') center / contain no-repeat;
 }
-.apple-id-card-featured .apple-id-logo { width: clamp(53px, 7vw, 84px); }
