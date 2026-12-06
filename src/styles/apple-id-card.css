@@ -1,26 +1,24 @@
 .apple-id-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  justify-items: center;
   width: 100%;
   min-width: 0;
-  padding: 28px 22px 22px;
-  gap: 12px;
+  padding: 24px 22px;
+  gap: 18px;
   border-radius: 23px;
   border: 1px solid var(--store-rule);
-  background: radial-gradient(ellipse at 65% 70%, color-mix(in srgb, #86aaf7 20%, transparent), transparent 74%), var(--store-canvas);
+  background: var(--store-canvas);
   color: var(--store-ink);
-  text-align: center;
+  text-align: left;
   text-decoration: none;
 }
 
 .apple-id-card-featured {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  padding: clamp(24px, 3.6vw, 48px) clamp(28px, 8vw, 120px);
+  justify-content: center;
+  padding: clamp(26px, 3.6vw, 48px) 22px;
+  gap: clamp(22px, 4vw, 48px);
   border-radius: 0;
   border: 0;
-  text-align: left;
 }
 
 .apple-id-card:hover { text-decoration: none; }
@@ -33,7 +31,7 @@
   line-height: 1.13;
   letter-spacing: -.025em;
 }
-.apple-id-card-featured h2 { font-size: clamp(33px, 4.4vw, 54px); }
+.apple-id-card-featured h2 { font-size: clamp(30px, 3vw, 40px); }
 .apple-id-copy p { margin: 8px 0 16px; color: var(--store-muted); font-size: 15px; }
 .apple-id-action {
   display: inline-flex;
@@ -48,19 +46,13 @@
   font-weight: 600;
 }
 .apple-id-card:hover .apple-id-action { background: var(--store-pressed); }
-.apple-id-card img {
+.apple-id-logo {
   display: block;
-  width: 100%;
-  max-width: 264px;
-  height: auto;
+  flex: none;
+  width: 42px;
+  aspect-ratio: 1;
+  background: currentColor;
+  -webkit-mask: url('/brands/apple.svg') center / contain no-repeat;
+  mask: url('/brands/apple.svg') center / contain no-repeat;
 }
-.apple-id-card-featured img { max-width: 420px; }
-
-@media (max-width: 640px) {
-  .apple-id-card-featured {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 30px 22px 20px;
-    text-align: center;
-  }
-  .apple-id-card-featured img { max-width: 280px; }
-}
+.apple-id-card-featured .apple-id-logo { width: clamp(53px, 7vw, 84px); }

@@ -2,6 +2,7 @@
 
 OpenAI, Codex, Claude and Grok SVG marks are sourced from [Lobe Icons](https://github.com/lobehub/lobe-icons), package `@lobehub/icons-static-svg`, retrieved 2026-09-26. The original SVG paths are retained and rendered as CSS masks to support light/dark themes. The upstream MIT license is included in this directory. Brand names and marks belong to their respective owners.
 
+The [Apple SVG](https://github.com/simple-icons/simple-icons/blob/develop/icons/apple.svg) is sourced from Simple Icons and rendered as a monochrome CSS mask.
 
 ## Duolingo Duo home animation
 

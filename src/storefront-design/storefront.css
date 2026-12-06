@@ -63,11 +63,8 @@ svg { display: block; }
 .chiclet:hover { text-decoration: none; }
 .chiclet .mark { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; }
 .chiclet .mark svg { width: 30px; height: 30px; }
-.mark-apple-id { background: #e7efff; color: #32549a; }
-.mark-apple-id > span { position: relative; width: 24px; height: 24px; border: 1.5px solid; border-radius: 50%; }
-.mark-apple-id > span::before, .mark-apple-id > span::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); background: currentColor; }
-.mark-apple-id > span::before { top: 4px; width: 6px; height: 6px; border-radius: 50%; }
-.mark-apple-id > span::after { bottom: 3px; width: 12px; height: 7px; border-radius: 7px 7px 4px 4px; }
+.mark-apple-id { background: var(--mist); color: var(--ink); }
+.mark-apple-id .apple-id-logo { width: 25px; }
 .chiclet small { display: block; margin-top: -8px; font-size: 12px; color: var(--ink-3); }
 .mark-chatgpt { background: #000; color: #fff; }
 .mark-codex { background: #1d1d1f; color: #fff; }
