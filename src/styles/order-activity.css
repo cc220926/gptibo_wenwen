@@ -1,0 +1,32 @@
+.order-activity {
+  position: fixed;
+  z-index: 24;
+  inset-inline-start: max(16px, env(safe-area-inset-left));
+  bottom: calc(var(--mobile-purchase-bar-height, env(safe-area-inset-bottom, 0px)) + 16px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-inline-size: calc(100% - 32px);
+  padding: 7px 8px 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.order-activity > svg { flex-shrink: 0; }
+.order-activity small { display: block; color: var(--muted-foreground); font-size: 11px; }
+.order-activity button {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.order-activity button:hover { background: var(--muted); color: var(--foreground); }
+.order-activity button:focus-visible { outline: 2px solid var(--ring); }

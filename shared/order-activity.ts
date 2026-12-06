@@ -1,0 +1,2 @@
+export const ORDER_ACTIVITY_LIMIT = 8
+export const ORDER_ACTIVITY_RECENT_MINUTES = 2
