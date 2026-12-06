@@ -25,7 +25,7 @@ export function placeMuseBelowSms<Card extends CatalogCard>(cards: Card[], museI
 export const CARD_GROUP = {
   chatgpt: 'ai', 'codex-credits': 'tool', gemini: 'ai', duolingo: 'learning', 'x-premium': 'tool', gmail: 'mail', claude: 'ai', grok: 'ai', 'codex-sms': 'tool',
   // Main-store-only cards
-  'gemini-contact': 'ai', 'claude-api-card': 'tool',
+  'gemini-contact': 'ai', 'claude-api-card': 'tool', 'apple-id': 'tool',
 } as const satisfies Record<string, string>
 export type BuiltInCard = keyof typeof CARD_GROUP
 
