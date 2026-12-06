@@ -7,7 +7,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   max-inline-size: 100%;
   min-block-size: 44px;
   margin-inline: auto;
@@ -25,7 +24,6 @@
   row-gap: 2px;
   min-inline-size: 0;
   margin: 0;
-  animation: order-activity-in 220ms ease-out;
 }
 .order-activity-mark {
   flex: none;
@@ -54,20 +52,3 @@
 .order-activity-mark[data-brand="duolingo"] { background: #58cc02; color: #fff; }
 .order-activity-product { font-weight: 600; overflow-wrap: anywhere; }
 .order-activity-time { color: var(--store-muted); white-space: nowrap; }
-.order-activity button {
-  flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
-  margin-inline-end: -10px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--store-muted);
-  cursor: pointer;
-}
-.order-activity button:hover { color: var(--store-ink); }
-.order-activity button:focus-visible { outline: 2px solid var(--store-focus); outline-offset: -6px; }
-@keyframes order-activity-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .order-activity-line { animation: none; } }

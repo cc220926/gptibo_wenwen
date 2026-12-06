@@ -1,7 +1,5 @@
-export const ORDER_ACTIVITY_LIMIT = 8
-export const ORDER_ACTIVITY_RECENT_MINUTES = 2
 export const ORDER_ACTIVITY_PRODUCT_LIMIT = 120
-export const ORDER_ACTIVITY_WINDOW_DAYS = 7
+export const ORDER_ACTIVITY_WINDOW_MINUTES = 60
 
 export const ORDER_ACTIVITY_BRANDS = ['chatgpt', 'codex', 'claude', 'gemini', 'grok', 'x-premium', 'duolingo', 'gmail', 'muse', 'other'] as const
 export type OrderActivityBrand = typeof ORDER_ACTIVITY_BRANDS[number]
