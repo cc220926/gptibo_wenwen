@@ -56,3 +56,11 @@
   .storefront-startup-status { display: none; }
 }
 .storefront-product-startup .storefront-startup-recovery { margin-top: 4px; }
+/* Server-rendered purchase facts (home, before the app loads). */
+.storefront-startup-facts { max-width: 44em; margin: 40px 0 0; padding-top: 24px; border-top: 1px solid #e7e7eb; color: #4a4a52; font-size: 14px; }
+.storefront-startup-facts h2 { margin: 0 0 8px; color: #242427; font-size: 15px; font-weight: 600; }
+.storefront-startup-facts ul { margin: 0; padding-left: 1.2em; }
+.storefront-startup-facts li { margin: 2px 0; overflow-wrap: anywhere; }
+.storefront-startup-facts p { margin: 6px 0 0; }
+.dark .storefront-startup-facts { border-color: #38383f; color: #bdbdc7; }
+.dark .storefront-startup-facts h2 { color: #eeeef2; }

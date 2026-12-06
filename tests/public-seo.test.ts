@@ -187,7 +187,7 @@ test('help center renders category headings and direct article links before sear
   const response = await s.get('/help/')
   assert.equal(response.status, 200)
   const html = await response.text()
-  assert.match(html, /<h1>帮助中心<\/h1>/)
+  assert.match(html, /<h1>ChatGPT 代充帮助中心<\/h1>/)
   assert.match(html, /href="\/help-center-v2.css"/)
   assert.doesNotMatch(html, /help-article-v2\.css/)
   assert.match(html, /<form class="help-search" action="\/help\/" method="get" data-help-search role="search">/)
@@ -303,7 +303,7 @@ test('public help stays discoverable on the main shop when the catalog cannot re
   const partner = await s.get('/r/ABC123')
   assert.doesNotMatch(await partner.text(), /data-public-help|data-public-seo/)
   const help = await s.get('/help/')
-  assert.match(await help.text(), /<h1>帮助中心<\/h1>/)
+  assert.match(await help.text(), /<h1>ChatGPT 代充帮助中心<\/h1>/)
 })
 
 test('discovery failures are retryable errors, never a successful HTML sitemap', async t => {
@@ -643,4 +643,74 @@ test('revised buying guides preserve canonical URLs and report their own review 
     assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>2026-12-05</lastmod>'))
   }
   assert.ok(sitemap.includes('<loc>' + origin + '/help/invoice</loc><lastmod>2026-11-24</lastmod>'))
+})
+
+test('robots.txt allows search and answer crawlers on public pages and opts out of model training', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const text = await (await s.get('/robots.txt')).text()
+  const groups = text.split(/\n\n+/).filter(block => /User-agent:/.test(block))
+  const groupFor = (agent: string) => groups.find(block => block.split('\n').includes('User-agent: ' + agent))
+  for (const agent of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User', 'Claude-SearchBot', 'Claude-User', '*']) {
+    const group = groupFor(agent)
+    assert.ok(group, agent + ' must have a group')
+    assert.match(group, /^Allow: \/$/m)
+    // A named group replaces "*", so each one must keep every private path closed.
+    for (const path of ['/api/', '/admin', '/orders', '/partner', '/join', '/r/', '/s/', '/__preview/']) assert.ok(group.split('\n').includes('Disallow: ' + path), agent + ' ' + path)
+  }
+  for (const agent of ['GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'CCBot']) {
+    const group = groupFor(agent)
+    assert.ok(group, agent + ' must have a group')
+    assert.match(group, /^Disallow: \/$/m)
+    assert.doesNotMatch(group, /^Allow:/m)
+  }
+  assert.equal(groups.filter(block => block.includes('User-agent: OAI-SearchBot')).length, 1)
+  assert.match(text, /Sitemap: https:\/\/shop.example.invalid\/sitemap.xml\n$/)
+})
+
+test('public pages share the default large image card', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  for (const path of ['/', '/product/chatgpt', '/pricing', '/help/', '/help/plus-vs-pro']) {
+    const html = await (await s.get(path)).text()
+    assert.match(html, /property="og:image" content="https:\/\/shop\.example\.invalid\/images\/og-default\.png"/, path)
+    assert.match(html, /name="twitter:card" content="summary_large_image"/, path)
+  }
+  const organization = jsonLd(await (await s.get('/')).text()).find(item => item['@type'] === 'Organization')
+  assert.equal(organization.image, origin + '/images/og-default.png')
+  const help = await (await s.get('/help/')).text()
+  assert.match(help, /<title>ChatGPT 代充帮助中心：[^<]+<\/title>/)
+  assert.match(help, /property="og:url" content="https:\/\/shop\.example\.invalid\/help\/"/)
+  // Partner help keeps its short title and never receives main-store share tags.
+  const partner = await s.agent('Scoped Shop')
+  s.db.prepare("UPDATE partners SET slug='ABC123' WHERE id=?").run(partner.id)
+  const scoped = await (await s.get('/r/ABC123/help/')).text()
+  assert.match(scoped, /<h1>帮助中心<\/h1>/)
+  assert.doesNotMatch(scoped, /og:image|ChatGPT 代充帮助中心/)
+})
+
+test('startup HTML names official Pro tiers and states purchase facts, without prices', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.prepare("UPDATE catalog_plans SET price_cents=135000, enabled=1 WHERE id='pro-20x'").run()
+  const home = await (await s.get('/')).text()
+  const startup = home.match(/<div id="root">([^]*?)<\/main><\/div>/)?.[1] ?? ''
+  assert.ok(startup, 'startup shell must render')
+  assert.match(startup, /<h2 id="storefront-startup-facts-title">购买须知<\/h2>/)
+  assert.match(startup, /多数订单 3 分钟内完成/)
+  assert.match(startup, /30 天订阅质保/)
+  assert.match(startup, /增值税普通发票/)
+  assert.match(startup, /与 OpenAI 没有授权/)
+  assert.doesNotMatch(startup, /¥|<table\b/, 'prices stay on /pricing, not in the loading view')
+  // The loading status stays above the added facts.
+  assert.ok(startup.indexOf('正在加载商店') < startup.indexOf('购买须知'))
+  const product = await (await s.get('/product/chatgpt')).text()
+  assert.match(product, /<li>[^<¥]*（官方 Pro 200）<\/li>/)
+  assert.match(await (await s.get('/llms.txt')).text(), /（官方 Pro 200）：¥1350/)
+})
+
+test('startup HTML lists no Pro tiers while checkout is closed', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.prepare("UPDATE catalog_plans SET enabled=1 WHERE id='pro-20x'").run()
+  for (const key of ['ORDER_TESTING_ENABLED', 'PAYMENT_CHECKOUT_ENABLED', 'EMAIL_PRODUCTS_ENABLED', 'XGIFT_CHECKOUT_ENABLED', 'RECHARGE_CHECKOUT_ENABLED']) (s.env as Record<string, unknown>)[key] = 'false'
+  const closed = await (await s.get('/product/chatgpt')).text()
+  assert.equal(bootstrap(closed).checkoutEnabled, false)
+  assert.doesNotMatch(closed, /官方 Pro 200）<\/li>/)
 })
