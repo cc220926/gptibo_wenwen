@@ -52,11 +52,11 @@ export async function chatgptSales(request: Request, env: Env) {
 }
 
 export async function platformMarketingMetric(env: Env): Promise<Settings> {
-  const row = await env.INTEREST_DB.prepare('SELECT enabled,display_text,display_count,auto_count_since,version FROM platform_marketing_metric WHERE id=1')
-    .first<{ enabled: number; display_text: string; display_count: number; auto_count_since: number | null; version: number }>()
+  const row = await env.INTEREST_DB.prepare('SELECT enabled,display_text,display_count,legacy_base_count,auto_count_since,version FROM platform_marketing_metric WHERE id=1')
+    .first<{ enabled: number; display_text: string; display_count: number; legacy_base_count: number | null; auto_count_since: number | null; version: number }>()
   if (!row) throw new ApiError('展示信息设置暂不可用。', 503)
   const newCompletedCount = await completedSince(env, row.auto_count_since)
-  return { enabled: row.enabled === 1, displayText: row.display_text, displayCount: row.display_count + newCompletedCount,
+  return { enabled: row.enabled === 1, displayText: row.display_text, displayCount: (row.legacy_base_count ?? row.display_count) + newCompletedCount,
     baseCount: row.display_count, newCompletedCount, automatic: row.auto_count_since !== null,
     autoCountSince: row.auto_count_since, version: row.version }
 }
@@ -70,6 +70,8 @@ export async function platformMarketingMetricRoute(request: Request, env: Env): 
     data.displayText.length < 1 || data.displayText.length > 120 ||
     data.displayText.split('{count}').length !== 2 || /[\r\n<>]/.test(data.displayText)) throw new ApiError('展示文案需为 1–120 字，且包含一次 {count}。')
   if (typeof data.displayCount !== 'number' || !Number.isSafeInteger(data.displayCount) || data.displayCount < 0 || data.displayCount > 999999) throw new ApiError('展示数值需为 0–999999 的整数。')
+  const requestedBase = data.baseCount ?? data.displayCount
+  if (typeof requestedBase !== 'number' || !Number.isSafeInteger(requestedBase) || requestedBase < 0 || requestedBase > 999999) throw new ApiError('历史基础数值需为 0–999999 的整数。')
   if (data.automatic !== undefined && typeof data.automatic !== 'boolean') throw new ApiError('自动累加设置无效。')
   if (typeof data.version !== 'number' || !Number.isSafeInteger(data.version) || data.version < 0) throw new ApiError('设置版本无效，请刷新后重试。')
   const current = await platformMarketingMetric(env)
@@ -77,11 +79,18 @@ export async function platformMarketingMetricRoute(request: Request, env: Env): 
   const eventId = crypto.randomUUID(), now = Date.now(), db = env.INTEREST_DB
   const automatic = data.automatic === undefined ? current.automatic : data.automatic
   const since = automatic ? current.autoCountSince ?? now : null
+  const stopping = current.automatic && !automatic
+  // Older admin tabs send the frozen display total when they turn off automatic counting.
+  const legacyStop = stopping && data.baseCount === undefined
+  const baseCount = legacyStop ? current.baseCount : requestedBase
+  const previousLegacyBase = current.displayCount - current.newCompletedCount
+  const editedLegacyBase = baseCount === current.baseCount ? previousLegacyBase : baseCount
+  const legacyBase = legacyStop ? data.displayCount : editedLegacyBase + (stopping ? current.newCompletedCount : 0)
   await db.batch([
-    db.prepare('UPDATE platform_marketing_metric SET enabled=?,display_text=?,display_count=?,auto_count_since=?,version=version+1,change_id=?,updated_at=? WHERE id=1 AND version=?')
-      .bind(data.enabled ? 1 : 0, data.displayText, data.displayCount, since, eventId, now, current.version),
+    db.prepare('UPDATE platform_marketing_metric SET enabled=?,display_text=?,display_count=?,legacy_base_count=?,auto_count_since=?,version=version+1,change_id=?,updated_at=? WHERE id=1 AND version=?')
+      .bind(data.enabled ? 1 : 0, data.displayText, baseCount, legacyBase === baseCount ? null : legacyBase, since, eventId, now, current.version),
     db.prepare("INSERT INTO admin_audit(id,action,target_id,note,created_at) SELECT ?,'platform-marketing-metric','platform',?,? FROM platform_marketing_metric WHERE id=1 AND change_id=?")
-      .bind(eventId, `${env.ADMIN_USERNAME}: base ${current.baseCount}→${data.displayCount}; auto ${current.automatic}→${automatic}; ${JSON.stringify(current.displayText)}→${JSON.stringify(data.displayText)}`, now, eventId),
+      .bind(eventId, `${env.ADMIN_USERNAME}: base ${current.baseCount}→${baseCount}; auto ${current.automatic}→${automatic}; ${JSON.stringify(current.displayText)}→${JSON.stringify(data.displayText)}`, now, eventId),
   ])
   if (!await db.prepare('SELECT id FROM admin_audit WHERE id=?').bind(eventId).first()) throw new ApiError('展示设置已更新，请刷新后重试。', 409)
   return json(await platformMarketingMetric(env))

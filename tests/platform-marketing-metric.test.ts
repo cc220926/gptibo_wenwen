@@ -69,11 +69,26 @@ test('automatic total starts at the configured base and counts only new eligible
   assert.equal(edited.automatic, true)
   assert.equal(edited.autoCountSince, since)
   assert.equal(edited.displayCount, 477)
+  s.env.ORDER_TESTING_ENABLED = 'false'
+  const detailSales = async () => (await (await s.request('/api/chatgpt-sales')).json()).total
+  const beforeStop = await detailSales()
+  assert.equal(beforeStop, 479)
   const stopped = await (await s.request(endpoint, { ...template, automatic: false, displayCount: 477, version: 2 }, s.admin)).json()
   assert.equal(stopped.displayCount, 477)
   assert.equal(stopped.autoCountSince, null)
-  insert('after-stop')
+  assert.equal(await detailSales(), beforeStop)
+  assert.equal(stopped.baseCount, 476)
+  insert('after-stop', { createdAt: Date.now() })
   assert.equal((await (await s.request('/api/catalog')).json()).marketingMetric.displayCount, 477)
+  const restarted = await (await s.request(endpoint, { ...template, baseCount: 476, automatic: true, version: 3 }, s.admin)).json()
+  assert.equal(restarted.displayCount, 477)
+  insert('after-restart', { createdAt: restarted.autoCountSince + 1 })
+  const stoppedAgain = await (await s.request(endpoint, { ...template, baseCount: 476, automatic: false, version: 4 }, s.admin)).json()
+  assert.equal(stoppedAgain.displayCount, 478)
+  assert.equal(stoppedAgain.baseCount, 476)
+  const adjusted = await (await s.request(endpoint, { ...template, displayCount: 500, baseCount: 500, version: 5 }, s.admin)).json()
+  assert.equal(adjusted.displayCount, 500)
+  assert.equal(await detailSales(), beforeStop + 24)
 })
 
 test('public catalogs share platform metric settings, disabled by default', async t => {
