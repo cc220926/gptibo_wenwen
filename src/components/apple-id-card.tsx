@@ -1,15 +1,14 @@
 import { ArrowUpRight } from 'lucide-react'
+import { appleIdPurchaseUrl } from '@/lib/apple-id'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import '@/styles/apple-id-card.css'
-
-const purchaseUrl = 'https://aisvip1688.com/products/apple%20id'
 
 export function AppleIdCard({ featured = false }: { featured?: boolean }) {
   const { locale } = useStorefrontI18n()
   const english = locale === 'en'
   const Heading = featured ? 'h2' : 'h3'
 
-  return <a className={featured ? 'apple-id-card apple-id-card-featured' : 'apple-id-card'} href={purchaseUrl}>
+  return <a className={featured ? 'apple-id-card apple-id-card-featured' : 'apple-id-card'} href={appleIdPurchaseUrl}>
     <span className="apple-id-logo" aria-hidden="true" />
     <div className="apple-id-copy">
       <Heading>{english ? 'Apple ID' : '苹果 ID'}</Heading>

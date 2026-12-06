@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AppleIdCard } from '@/components/apple-id-card'
+import { appleIdPurchaseUrl } from '@/lib/apple-id'
 import { catalogSubscriptionPlans, subscriptionSaleStatus } from '@/lib/catalog-display'
 import { storefrontHref } from '@/lib/storefront-routing'
 import type { CatalogPlan } from '@/lib/api'
@@ -34,7 +35,9 @@ function bindLinks(root: ShadowRoot, props: Props) {
   for (const link of root.querySelectorAll<HTMLAnchorElement>('a')) {
     const action = link.dataset.action
     const hash = link.getAttribute('href') ?? ''
-    if (action === 'orders' || action?.startsWith('product/')) {
+    if (link.hasAttribute('data-apple-id-shortcut')) {
+      link.href = appleIdPurchaseUrl
+    } else if (action === 'orders' || action?.startsWith('product/')) {
       link.href = storefrontHref(action)
       link.dataset.page = action
     }
