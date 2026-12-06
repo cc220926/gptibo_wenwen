@@ -690,6 +690,24 @@ test('public pages share the default large image card', async t => {
   assert.doesNotMatch(scoped, /og:image|ChatGPT 代充帮助中心/)
 })
 
+test('main help index shows the shop name with a cold or expired catalog', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const updateName = s.db.prepare('UPDATE platform_branding SET name=? WHERE id=1')
+  updateName.run('冷缓存商店')
+  const cold = await s.get('/help/')
+  assert.equal(cold.status, 200)
+  assert.match(await cold.text(), /<title>ChatGPT 代充帮助中心：付款、Session、到账与售后 · 冷缓存商店<\/title>/)
+
+  assert.equal((await s.get('/')).status, 200)
+  updateName.run('更新后的商店')
+  const expiredAt = Date.now() + 16_000
+  t.mock.method(Date, 'now', () => expiredAt)
+  s.env.SEO_CATALOG_LIMITER.limit = async () => ({ success: false })
+  const expired = await s.get('/help/')
+  assert.equal(expired.status, 200)
+  assert.match(await expired.text(), /<title>ChatGPT 代充帮助中心：付款、Session、到账与售后 · 更新后的商店<\/title>/)
+})
+
 test('startup HTML names official Pro tiers and states purchase facts, without prices', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   s.db.prepare("UPDATE catalog_plans SET price_cents=135000, enabled=1 WHERE id='pro-20x'").run()

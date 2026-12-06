@@ -523,6 +523,16 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     } else {
       const cached = cachedCatalog(env, origin)
       brand = cached?.platformBranding?.name ?? ''
+      if (!article && !brand) {
+        try {
+          const branding = await readOnlyDatabase(env.INTEREST_DB)
+            .prepare('SELECT name FROM platform_branding WHERE id=1')
+            .first<{ name: string }>()
+          brand = branding?.name ?? ''
+        } catch {
+          // Help stays readable when branding storage is unavailable.
+        }
+      }
       // The main-store help page remains available without loading a catalog.
       if (related) productHref = cached ? publicProducts(cached).find(product => product.path === related)?.path : `${related}?from=help`
     }
