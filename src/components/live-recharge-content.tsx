@@ -103,7 +103,7 @@ export function LiveRechargeSuccess({ credits = false, accountEmailMasked, finis
     {platformWechat && <section className="live-wechat-reminder" aria-labelledby={wechatTitle}>
       <h4 id={wechatTitle}><MessageCircle size={17} aria-hidden="true" />加客服微信，售后更省心</h4>
       <p>{supportsWarranty && '质保期内会员异常，直接微信找我处理；'}到期前我会提醒你续费。</p>
-      <p>推荐朋友来充值，朋友充值完成后你得 <strong>10 元</strong>（朋友下单前加我微信报你的昵称，退款订单不计）。</p>
+      <p>推荐朋友来充值，朋友充值完成后你得 <strong>5 元</strong>（朋友下单前加我微信报你的昵称，退款订单不计）。</p>
       <div className="live-wechat-copy">
         <span>微信号 <strong>{platformWechat}</strong></span>
         <CopyButton value={platformWechat} label="一键复制客服微信" variant="outline" />
