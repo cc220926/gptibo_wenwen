@@ -8,7 +8,7 @@ import { partnerCatalog, resolvePartner } from './partners.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { referralCodePattern } from '../shared/partner-link.ts'
 import { publicPrice, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
-import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, supportedRegionsSource, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
+import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, subscriptionWarranty, supportedRegionsSource, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
 import { musePromoPath } from '../shared/storefront-media.ts'
 
 export type SeoEnv = Env & { STOREFRONT_SEO_ORIGIN?: string; STOREFRONT_BLOG_ORIGIN?: string; STOREFRONT_BLOG_GUIDES?: string; INDEXNOW_KEY?: string; SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> } }
@@ -27,10 +27,17 @@ function structuredDataForHelpArticle(origin: string, brand: string, article: Pu
     ogTags: og('article', url, brand ? article.title + ' · ' + brand : article.title, article.answer, brand),
   }
 }
-// Official OpenAI plan names for the store's Pro tiers, so search and AI answers
-// can match "Pro 200" queries. Display names in the storefront stay unchanged.
-const officialTierNames: Record<string, string> = { 'pro-5x': '官方 Pro 100', 'pro-20x': '官方 Pro 200', 'pro-25x': '官方 Pro 500' }
-export const offerSearchName = (offer: { id: string; name: string }) => officialTierNames[offer.id] ? `${offer.name}（${officialTierNames[offer.id]}）` : offer.name
+// Official OpenAI plan for each subscription spec: the single source for the
+// price-list column and for search-facing names, so "Pro 200" queries match the
+// store's "Pro 10×". Display names in the storefront stay unchanged.
+const officialPlans: Record<string, { name: string; usd: number }> = {
+  plus: { name: 'Plus', usd: 20 }, 'pro-5x': { name: 'Pro 100', usd: 100 }, 'pro-20x': { name: 'Pro 200', usd: 200 }, 'pro-25x': { name: 'Pro 500', usd: 500 },
+}
+const officialTier = (id: string) => officialPlans[id] ? `官方 ${officialPlans[id].name}（$${officialPlans[id].usd}/月）` : undefined
+export const offerSearchName = (offer: { id: string; name: string }) => {
+  const plan = officialPlans[offer.id]
+  return plan && plan.name !== offer.name ? `${offer.name}（官方 ${plan.name}）` : offer.name
+}
 // Plain-text summary for AI search engines, generated from the live catalog.
 function llmsText(origin: string, catalog: PublicCatalog, products: PublicProduct[], blogHome?: string) {
   const brand = catalog.platformBranding?.name || '商店'
@@ -66,7 +73,6 @@ ${blogHome ? `- [教程笔记](${blogHome})\n` : ''}`
 // Standalone, server-rendered price list for crawlers that do not run the
 // storefront bundle. Prices and availability come from the same read-only
 // catalog snapshot; ordering still happens on the unchanged product pages.
-const officialTiers: Record<string, string> = { plus: '官方 Plus（$20/月）', 'pro-5x': '官方 Pro 100（$100/月）', 'pro-20x': '官方 Pro 200（$200/月）', 'pro-25x': '官方 Pro 500（$500/月）' }
 const pricingFaq = [
   { q: '哪些商品需要提供 ChatGPT Session？', a: purchaseGuidance.credentials },
   { q: '付款后多久到账？', a: purchaseGuidance.progress },
@@ -86,8 +92,8 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
   const listed = products.map(product => ({ product, offers: product.offers.filter(offer => offer.enabled) })).filter(item => item.offers.length)
   const productLinks = listed.map(({ product }) => `<a href="#pricing-${escape(product.id)}">${escape(product.name)}</a>`).join('')
   const tables = listed.map(({ product, offers }) => {
-    const tier = offers.some(offer => officialTiers[offer.id])
-    const rows = offers.map(offer => `<tr><td>${escape(offer.name)}</td>${tier ? `<td>${escape(officialTiers[offer.id] ?? '—')}</td>` : ''}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td></tr>`).join('')
+    const tier = offers.some(offer => officialTier(offer.id))
+    const rows = offers.map(offer => `<tr><td>${escape(offer.name)}</td>${tier ? `<td>${escape(officialTier(offer.id) ?? '—')}</td>` : ''}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td></tr>`).join('')
     return `<section class="pricing-product" aria-labelledby="pricing-${escape(product.id)}">
       <h2 id="pricing-${escape(product.id)}">${escape(product.name)}<a href="${escape(product.path)}">查看详情与购买 ›</a></h2>
       <p>${escape(product.description)}</p>
@@ -226,17 +232,19 @@ async function publicCatalog(env: SeoEnv, origin: string): Promise<{ catalog: Pu
 // A crawler with its own group ignores "User-agent: *", so every named search
 // group repeats the private-path rules. Search and user-initiated fetchers are
 // allowed (they decide inclusion in ChatGPT / Claude / Perplexity / Copilot /
-// Google answers); model-training crawlers are opted out. Google AI Overviews
-// use Googlebot, so Google-Extended does not affect Search.
+// Google answers); model-training-only crawlers are opted out.
+// Google-Extended is deliberately NOT listed: besides Gemini training it also
+// controls grounding in Gemini Apps / Vertex AI, so blocking it would remove the
+// store from Gemini answers. It falls under "*".
 const robotsPrivateRules = ['/api/', '/admin', '/orders', '/partner', '/join', '/r/', '/s/', '/__preview/'].map(path => 'Disallow: ' + path).join('\n')
 export const robotsSearchAgents = ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User', 'Claude-SearchBot', 'Claude-User', 'Applebot', 'DuckDuckBot', 'Baiduspider'] as const
-export const robotsTrainingAgents = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'CCBot'] as const
+export const robotsTrainingAgents = ['GPTBot', 'ClaudeBot', 'Applebot-Extended', 'CCBot'] as const
 export function robotsText(origin: string) {
   const group = (agents: readonly string[], rules: string) => agents.map(agent => 'User-agent: ' + agent).join('\n') + '\n' + rules
   return [
     '# Search and AI answer crawlers: public pages only.',
     group(robotsSearchAgents, 'Allow: /\n' + robotsPrivateRules),
-    '# Model-training crawlers: opted out. This does not affect search or AI answer citations.',
+    '# Model-training crawlers: opted out. Search and AI answer crawlers are allowed above.',
     group(robotsTrainingAgents, 'Disallow: /'),
     group(['*'], 'Allow: /\n' + robotsPrivateRules),
     `Sitemap: ${origin}/sitemap.xml`,
@@ -276,7 +284,7 @@ function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnab
     ${links ? `<nav aria-label="商品目录"><ul class="storefront-startup-offers">${links}</ul></nav>` : '<p>目前没有已上架的商品。</p>'}
     <p class="storefront-startup-status" role="status">正在加载商店…</p>
     ${startupRecovery}
-    ${homeStartupFacts(hasSubscription || hasCredits)}
+    ${homeStartupFacts(hasSubscription, hasSubscription || hasCredits)}
   </main>`
 }
 
@@ -284,17 +292,17 @@ function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnab
 // bundle. Deliberately no prices or product table in the loading view (prices
 // live on the standalone /pricing page); only commitments the store already
 // states elsewhere are repeated.
-function homeStartupFacts(topUp: boolean) {
+function homeStartupFacts(subscription: boolean, topUp: boolean) {
   const facts = [
     '人民币标价，支付宝付款，最终金额以结算页为准。',
     topUp && '自有账号充值：付款后在原订单提交该账号的完整 Session，不需要账号密码或短信验证码，多数订单 3 分钟内完成。',
-    topUp && '标明支持质保的自有账号 ChatGPT Plus / Pro 套餐享有 30 天订阅质保，封号、多人共享和违规使用不在保障范围内。',
+    subscription && subscriptionWarranty,
     '可开增值税普通发票，从原订单联系客服申请。',
     '本站是独立第三方服务商，与 OpenAI 没有授权、代理或合作关系。',
-  ].filter(Boolean)
+  ].filter((fact): fact is string => Boolean(fact))
   return `<section class="storefront-startup-facts" aria-labelledby="storefront-startup-facts-title">
       <h2 id="storefront-startup-facts-title">购买须知</h2>
-      <ul>${facts.map(fact => `<li>${escape(fact as string)}</li>`).join('')}</ul>
+      <ul>${facts.map(fact => `<li>${escape(fact)}</li>`).join('')}</ul>
     </section>`
 }
 
@@ -398,7 +406,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
   </div>`
 }
 
-export const mainHelpTitle = 'ChatGPT 代充帮助中心：选套餐、付款、Session、到账与售后'
+export const mainHelpTitle = 'ChatGPT 代充帮助中心：付款、Session、到账与售后'
 export const mainHelpDescription = '购买 ChatGPT Plus / Pro 代充和 Codex 点数前后的常见问题：怎么选套餐，付款后怎么提交 Session，多久到账，怎样找回订单、申请发票，以及 30 天订阅质保的范围。'
 function helpCenter(query: string, base: string, blogHome?: string) {
   const normalize = (text: string) => text.normalize('NFKC').toLowerCase()

@@ -657,13 +657,16 @@ test('robots.txt allows search and answer crawlers on public pages and opts out 
     // A named group replaces "*", so each one must keep every private path closed.
     for (const path of ['/api/', '/admin', '/orders', '/partner', '/join', '/r/', '/s/', '/__preview/']) assert.ok(group.split('\n').includes('Disallow: ' + path), agent + ' ' + path)
   }
-  for (const agent of ['GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'CCBot']) {
+  for (const agent of ['GPTBot', 'ClaudeBot', 'Applebot-Extended', 'CCBot']) {
     const group = groupFor(agent)
     assert.ok(group, agent + ' must have a group')
     assert.match(group, /^Disallow: \/$/m)
     assert.doesNotMatch(group, /^Allow:/m)
   }
   assert.equal(groups.filter(block => block.includes('User-agent: OAI-SearchBot')).length, 1)
+  // Google-Extended also controls grounding in Gemini answers, so it must stay allowed (via "*").
+  assert.equal(groupFor('Google-Extended'), undefined)
+  assert.doesNotMatch(text, /does not affect search or AI answer/)
   assert.match(text, /Sitemap: https:\/\/shop.example.invalid\/sitemap.xml\n$/)
 })
 
@@ -695,6 +698,8 @@ test('startup HTML names official Pro tiers and states purchase facts, without p
   assert.ok(startup, 'startup shell must render')
   assert.match(startup, /<h2 id="storefront-startup-facts-title">购买须知<\/h2>/)
   assert.match(startup, /多数订单 3 分钟内完成/)
+  // The warranty line is the canonical text, exclusions included.
+  for (const exclusion of ['封号', '多人共享', '反向代理', '违规使用', '主动拒付']) assert.ok(startup.includes(exclusion), exclusion)
   assert.match(startup, /30 天订阅质保/)
   assert.match(startup, /增值税普通发票/)
   assert.match(startup, /与 OpenAI 没有授权/)
@@ -713,4 +718,25 @@ test('startup HTML lists no Pro tiers while checkout is closed', async t => {
   const closed = await (await s.get('/product/chatgpt')).text()
   assert.equal(bootstrap(closed).checkoutEnabled, false)
   assert.doesNotMatch(closed, /官方 Pro 200）<\/li>/)
+})
+
+test('home startup facts omit the subscription warranty when ChatGPT subscriptions are not listed', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.prepare("UPDATE platform_product_visibility SET hidden_product_ids=? WHERE id=1").run(JSON.stringify(['chatgpt']))
+  const home = await (await s.get('/')).text()
+  const startup = home.match(/<div id="root">([^]*?)<\/main><\/div>/)?.[1] ?? ''
+  assert.doesNotMatch(startup, /href="\/product\/chatgpt"/, 'fixture must hide the ChatGPT subscription')
+  assert.match(startup, /购买须知/)
+  assert.doesNotMatch(startup, /30 天订阅质保/)
+})
+
+test('price list and search names share one official tier source', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.prepare("UPDATE catalog_plans SET enabled=1 WHERE id IN ('plus','pro-20x')").run()
+  const pricing = await (await s.get('/pricing')).text()
+  assert.match(pricing, /<td>官方 Pro 200（\$200\/月）<\/td>/)
+  assert.match(pricing, /<td>官方 Plus（\$20\/月）<\/td>/)
+  const llms = await (await s.get('/llms.txt')).text()
+  assert.match(llms, /（官方 Pro 200）：¥/)
+  assert.doesNotMatch(llms, /Plus（官方 Plus）/, 'a spec already named after its official plan is not repeated')
 })
