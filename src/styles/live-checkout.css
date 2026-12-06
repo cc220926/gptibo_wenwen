@@ -1,4 +1,42 @@
 .live-checkout { display:grid; gap:20px; min-width:0; }
+.live-wechat-reminder {
+  display:grid;
+  gap:8px;
+  margin-top:16px;
+  padding:14px;
+  border:1px solid color-mix(in srgb,var(--success) 24%,var(--border));
+  border-radius:12px;
+  background:color-mix(in srgb,var(--success) 5%,var(--card));
+  text-align:left;
+}
+.live-wechat-reminder h4 {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:0;
+  font-size:14px;
+  font-weight:650;
+}
+.live-wechat-reminder h4 svg { flex:none; color:var(--success); }
+.result-body .live-wechat-reminder p { margin:0; font-size:13px; line-height:1.65; }
+.live-wechat-reminder strong { font-weight:650; color:var(--foreground); }
+.live-wechat-copy {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 14px;
+  padding-top:8px;
+  border-top:1px solid var(--border);
+}
+.live-wechat-copy > span:first-child {
+  min-width:0;
+  font-size:12px;
+  color:var(--muted-foreground);
+  overflow-wrap:anywhere;
+  user-select:text;
+}
+.live-wechat-copy button { min-height:40px; }
 .live-payment { display:grid; gap:0; min-width:0; }
 .live-payment .payment-message { padding:8px 0; }
 .live-pay-card { display:flex; flex-direction:column; border-radius:16px; background:color-mix(in srgb,var(--card) 92%,var(--secondary)); border:1px solid color-mix(in srgb,var(--border) 75%,var(--foreground) 10%); box-shadow:0 1px 3px rgba(0,0,0,0.03),0 4px 12px -2px rgba(0,0,0,0.04); overflow:hidden; }

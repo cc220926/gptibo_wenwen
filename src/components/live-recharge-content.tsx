@@ -1,11 +1,12 @@
-import { useState } from 'react'
-import { ArrowRight, CircleHelp, LoaderCircle, LockKeyhole, TriangleAlert } from 'lucide-react'
+import { useId, useState } from 'react'
+import { ArrowRight, CircleHelp, LoaderCircle, LockKeyhole, MessageCircle, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { SuccessMark } from './brand'
+import { CopyButton } from './copy-button'
 import { RechargeSuccessContacts } from './recharge-success-contacts'
 import type { SupportContacts } from '../../shared/support-contacts'
 import { AsyncButton, RequestNotice } from './payment-feedback'
@@ -87,8 +88,9 @@ export function LiveRechargeProcessing({ progressStage, progressUpdatedAt, recha
   </div>
 }
 
-export function LiveRechargeSuccess({ credits = false, accountEmailMasked, finishedAt, onOrders, supportContacts, partnerName }: { credits?: boolean; accountEmailMasked?: string | null; finishedAt?: number | null; onOrders: () => void; supportContacts?: SupportContacts; partnerName?: string | null }) {
+export function LiveRechargeSuccess({ credits = false, accountEmailMasked, finishedAt, onOrders, supportContacts, partnerName, platformWechat, supportsWarranty = true }: { credits?: boolean; accountEmailMasked?: string | null; finishedAt?: number | null; onOrders: () => void; supportContacts?: SupportContacts; partnerName?: string | null; platformWechat?: string; supportsWarranty?: boolean }) {
   const hasContacts = Boolean(partnerName && supportContacts && Object.values(supportContacts).some(value => value.trim()))
+  const wechatTitle = useId()
   return <div className={`result-body${hasContacts ? ' live-success-with-contacts' : ''}`}>
     <div className="live-success-layout">
       <div className="live-success-summary">
@@ -98,6 +100,15 @@ export function LiveRechargeSuccess({ credits = false, accountEmailMasked, finis
       <RechargeSuccessContacts contacts={supportContacts} name={partnerName} />
     </div>
     {finishedAt && <div className="result-receipt"><span>完成时间</span><span>{new Date(finishedAt).toLocaleString('zh-CN')}</span></div>}
+    {platformWechat && <section className="live-wechat-reminder" aria-labelledby={wechatTitle}>
+      <h4 id={wechatTitle}><MessageCircle size={17} aria-hidden="true" />加客服微信，售后更省心</h4>
+      <p>{supportsWarranty && '质保期内会员异常，直接微信找我处理；'}到期前我会提醒你续费。</p>
+      <p>推荐朋友来充值，朋友充值完成后你得 <strong>10 元</strong>（朋友下单前加我微信报你的昵称，退款订单不计）。</p>
+      <div className="live-wechat-copy">
+        <span>微信号 <strong>{platformWechat}</strong></span>
+        <CopyButton value={platformWechat} label="一键复制客服微信" variant="outline" />
+      </div>
+    </section>}
     <Button className="primary-action" onClick={onOrders}>查看我的订单 <ArrowRight size={16} /></Button>
   </div>
 }
