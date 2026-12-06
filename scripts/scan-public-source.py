@@ -33,6 +33,7 @@ PUBLIC_HOSTS = {
 BINARY_ASSETS = {'public/email-logo.png', 'public/email-shop.png', 'src/assets/hero.png'}
 # Reviewed artwork bytes; changed files must be reviewed again.
 REVIEWED_BINARY_ASSETS = {
+    'public/images/og-default.png': '7f5d1ad2f53b4f60f4106cc06d735e2f7fa00502dbfab6125ea03a47eedb58d9',
     'public/products/claude-api-original-motion.webp': 'd5b7b558607e866f87312ef934296fe55f512fb441244e5833ca0fddc7382230',
     'public/feedback/service-feedback.png': '2bfb81c197fb9831c07cc6fad0637c94b60f9f5a371c3bdec32f0608f1e15505',
     'public/feedback/renewal-inquiry.png': '24ed5dbbfd311321edfabc5eea53c097c9345a8b3c298e040ce0e95045b1009e',

@@ -5,8 +5,11 @@ export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ '
 export type StructuredData = { jsonLd: string; ogTags: string }
 // JSON-LD inside <script>: escape "<" so catalog text can never close the element.
 export const jsonLdTags = (...items: object[]) => items.map(item => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...item }).replace(/</g, '\\u003c')}</script>`).join('')
+// Default 1200×630 share card for the main store (public/images/og-default.png).
+export const shareImagePath = '/images/og-default.png'
+const shareImageUrl = (url: string) => new URL(shareImagePath, url).href
 export const openGraphTags = (type: string, url: string, title: string, description: string, site: string) =>
-  `<meta property="og:type" content="${type}"><meta property="og:url" content="${escapeHtml(url)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}">${site ? `<meta property="og:site_name" content="${escapeHtml(site)}">` : ''}<meta property="og:locale" content="zh_CN"><meta name="twitter:card" content="summary">`
+  `<meta property="og:type" content="${type}"><meta property="og:url" content="${escapeHtml(url)}"><meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}">${site ? `<meta property="og:site_name" content="${escapeHtml(site)}">` : ''}<meta property="og:locale" content="zh_CN"><meta property="og:image" content="${escapeHtml(shareImageUrl(url))}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="ChatGPT Plus / Pro 代充 · Codex 点数充值"><meta name="twitter:card" content="summary_large_image">`
 function storeOrganization(origin: string, name: string) {
   return { '@type': 'Organization', '@id': origin + '/#organization', name, url: origin + '/' }
 }
@@ -14,7 +17,7 @@ function structuredDataForHome(origin: string, brand: string, title: string, des
   const shop = storeOrganization(origin, brand)
   return {
     jsonLd: jsonLdTags(
-      { ...shop, description, ...(blogHome ? { sameAs: [blogHome] } : {}) },
+      { ...shop, description, image: shareImageUrl(origin + '/'), ...(blogHome ? { sameAs: [blogHome] } : {}) },
       { '@type': 'WebSite', name: brand, url: origin + '/', inLanguage: 'zh-CN', publisher: { '@id': shop['@id'] } },
     ),
     ogTags: openGraphTags('website', origin + '/', title, description, brand),

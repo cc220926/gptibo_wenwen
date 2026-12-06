@@ -8,7 +8,7 @@ import { partnerCatalog, resolvePartner } from './partners.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { referralCodePattern } from '../shared/partner-link.ts'
 import { publicPrice, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
-import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, supportedRegionsSource, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
+import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, subscriptionWarranty, supportedRegionsSource, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
 import { musePromoPath } from '../shared/storefront-media.ts'
 
 export type SeoEnv = Env & { STOREFRONT_SEO_ORIGIN?: string; STOREFRONT_BLOG_ORIGIN?: string; STOREFRONT_BLOG_GUIDES?: string; INDEXNOW_KEY?: string; SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> } }
@@ -27,10 +27,21 @@ function structuredDataForHelpArticle(origin: string, brand: string, article: Pu
     ogTags: og('article', url, brand ? article.title + ' · ' + brand : article.title, article.answer, brand),
   }
 }
+// Official OpenAI plan for each subscription spec: the single source for the
+// price-list column and for search-facing names, so "Pro 200" queries match the
+// store's "Pro 10×". Display names in the storefront stay unchanged.
+const officialPlans: Record<string, { name: string; usd: number }> = {
+  plus: { name: 'Plus', usd: 20 }, 'pro-5x': { name: 'Pro 100', usd: 100 }, 'pro-20x': { name: 'Pro 200', usd: 200 }, 'pro-25x': { name: 'Pro 500', usd: 500 },
+}
+const officialTier = (id: string) => officialPlans[id] ? `官方 ${officialPlans[id].name}（$${officialPlans[id].usd}/月）` : undefined
+export const offerSearchName = (offer: { id: string; name: string }) => {
+  const plan = officialPlans[offer.id]
+  return plan && plan.name !== offer.name ? `${offer.name}（官方 ${plan.name}）` : offer.name
+}
 // Plain-text summary for AI search engines, generated from the live catalog.
 function llmsText(origin: string, catalog: PublicCatalog, products: PublicProduct[], blogHome?: string) {
   const brand = catalog.platformBranding?.name || '商店'
-  const lines = products.flatMap(product => product.offers.filter(offer => offer.enabled).map(offer => `- ${product.name} ${offer.name}：¥${publicPrice(offer.price_cents)}`))
+  const lines = products.flatMap(product => product.offers.filter(offer => offer.enabled).map(offer => `- ${product.name} ${offerSearchName(offer)}：¥${publicPrice(offer.price_cents)}`))
   return `# ${brand}（${new URL(origin).host}）
 
 > ${[catalog.platformBranding?.description, '本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。'].filter(Boolean).join(' ')}
@@ -62,7 +73,6 @@ ${blogHome ? `- [教程笔记](${blogHome})\n` : ''}`
 // Standalone, server-rendered price list for crawlers that do not run the
 // storefront bundle. Prices and availability come from the same read-only
 // catalog snapshot; ordering still happens on the unchanged product pages.
-const officialTiers: Record<string, string> = { plus: '官方 Plus（$20/月）', 'pro-5x': '官方 Pro 100（$100/月）', 'pro-20x': '官方 Pro 200（$200/月）', 'pro-25x': '官方 Pro 500（$500/月）' }
 const pricingFaq = [
   { q: '哪些商品需要提供 ChatGPT Session？', a: purchaseGuidance.credentials },
   { q: '付款后多久到账？', a: purchaseGuidance.progress },
@@ -82,8 +92,8 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
   const listed = products.map(product => ({ product, offers: product.offers.filter(offer => offer.enabled) })).filter(item => item.offers.length)
   const productLinks = listed.map(({ product }) => `<a href="#pricing-${escape(product.id)}">${escape(product.name)}</a>`).join('')
   const tables = listed.map(({ product, offers }) => {
-    const tier = offers.some(offer => officialTiers[offer.id])
-    const rows = offers.map(offer => `<tr><td>${escape(offer.name)}</td>${tier ? `<td>${escape(officialTiers[offer.id] ?? '—')}</td>` : ''}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td></tr>`).join('')
+    const tier = offers.some(offer => officialTier(offer.id))
+    const rows = offers.map(offer => `<tr><td>${escape(offer.name)}</td>${tier ? `<td>${escape(officialTier(offer.id) ?? '—')}</td>` : ''}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td></tr>`).join('')
     return `<section class="pricing-product" aria-labelledby="pricing-${escape(product.id)}">
       <h2 id="pricing-${escape(product.id)}">${escape(product.name)}<a href="${escape(product.path)}">查看详情与购买 ›</a></h2>
       <p>${escape(product.description)}</p>
@@ -219,6 +229,27 @@ async function publicCatalog(env: SeoEnv, origin: string): Promise<{ catalog: Pu
   ]).finally(() => clearTimeout(timer))
   return { ...snapshot, fresh: true }
 }
+// A crawler with its own group ignores "User-agent: *", so every named search
+// group repeats the private-path rules. Search and user-initiated fetchers are
+// allowed (they decide inclusion in ChatGPT / Claude / Perplexity / Copilot /
+// Google answers); model-training-only crawlers are opted out.
+// Google-Extended is deliberately NOT listed: besides Gemini training it also
+// controls grounding in Gemini Apps / Vertex AI, so blocking it would remove the
+// store from Gemini answers. It falls under "*".
+const robotsPrivateRules = ['/api/', '/admin', '/orders', '/partner', '/join', '/r/', '/s/', '/__preview/'].map(path => 'Disallow: ' + path).join('\n')
+export const robotsSearchAgents = ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User', 'Claude-SearchBot', 'Claude-User', 'Applebot', 'DuckDuckBot', 'Baiduspider'] as const
+export const robotsTrainingAgents = ['GPTBot', 'ClaudeBot', 'Applebot-Extended', 'CCBot'] as const
+export function robotsText(origin: string) {
+  const group = (agents: readonly string[], rules: string) => agents.map(agent => 'User-agent: ' + agent).join('\n') + '\n' + rules
+  return [
+    '# Search and AI answer crawlers: public pages only.',
+    group(robotsSearchAgents, 'Allow: /\n' + robotsPrivateRules),
+    '# Model-training crawlers: opted out. Search and AI answer crawlers are allowed above.',
+    group(robotsTrainingAgents, 'Disallow: /'),
+    group(['*'], 'Allow: /\n' + robotsPrivateRules),
+    `Sitemap: ${origin}/sitemap.xml`,
+  ].join('\n\n') + '\n'
+}
 const privatePath = (path: string) => /^\/(?:api|admin|orders|partner|join|r|s)(?:\/|$)/.test(path) || path.startsWith('/__preview/')
 const assetPath = (path: string) => /^\/(?:assets|brands|fonts|images)\//.test(path) || /\.[a-z\d]{1,8}$/i.test(path)
 
@@ -253,7 +284,26 @@ function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnab
     ${links ? `<nav aria-label="商品目录"><ul class="storefront-startup-offers">${links}</ul></nav>` : '<p>目前没有已上架的商品。</p>'}
     <p class="storefront-startup-status" role="status">正在加载商店…</p>
     ${startupRecovery}
+    ${homeStartupFacts(hasSubscription, hasSubscription || hasCredits)}
   </main>`
+}
+
+// Server-rendered purchase facts for crawlers that do not run the storefront
+// bundle. Deliberately no prices or product table in the loading view (prices
+// live on the standalone /pricing page); only commitments the store already
+// states elsewhere are repeated.
+function homeStartupFacts(subscription: boolean, topUp: boolean) {
+  const facts = [
+    '人民币标价，支付宝付款，最终金额以结算页为准。',
+    topUp && '自有账号充值：付款后在原订单提交该账号的完整 Session，不需要账号密码或短信验证码，多数订单 3 分钟内完成。',
+    subscription && subscriptionWarranty,
+    '可开增值税普通发票，从原订单联系客服申请。',
+    '本站是独立第三方服务商，与 OpenAI 没有授权、代理或合作关系。',
+  ].filter((fact): fact is string => Boolean(fact))
+  return `<section class="storefront-startup-facts" aria-labelledby="storefront-startup-facts-title">
+      <h2 id="storefront-startup-facts-title">购买须知</h2>
+      <ul>${facts.map(fact => `<li>${escape(fact)}</li>`).join('')}</ul>
+    </section>`
 }
 
 const productStartupCopy: Record<string, { title?: string; summary?: string; guide: string; guideTitle: string }> = {
@@ -287,7 +337,7 @@ const productStartupCopy: Record<string, { title?: string; summary?: string; gui
 function productStartupShell(brand: string, product: PublicProduct, checkoutEnabled: boolean) {
   const copy = productStartupCopy[product.path]
   if (!copy) return startupShell(brand)
-  const names = checkoutEnabled ? [...new Set(product.offers.filter(offer => offer.enabled).map(offer => offer.name))] : []
+  const names = checkoutEnabled ? [...new Set(product.offers.filter(offer => offer.enabled).map(offer => offerSearchName(offer)))] : []
   return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
     <p class="storefront-startup-brand">${escape(brand)}</p>
     <h1 class="storefront-startup-title" id="storefront-startup-title">${escape(copy.title ?? product.name)}</h1>
@@ -356,6 +406,8 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
   </div>`
 }
 
+export const mainHelpTitle = 'ChatGPT 代充帮助中心：付款、Session、到账与售后'
+export const mainHelpDescription = '购买 ChatGPT Plus / Pro 代充和 Codex 点数前后的常见问题：怎么选套餐，付款后怎么提交 Session，多久到账，怎样找回订单、申请发票，以及 30 天订阅质保的范围。'
 function helpCenter(query: string, base: string, blogHome?: string) {
   const normalize = (text: string) => text.normalize('NFKC').toLowerCase()
   const terms = normalize(query).split(/[\s,，、。？！?!：:]+/).filter(Boolean)
@@ -376,7 +428,7 @@ function helpCenter(query: string, base: string, blogHome?: string) {
   const result = count ? `找到 ${count} 个相关问题` : '没找到相关问题。试试「查单」「付款」或「Session」。'
   return `<div class="help-center">
     <div class="help-intro">
-      <h1>帮助中心</h1>
+      <h1>${base ? '帮助中心' : 'ChatGPT 代充帮助中心'}</h1>
       <form class="help-search" action="${base}/help/" method="get" data-help-search role="search">
         <label class="help-visually-hidden" for="help-search-input">搜索帮助</label>
         <input type="search" id="help-search-input" name="q" value="${escape(query)}" maxlength="120" autocomplete="off" placeholder="搜索问题，例如 Session 过期" aria-controls="help-topics">
@@ -423,7 +475,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const path = scope?.path ?? url.pathname
   const blog = scope ? null : blogLinks(env)
   if (path === '/robots.txt') {
-    const body = `User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /orders\nDisallow: /partner\nDisallow: /join\nDisallow: /r/\nDisallow: /s/\nDisallow: /__preview/\n\nSitemap: ${origin}/sitemap.xml\n`
+    const body = robotsText(origin)
     return secureResponse(request, new Response(request.method === 'HEAD' ? null : body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }))
   }
   if (path === '/llms.txt') {
@@ -471,13 +523,26 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     } else {
       const cached = cachedCatalog(env, origin)
       brand = cached?.platformBranding?.name ?? ''
+      if (!article && !brand) {
+        try {
+          const branding = await readOnlyDatabase(env.INTEREST_DB)
+            .prepare('SELECT name FROM platform_branding WHERE id=1')
+            .first<{ name: string }>()
+          brand = branding?.name ?? ''
+        } catch {
+          // Help stays readable when branding storage is unavailable.
+        }
+      }
       // The main-store help page remains available without loading a catalog.
       if (related) productHref = cached ? publicProducts(cached).find(product => product.path === related)?.path : `${related}?from=help`
     }
     const body = article ? helpArticle(article, base, productHref, blog?.guides.get(article.slug)) : helpCenter(query, base, blog?.home)
-    const title = article?.title ?? '帮助中心'
-    const structured = article && !scope ? structuredDataForHelpArticle(origin, brand, article) : undefined
-    return htmlResponse(request, document(brand ? title + ' · ' + brand : title, article?.answer ?? '商品选择、付款后操作、订单找回及售后说明。', origin + canonicalPath, body, brand, index, Boolean(article), base, structured), 200, index)
+    // The main-store help index carries a descriptive, search-facing title; partner copies keep the short one.
+    const title = article?.title ?? (scope ? '帮助中心' : mainHelpTitle)
+    const description = article?.answer ?? (scope ? '商品选择、付款后操作、订单找回及售后说明。' : mainHelpDescription)
+    const structured = scope ? undefined : article ? structuredDataForHelpArticle(origin, brand, article)
+      : { jsonLd: '', ogTags: og('website', origin + '/help/', brand ? title + ' · ' + brand : title, description, brand) }
+    return htmlResponse(request, document(brand ? title + ' · ' + brand : title, description, origin + canonicalPath, body, brand, index, Boolean(article), base, structured), 200, index)
   }
   if (normalized === pricingPath && path !== pricingPath) return secureResponse(request, new Response(null, { status: 308, headers: { Location: pricingPath + url.search, 'Cache-Control': 'no-store' } }))
   if (path === pricingPath) {

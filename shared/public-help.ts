@@ -28,11 +28,14 @@ export const supportedRegionsSource = {
 }
 const rechargeRequirement = '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或充值 Codex 点数，都需要该账号的完整 Session。'
 const separateDelivery = '购买 ChatGPT Plus 成品号、Muse 成品号或 Codex 接码，无需提供你已有账号的 Session。'
+// The subscription warranty on its own (no references to other products), for
+// places that must only mention listed services; the full text appends them.
+export const subscriptionWarranty = '标明支持质保的自有账号 ChatGPT Plus / Pro 充值套餐，从原订单显示充值成功时起享有 30 天订阅质保。期间因非用户原因导致订阅中断，可从原订单联系支持。封号、多人共享、反向代理、违规使用和主动拒付不在保障范围内。'
 export const purchaseGuidance = {
   progress: '原订单显示「连接你的账号」时，自有账号充值还需要该账号的完整 Session。显示「正在充值」时请等待处理，无需再次提交或付款。显示「充值已完成」后，到同一账号核对订阅或点数。',
   credentials: rechargeRequirement + '付款确认后，在原订单的「连接你的账号」提交。' + separateDelivery,
   region: '本站的付款方式不会改变 ChatGPT 的地区限制。中国大陆目前未列入 OpenAI 的支持地区，购买前请核对官方最新名单。',
-  warranty: '标明支持质保的自有账号 ChatGPT Plus / Pro 充值套餐，从原订单显示充值成功时起享有 30 天订阅质保。期间因非用户原因导致订阅中断，可从原订单联系支持。封号、多人共享、反向代理、违规使用和主动拒付不在保障范围内。成品号、Codex 点数和接码的售后范围见各自商品的购买须知。',
+  warranty: subscriptionWarranty + '成品号、Codex 点数和接码的售后范围见各自商品的购买须知。',
 }
 export const publicArticles: readonly PublicArticle[] = [
   {
