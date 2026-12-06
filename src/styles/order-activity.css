@@ -3,28 +3,33 @@
 #home .order-activity-slot:not(:empty) + .tiles > .hero { padding-block-start: clamp(28px, 4vw, 48px); }
 
 .order-activity {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  border-block-start: 1px solid var(--store-rule);
+  gap: 4px;
+  inline-size: min(100%, 17rem);
+  margin-inline: auto;
+  padding: 2px 4px 2px 14px;
+  border-radius: 14px;
+  background: var(--store-canvas);
   color: var(--store-ink);
   font-family: var(--store-type);
-  line-height: 1.45;
+  line-height: 1.35;
 }
 .order-activity-content {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
+  display: grid;
+  gap: 2px;
   min-width: 0;
   padding-block: 6px;
   overflow-wrap: anywhere;
+}
+.order-activity-product {
+  font-size: .9375rem;
+  font-weight: 600;
   animation: order-activity-in 150ms ease-out;
 }
-.order-activity-label { color: var(--store-muted); font-size: .8125rem; font-weight: 500; }
-.order-activity-message, .order-activity-product { font-size: 1rem; font-weight: 500; }
-.order-activity-product { font-weight: 600; }
+.order-activity-caption { color: var(--store-muted); font-size: .8125rem; }
 .order-activity button {
   flex: none;
   display: grid;
@@ -37,8 +42,7 @@
   color: var(--store-muted);
   cursor: pointer;
 }
-.order-activity button:hover { background: var(--store-canvas); color: var(--store-ink); }
+.order-activity button:hover { background: var(--store-paper); color: var(--store-ink); }
 .order-activity button:focus-visible { outline: 2px solid var(--store-focus); outline-offset: -2px; }
-@media (max-width: 760px) { .order-activity-product { flex-basis: 100%; } }
 @keyframes order-activity-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .order-activity-content { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .order-activity-product { animation: none; } }
