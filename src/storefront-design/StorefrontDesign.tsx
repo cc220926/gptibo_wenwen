@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { catalogSubscriptionPlans, subscriptionSaleStatus } from '@/lib/catalog-display'
 import { storefrontHref } from '@/lib/storefront-routing'
 import type { CatalogPlan } from '@/lib/api'
@@ -12,12 +13,14 @@ import type { SupportContacts } from '../../shared/support-contacts'
 import { startEffects, type DesignState } from './effects.js'
 import markup from './storefront.html?raw'
 import css from './storefront.css?raw'
+import orderActivityCss from '@/styles/order-activity.css?raw'
 
 type Props = {
   detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean; checkoutEnabled: boolean
   name: string; branding?: Partial<StoreBranding> | null; contacts?: SupportContacts; completed?: number; blog?: string
   partner: boolean; productOrder: readonly string[]; helpHref?: string
   announcement?: AnnouncementSettings | null
+  homeActivity?: ReactNode
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
 }
 
@@ -300,6 +303,11 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
 export function StorefrontDesign(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const active = useRef<ReturnType<typeof startEffects> | null>(null)
+  const [activitySlot] = useState(() => {
+    const slot = document.createElement('div')
+    slot.className = 'wrap order-activity-slot'
+    return slot
+  })
   const prices = Object.fromEntries(props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted && !props.hidden.includes('chatgpt')).map(p => [p.id, money(p.price_cents)]))
   const state = { ...props, prices, wechat: props.contacts?.wechat ?? '' }
   const latest = useRef({ props, state })
@@ -307,7 +315,7 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = css
+    style.textContent = css + '\n' + orderActivityCss
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'
     // Only the checked-in template is parsed as markup. Store values are bound as text.
@@ -321,16 +329,19 @@ export function StorefrontDesign(props: Props) {
     }
     surface.append(template.content)
     root.replaceChildren(style, surface)
+    surface.querySelector('#home .chiclets')?.after(activitySlot)
     bindLinks(root, latest.current.props)
     renderData(root, latest.current.props, latest.current.state)
     active.current = startEffects(root, () => latest.current.state)
     return () => { active.current?.dispose(); active.current = null; root.replaceChildren() }
-  }, [])
+  }, [activitySlot])
   useLayoutEffect(() => {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
   }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder, props.announcement])
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
-  return <div ref={host} id="storefront-design" />
+  return <><div ref={host} id="storefront-design" />
+    {!props.detail && createPortal(props.homeActivity, activitySlot)}
+  </>
 }

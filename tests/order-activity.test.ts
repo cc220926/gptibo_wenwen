@@ -6,6 +6,7 @@ import { customerFixture } from './customer-fixture.ts'
 
 const path = '/api/order-activity'
 const minute = 60_000
+const entry = (minutesAgo: number, product = 'ChatGPT Plus') => ({ minutesAgo, product })
 
 async function setup() {
   const fixture = await customerFixture()
@@ -14,9 +15,9 @@ async function setup() {
   const insert = fixture.db.prepare(`INSERT INTO orders
     (id,owner_hash,idempotency_key,plan,plan_name,price_cents,mode,payment_status,status,created_at,updated_at,
     last_event_id,customer_email,partner_id,is_test,refunded_cents,refund_hold)
-    VALUES (?,'private-owner',?,'plus','Plus',13900,?,?,?,?,?,'private-event','buyer@example.invalid',?,?,?,?)`)
-  function seed(id: string, createdAt: number, options: { mode?: string; payment?: string; status?: string; partner?: string; test?: number; refunded?: number; hold?: number } = {}) {
-    insert.run(id, id, options.mode ?? 'live', options.payment ?? 'paid', options.status ?? 'success', createdAt, now,
+    VALUES (?,'private-owner',?,?,?,13900,?,?,?,?,?,'private-event','buyer@example.invalid',?,?,?,?)`)
+  function seed(id: string, createdAt: number, options: { plan?: string; planName?: string; mode?: string; payment?: string; status?: string; partner?: string; test?: number; refunded?: number; hold?: number } = {}) {
+    insert.run(id, id, options.plan ?? 'plus', options.planName ?? 'Plus', options.mode ?? 'live', options.payment ?? 'paid', options.status ?? 'success', createdAt, now,
       options.partner ?? null, options.test ?? 0, options.refunded ?? 0, options.hold ?? 0)
   }
   const read = async (partner?: string) => {
@@ -29,14 +30,15 @@ async function setup() {
   return { ...fixture, now, seed, read }
 }
 
-test('order activity returns only rounded times for eligible orders in the selected shop', async t => {
+test('order activity returns only product labels and rounded times for eligible orders in the selected shop', async t => {
   const s = await setup()
   t.after(() => s.db.close())
   const partner = await s.agent('partner shop')
   const other = await s.agent('other shop')
+  s.db.prepare("INSERT OR IGNORE INTO partner_prices(partner_id,plan,price_cents,cost_cents) VALUES (?,'plus',13900,12000)").run(partner.id)
   t.mock.method(Date, 'now', () => s.now)
   s.seed('direct-recent', s.now - minute - 123, { status: 'session' })
-  s.seed('direct-history', s.now - 8 * minute)
+  s.seed('direct-history', s.now - 8 * minute, { plan: 'codex-credits-500', planName: '500 点' })
   s.seed('partner-recent', s.now - minute / 2, { partner: partner.id })
   s.seed('partner-history', s.now - 12 * minute, { partner: partner.id })
   s.seed('demo', s.now, { mode: 'demo', payment: 'simulated' })
@@ -50,37 +52,54 @@ test('order activity returns only rounded times for eligible orders in the selec
   s.db.prepare(`INSERT INTO recharge_orders(order_id,account,product_code,collection_mode,create_body,updated_at,refunded_cents)
     VALUES ('upstream-refund','account','plus','platform_collect','{}',?,13900)`).run(s.now)
 
-  assert.deepEqual(await s.read(), { minutesAgo: [1, 8] })
-  assert.deepEqual(await s.read(partner.id.slice(0, 6)), { minutesAgo: [0, 12] })
-  assert.deepEqual(await s.read(other.id.slice(0, 6)), { minutesAgo: [] })
+  assert.deepEqual(await s.read(), { orders: [entry(1), entry(8, 'Codex 点数 500 点')] })
+  assert.deepEqual(await s.read(partner.id.slice(0, 6)), { orders: [entry(0), entry(12)] })
+  assert.deepEqual(await s.read(other.id.slice(0, 6)), { orders: [] })
   assert.equal((await s.request(path + '?partner=missing')).status, 404)
   s.db.prepare('UPDATE partners SET active=0 WHERE id=?').run(partner.id)
   assert.equal((await s.request(path + '?partner=' + partner.id.slice(0, 6))).status, 404)
+})
+
+test('order activity reads custom product names from the catalog and skips hidden products and delisted plans', async t => {
+  const s = await setup()
+  t.after(() => s.db.close())
+  t.mock.method(Date, 'now', () => s.now)
+  s.db.exec(`INSERT INTO service_products(id,name,category) VALUES ('custom-muse','Muse AI','account');
+    INSERT INTO catalog_plans(id,product_id,name,price_cents,updated_at,delivery_type) VALUES ('custom-muse-plan','custom-muse','基础版',13900,0,'manual');`)
+  s.seed('custom-history', s.now - 5 * minute, { plan: 'custom-muse-plan', planName: '基础版' })
+  s.seed('hidden-history', s.now - 7 * minute, { plan: 'gemini-pro-18m', planName: '18 个月会员' })
+  s.seed('delisted-history', s.now - 9 * minute, { plan: 'codex-credits-250', planName: '250 点' })
+  s.db.exec(`UPDATE platform_product_visibility SET hidden_product_ids='["gemini"]' WHERE id=1;
+    UPDATE catalog_plans SET delisted=1 WHERE id='codex-credits-250';`)
+
+  assert.deepEqual(await s.read(), { orders: [entry(5, 'Muse AI 基础版')] })
+  s.db.exec("UPDATE service_products SET hidden=1 WHERE id='custom-muse'")
+  assert.deepEqual(await s.read(), { orders: [] })
 })
 
 test('order activity is bounded, read only, and empty in test mode or with no orders', async t => {
   const s = await setup()
   t.after(() => s.db.close())
   t.mock.method(Date, 'now', () => s.now)
-  assert.deepEqual(await s.read(), { minutesAgo: [] })
+  assert.deepEqual(await s.read(), { orders: [] })
   for (let i = 0; i < ORDER_ACTIVITY_LIMIT + 2; i++) s.seed(`paid-${i}`, s.now - i * minute)
-  assert.deepEqual(await s.read(), { minutesAgo: Array.from({ length: ORDER_ACTIVITY_LIMIT }, (_, i) => i) })
+  assert.deepEqual(await s.read(), { orders: Array.from({ length: ORDER_ACTIVITY_LIMIT }, (_, i) => entry(i)) })
   assert.equal((await s.request(path, {})).status, 405)
   s.env.ORDER_TESTING_ENABLED = 'true'
-  assert.deepEqual(await s.read(), { minutesAgo: [] })
+  assert.deepEqual(await s.read(), { orders: [] })
   s.env.ORDER_TESTING_ENABLED = 'false'
   t.mock.method(s.env.INTEREST_DB, 'prepare', () => { throw new Error('database unavailable') })
   assert.equal((await s.request(path)).status, 503)
 })
 
 test('storefront prioritizes recent orders and loops newest history first with fixed copy', () => {
-  const recent = selectOrderActivity({ minutesAgo: [1, 8, 10] }, 1)
-  assert.deepEqual(recent, { minutesAgo: 1, historical: false, nextIndex: 0 })
+  const recent = selectOrderActivity({ orders: [entry(1), entry(8), entry(10)] }, 1)
+  assert.deepEqual(recent, { ...entry(1), historical: false, nextIndex: 0 })
   assert.equal(orderActivityMessage(recent!, 'zh-CN'), '一分钟前有人下单')
-  const justNow = selectOrderActivity({ minutesAgo: [0, 8, 10] }, 1)!
+  const justNow = selectOrderActivity({ orders: [entry(0), entry(8), entry(10)] }, 1)!
   assert.equal(orderActivityMessage(justNow, 'zh-CN'), '刚刚有人下单')
   assert.equal(orderActivityMessage(justNow, 'en'), 'Someone just placed an order')
-  const historicalData = { minutesAgo: [2, 121, 2880] }
+  const historicalData = { orders: [entry(2), entry(121, 'Codex 点数 500 点'), entry(2880, 'Muse AI 基础版')] }
   let index = recent!.nextIndex
   const displayed = Array.from({ length: 4 }, () => {
     const notice = selectOrderActivity(historicalData, index)!
@@ -88,11 +107,11 @@ test('storefront prioritizes recent orders and loops newest history first with f
     assert.equal(orderActivityMessage(notice, 'zh-CN'), '一分钟前有人下单')
     assert.equal(orderActivityMessage(notice, 'en'), 'Someone placed an order one minute ago')
     index = notice.nextIndex
-    return notice.minutesAgo
+    return notice.product
   })
-  assert.deepEqual(displayed, [2, 121, 2880, 2])
-  assert.equal(selectOrderActivity({ minutesAgo: [120] }, 0)?.nextIndex, 0)
-  for (const invalid of [null, {}, { minutesAgo: [] }, { minutesAgo: [1, 0] }, { minutesAgo: [-1] }, { minutesAgo: ['1'] }]) {
+  assert.deepEqual(displayed, ['ChatGPT Plus', 'Codex 点数 500 点', 'Muse AI 基础版', 'ChatGPT Plus'])
+  assert.equal(selectOrderActivity({ orders: [entry(120)] }, 0)?.nextIndex, 0)
+  for (const invalid of [null, {}, { orders: [] }, { orders: [entry(1), entry(0)] }, { orders: [entry(-1)] }, { orders: [entry(1, '')] }, { orders: [{ minutesAgo: 2 }] }]) {
     assert.equal(selectOrderActivity(invalid, 0), null)
   }
 })

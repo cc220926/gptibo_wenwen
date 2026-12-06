@@ -169,31 +169,6 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const presenceOthers = useCheckoutPresence(presenceEnabled, checkingOut, partnerSlug)
   const storefrontDialogOpen = purchaseNoticeOpen || checkoutOpen || recoveryOpen || helpOpen || supportOpen ||
     noticeOpen || catalogOpen || Boolean(interest)
-  const orderActivityEnabled = store.catalogReady && store.checkoutEnabled && !store.testingEnabled &&
-    !store.shopUnavailable && !storefrontDialogOpen &&
-    (page === 'store' || Boolean(serviceProductId) || (isDetail && !productHidden))
-  useLayoutEffect(() => {
-    if (!orderActivityEnabled || page === 'store') return
-    const bar = design
-      ? document.getElementById('storefront-design')?.shadowRoot?.querySelector<HTMLElement>('.bag')
-      : document.querySelector<HTMLElement>('.mobile-purchase-bar, .service-mobile-purchase')
-    if (!bar) return
-    const property = '--order-activity-purchase-bar'
-    const update = () => {
-      const height = bar.inert ? 0 : Math.ceil(bar.getBoundingClientRect().height)
-      document.body.style.setProperty(property, `${height}px`)
-    }
-    const size = new ResizeObserver(update)
-    const visibility = new MutationObserver(update)
-    size.observe(bar)
-    visibility.observe(bar, { attributes: true, attributeFilter: ['inert'] })
-    update()
-    return () => {
-      size.disconnect()
-      visibility.disconnect()
-      document.body.style.removeProperty(property)
-    }
-  }, [orderActivityEnabled, page, design, store.catalog])
   useEffect(() => {
     const bar = document.querySelector<HTMLElement>('.mobile-purchase-bar')
     if (!bar) return
@@ -297,6 +272,9 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const barMetric = platformBrand && !store.testingEnabled ? store.marketingMetric : null
   const barPresence = <CheckoutPresence others={presenceOthers} metric={barMetric} compact />
   if (store.shopUnavailable) return <main className="empty-orders page-width"><div className="brand footer-brand"><ShopBrand name={t('商店')} /></div><h1>{t('这间商店暂不可用')}</h1><p>{t('推广链接可能有误，或代理已暂停服务。已有订单仍可在平台查询。')}</p><div className="unavailable-shop-links"><a href="/">{t('返回平台商店')}<ArrowRight size={15} /></a><a href="/orders">{t('查询已有订单')}<ArrowRight size={15} /></a></div></main>
+  const homeActivity = page === 'store' && store.catalogReady && store.checkoutEnabled && !store.testingEnabled
+    ? <OrderActivity key={partnerSlug ?? 'platform'} partner={partnerSlug} />
+    : null
   const designAction = (action: string) => {
     if (action.startsWith('interest:')) {
       const item = UPCOMING_PRODUCTS.find(p => p.id === action.slice('interest:'.length))
@@ -324,14 +302,14 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     </div></header>
     {design ? <div id="main-content" tabIndex={-1}>
       {store.error && <div className="storage-warning" role="alert">{store.error} <Button onClick={() => void store.refresh()}>重试</Button></div>}
-      <StorefrontDesign detail={isDetail} partner={partnerShop} productOrder={store.productOrder} helpHref={helpHref} checkoutEnabled={store.checkoutEnabled} offers={store.catalog} hidden={store.hiddenProductIds} selected={isDetail ? plan.id : 'plus'} canBuy={store.ready && !store.busy && store.checkoutEnabled && plan.enabled && !productHidden} name={brandName} branding={branding} contacts={store.supportContacts} completed={platformBrand && !store.testingEnabled ? store.completedOrdersByProduct.chatgpt : undefined} blog={blogHref} announcement={mainDesignHome ? store.announcement : undefined} navigate={navigate} select={setSelected} buy={beginPurchase} action={designAction} />
+      <StorefrontDesign detail={isDetail} partner={partnerShop} productOrder={store.productOrder} helpHref={helpHref} checkoutEnabled={store.checkoutEnabled} offers={store.catalog} hidden={store.hiddenProductIds} selected={isDetail ? plan.id : 'plus'} canBuy={store.ready && !store.busy && store.checkoutEnabled && plan.enabled && !productHidden} name={brandName} branding={branding} contacts={store.supportContacts} completed={platformBrand && !store.testingEnabled ? store.completedOrdersByProduct.chatgpt : undefined} blog={blogHref} announcement={mainDesignHome ? store.announcement : undefined} homeActivity={homeActivity} navigate={navigate} select={setSelected} buy={beginPurchase} action={designAction} />
     </div> : <>
     <main id="main-content" tabIndex={-1}>
       {store.error && <div className="storage-warning" role="alert">{t(store.error)} <Button variant="ghost" onClick={() => void store.refresh()}>{t('重试')}</Button></div>}
       {page === 'store' ? <><section className="store-intro page-width reveal-in">
         <div><h1>{branding?.headline || t('找到适合你的服务。')}</h1><p>{description}</p></div>
         <div className="store-intro-support"><Button variant="ghost" onClick={() => navigate('orders')}><Clock3 size={15} />{t('继续我的订单')}<ArrowRight size={14} /></Button></div>
-        </section><HomeGuidance offers={store.catalog} helpHref={helpHref} onOrders={() => navigate('orders')} onSupport={openSupport} /><ProductCatalog checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={help} onOrders={() => navigate('orders')} onNavigate={navigate} onGeminiContact={platformBrand ? openGeminiSupport : undefined} onClaudeContact={platformBrand ? openClaudeSupport : undefined} /></> : serviceProductId ? <ServiceProductPage key={serviceProductId} productId={serviceProductId} offers={store.catalog} ready={store.catalogReady} busy={store.busy} checkoutEnabled={store.checkoutEnabled} onBuy={beginServicePurchase} onNavigate={navigate} onSupport={openSupport} /> : isDetail && productHidden ? <section className="empty-orders page-width"><h1>{t('该商品已下架')}</h1><p>{t('商店暂不销售此商品，已有订单可在「我的订单」中继续处理。')}</p><Button onClick={() => navigate('store')}>{t('返回商店')}</Button></section> : isDetail ? <>
+        </section><div className="page-width order-activity-slot">{homeActivity}</div><HomeGuidance offers={store.catalog} helpHref={helpHref} onOrders={() => navigate('orders')} onSupport={openSupport} /><ProductCatalog checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={help} onOrders={() => navigate('orders')} onNavigate={navigate} onGeminiContact={platformBrand ? openGeminiSupport : undefined} onClaudeContact={platformBrand ? openClaudeSupport : undefined} /></> : serviceProductId ? <ServiceProductPage key={serviceProductId} productId={serviceProductId} offers={store.catalog} ready={store.catalogReady} busy={store.busy} checkoutEnabled={store.checkoutEnabled} onBuy={beginServicePurchase} onNavigate={navigate} onSupport={openSupport} /> : isDetail && productHidden ? <section className="empty-orders page-width"><h1>{t('该商品已下架')}</h1><p>{t('商店暂不销售此商品，已有订单可在「我的订单」中继续处理。')}</p><Button onClick={() => navigate('store')}>{t('返回商店')}</Button></section> : isDetail ? <>
         <section className="detail-intro page-width reveal-in"><nav className="product-breadcrumb" aria-label="当前位置"><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('store') }}>全部商品</a><ChevronRight size={13} /><span aria-current="page">{product.name}</span></nav>{product.id === 'chatgpt' && <h1 className="sr-only">{product.name}</h1>}</section>
         {product.id === 'chatgpt' && showChatGPTActivity && <CustomerHistory key={partnerSlug} partner={partnerSlug} />}
         <PurchaseWorkspace marketingMetric={product.id === 'chatgpt' ? marketingMetric : null} presenceOthers={product.id === 'chatgpt' ? presenceOthers : null} product={product} plans={plans} plan={plan} selected={selected} store={store} setSelected={setSelected} beginPurchase={beginPurchase} help={help} onGuide={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'auto' })} />
@@ -372,7 +350,6 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
         onAction, onOrders: () => { changeCheckoutOpen(false); navigate('orders') } }}
     />
     <SupportContactsDialog polishedLayout open={supportOpen} onOpenChange={setSupportOpen} contacts={store.supportContacts} name={brandName} description={supportProduct === 'gemini' ? t('Gemini Pro 由人工交付，不支持站内下单。请联系客服确认套餐与交付方式。') : supportProduct === 'claude-api' ? t('Claude API 的套餐、价格与接入方式，请联系客服确认。') : undefined} error={store.error} onHelp={help} onRetry={() => void store.refresh(true)} />
-    <OrderActivity key={partnerSlug ?? 'platform'} enabled={orderActivityEnabled} partner={partnerSlug} />
     <StoreAnnouncement announcement={store.announcement} shop={partnerSlug ?? (platformBrand ? '@platform' : undefined)} page={isDetail ? page : page === 'store' ? 'store' : 'orders'} blocked={mainDesignHome || store.shopUnavailable || storefrontDialogOpen} />
     <Dialog open={noticeOpen} onOpenChange={setNoticeOpen}><DialogContent className="info-dialog motion-dialog"><DialogHeader><DialogTitle>{t('购买前，先了解。')}</DialogTitle><DialogDescription>{brandName} · {t('服务须知')}</DialogDescription></DialogHeader><ul className="notice-list"><li><Check />{t('选择所需服务，确认套餐、金额与适用范围。Pro 10× 支持新开与续费，Pro 25× 支持新开与自动充值。')}</li><li><ShieldCheck />{t('下单需填写可接收邮件的邮箱，付款与服务进度以订单记录为准。')}</li><li><Monitor />{t('订单可通过邮箱验证跨设备找回。遇到问题，请在原订单申请售后。')}</li></ul><Button onClick={() => setNoticeOpen(false)}>{t('了解了')}</Button></DialogContent></Dialog>
   </div>

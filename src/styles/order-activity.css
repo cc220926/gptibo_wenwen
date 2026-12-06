@@ -1,32 +1,44 @@
+.order-activity-slot:empty { display: none; }
+#home .chiclets:has(+ .order-activity-slot:not(:empty)) { padding-block-end: 12px; }
+#home .order-activity-slot:not(:empty) + .tiles > .hero { padding-block-start: clamp(28px, 4vw, 48px); }
+
 .order-activity {
-  position: fixed;
-  z-index: 24;
-  inset-inline-start: max(16px, env(safe-area-inset-left));
-  bottom: calc(max(var(--order-activity-purchase-bar, 0px), env(safe-area-inset-bottom, 0px)) + 16px);
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-inline-size: calc(100% - 32px);
-  padding: 7px 8px 7px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
-  font-size: 13px;
+  justify-content: space-between;
+  gap: 8px;
+  border-block-start: 1px solid var(--store-rule);
+  color: var(--store-ink);
+  font-family: var(--store-type);
   line-height: 1.45;
 }
-.order-activity > svg { flex-shrink: 0; }
-.order-activity small { display: block; color: var(--muted-foreground); font-size: 11px; }
+.order-activity-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+  animation: order-activity-in 150ms ease-out;
+}
+.order-activity-label { color: var(--store-muted); font-size: .8125rem; font-weight: 500; }
+.order-activity-message, .order-activity-product { font-size: 1rem; font-weight: 500; }
+.order-activity-product { font-weight: 600; }
 .order-activity button {
-  flex-shrink: 0;
+  flex: none;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  color: var(--muted-foreground);
+  width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--store-muted);
   cursor: pointer;
 }
-.order-activity button:hover { background: var(--muted); color: var(--foreground); }
-.order-activity button:focus-visible { outline: 2px solid var(--ring); }
+.order-activity button:hover { background: var(--store-canvas); color: var(--store-ink); }
+.order-activity button:focus-visible { outline: 2px solid var(--store-focus); outline-offset: -2px; }
+@media (max-width: 760px) { .order-activity-product { flex-basis: 100%; } }
+@keyframes order-activity-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .order-activity-content { animation: none; } }
