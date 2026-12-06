@@ -23,6 +23,7 @@ import { requireSecureTransport, secureResponse } from './security.ts'
 import { checkoutPresence, expireCheckoutPresence } from './checkout-presence.ts'
 import { customerHistory } from './customer-history.ts'
 import { orderActivity } from './order-activity.ts'
+import { chatgptSales } from './platform-marketing-metric.ts'
 const json = (value: unknown, status = 200) => Response.json(value, {
   status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(status === 429 ? { 'Retry-After': '60' } : {}) },
 })
@@ -110,6 +111,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (url.pathname === '/api/order-activity') {
       try { return await orderActivity(request, env) }
       catch (caught) { return error(caught instanceof ApiError ? caught.message : '订单动态暂不可用。', caught instanceof ApiError ? caught.status : 503) }
+    }
+    if (url.pathname === '/api/chatgpt-sales') {
+      try { return await chatgptSales(request, env) }
+      catch (caught) { return error(caught instanceof ApiError ? caught.message : '成交统计暂不可用。', caught instanceof ApiError ? caught.status : 503) }
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     if (url.pathname.startsWith('/api/admin/') || url.pathname.startsWith('/api/partner/') || url.pathname.startsWith('/api/orders') || url.pathname === '/api/catalog') return commerce(request, env)

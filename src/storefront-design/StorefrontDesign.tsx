@@ -21,6 +21,7 @@ type Props = {
   partner: boolean; productOrder: readonly string[]; helpHref?: string
   announcement?: AnnouncementSettings | null
   homeActivity?: ReactNode
+  salesCount?: number
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
 }
 
@@ -192,11 +193,9 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   if (count !== undefined && counter.dataset.count !== String(count)) {
     counter.dataset.count = String(count)
     counter.textContent = String(count)
-    one('[data-total]').textContent = String(count)
     one('.count').setAttribute('aria-label', '累计开通成功 ' + count + ' 单')
   }
   one('.trust-head').hidden = count === undefined
-  one('.buy-head .side').hidden = count === undefined
   one('.trust').hidden = props.partner && !chat
   for (const id of ['chatgpt','muse','codex']) {
     const visible = id === 'codex' ? product('codex-credits') || product('codex-sms') : product(id)
@@ -340,6 +339,11 @@ export function StorefrontDesign(props: Props) {
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
   }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder, props.announcement])
+  useLayoutEffect(() => {
+    const sales = host.current!.shadowRoot!.querySelector<HTMLElement>('[data-sales]')!
+    sales.hidden = props.salesCount === undefined
+    if (props.salesCount !== undefined) sales.querySelector('[data-sales-total]')!.textContent = props.salesCount.toLocaleString('zh-CN')
+  }, [props.salesCount])
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <><div ref={host} id="storefront-design" />
     {!props.detail && createPortal(props.homeActivity, activitySlot)}

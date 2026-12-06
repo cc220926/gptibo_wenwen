@@ -1,19 +1,54 @@
-import { ApiError, body, json, type Env } from './platform.ts'
+import { ApiError, body, json, type Database, type Env } from './platform.ts'
 import type { MarketingMetric } from '../shared/marketing-metric.ts'
 
 type Settings = MarketingMetric & { baseCount: number; newCompletedCount: number; automatic: boolean; autoCountSince: number | null; version: number }
 
-async function completedSince(env: Env, since: number | null): Promise<number> {
-  if (since === null) return 0
-  const row = await env.INTEREST_DB.prepare(`SELECT COUNT(*) total FROM orders o
+const paidChatgptOrders = `FROM orders o
     JOIN catalog_plans p ON p.id=o.plan
     LEFT JOIN recharge_orders r ON r.order_id=o.id
-    WHERE o.created_at>? AND o.mode='live' AND o.is_test=0 AND o.partner_id IS NULL
-      AND p.product_id='chatgpt' AND o.payment_status='paid' AND o.status='success'
+    WHERE o.mode='live' AND o.is_test=0 AND o.partner_id IS NULL
+      AND p.product_id='chatgpt' AND o.payment_status='paid'
       AND o.refund_hold=0 AND o.refunded_cents<o.price_cents
-      AND (r.order_id IS NULL OR (r.financial_hold=0 AND r.refunded_cents<o.price_cents))`)
+      AND (r.order_id IS NULL OR (r.financial_hold=0 AND r.refunded_cents<o.price_cents))`
+
+async function completedSince(env: Env, since: number | null): Promise<number> {
+  if (since === null) return 0
+  const row = await env.INTEREST_DB.prepare(`SELECT COUNT(*) total ${paidChatgptOrders} AND o.status='success' AND o.created_at>?`)
     .bind(since).first<{ total: number }>()
   return row?.total ?? 0
+}
+
+const paidCounts = new WeakMap<Database, { expiresAt: number; pending: Promise<number> }>()
+
+function chatgptPaidCount(db: Database) {
+  const cached = paidCounts.get(db)
+  if (cached && cached.expiresAt > Date.now()) return cached.pending
+
+  const entry = {
+    expiresAt: Infinity,
+    pending: db.prepare(`SELECT COUNT(*) total ${paidChatgptOrders} AND o.status<>'cancelled'`).first<{ total: number }>().then(row => {
+      if (!row || !Number.isSafeInteger(row.total) || row.total < 0) throw new ApiError('成交统计暂不可用。', 503)
+      entry.expiresAt = Date.now() + 60_000
+      return row.total
+    }).catch(error => {
+      paidCounts.delete(db)
+      throw error
+    }),
+  }
+  paidCounts.set(db, entry)
+  return entry.pending
+}
+
+export async function chatgptSales(request: Request, env: Env) {
+  if (request.method !== 'GET') throw new ApiError('请求方式不支持。', 405)
+  if (env.ORDER_TESTING_ENABLED === 'true') return json({ total: null })
+  const db = env.INTEREST_DB
+  const row = await db.prepare(`SELECT display_count FROM platform_marketing_metric
+    WHERE id=1 AND enabled=1 AND NOT EXISTS (
+      SELECT 1 FROM platform_product_visibility v,json_each(v.hidden_product_ids) h WHERE v.id=1 AND h.value='chatgpt'
+    )`).first<{ display_count: number }>()
+  if (!row) return json({ total: null })
+  return json({ total: row.display_count + await chatgptPaidCount(db) })
 }
 
 export async function platformMarketingMetric(env: Env): Promise<Settings> {

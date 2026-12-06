@@ -347,7 +347,8 @@ dialog.shot p { margin: 12px 4px 16px; font-size: 14px; color: var(--ink-2); tex
 .buy-head { padding: 40px 0 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
 .buy-head h1 { margin: 0; font-size: 48px; line-height: 1.08; font-weight: 600; }
 .buy-head p { margin: 8px 0 0; font-size: 17px; color: var(--ink-2); }
-.buy-head .side { font-size: 14px; text-align: right; }
+.buy-head .side:not([hidden]) { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 8px; color: var(--ink-2); font-size: .875rem; line-height: 1.35; }
+.buy-head .side b { color: var(--ink); font-size: 1.375rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .buy { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 56px; padding: 40px 0 70px; align-items: start; }
 .gallery { position: sticky; top: calc(var(--store-header-height, 54px) + 64px); background: var(--mist); border-radius: 18px; height: 560px; display: grid; place-items: center; perspective: 1400px; overflow: hidden; }
 .gallery .card { position: relative; left: auto; top: auto; margin: 0; transform: rotateX(6deg) rotateZ(-3deg); transition: background .5s, color .5s; }
@@ -479,7 +480,9 @@ dialog.shot p { margin: 12px 4px 16px; font-size: 14px; color: var(--ink-2); tex
   .section h2, .steps-sec h2, .faq-sec h2 { font-size: 28px; line-height: 1.14; }
   .why { flex-basis: 270px; }
   .buy-head h1 { font-size: 32px; }
-  .buy-head .side { text-align: left; }
+  .buy-head:has(.side:not([hidden])) { gap: 10px; }
+  .buy-head .side:not([hidden]) { flex-basis: 100%; gap: 4px 6px; font-size: .8125rem; }
+  .buy-head .side b { font-size: 1rem; }
   .steps { grid-template-columns: 1fr; }
   .faq summary { font-size: 17px; }
   .faq details p { font-size: 15px; }

@@ -89,6 +89,8 @@ html:has(.store-polished) { scroll-padding-top: calc(var(--store-header-height, 
 .store-polished :is(.detail-intro, .service-product-detail) { padding-top: clamp(16px, 3.6vw, 36px); }
 .store-polished .product-breadcrumb { min-height: 44px; font-size: 14px; }
 .store-polished .product-breadcrumb a { display: inline-flex; align-items: center; min-height: 44px; color: var(--store-blue); }
+.store-polished .chatgpt-sales-count { margin: 4px 0 0; color: var(--store-muted); font-size: .875rem; }
+.store-polished .chatgpt-sales-count strong { color: var(--store-ink); font-weight: 650; font-variant-numeric: tabular-nums; }
 .store-polished :is(.purchase-workspace, .service-product-detail .service-product-layout) {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(290px, 1fr);

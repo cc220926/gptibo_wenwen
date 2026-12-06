@@ -88,3 +88,59 @@ test('public catalogs share platform metric settings, disabled by default', asyn
   assert.deepEqual((await (await s.request('/api/catalog')).json()).marketingMetric, { enabled: true, displayText: '活动展示数：{count}', displayCount: 12 })
   assert.deepEqual(await catalog(slug), await catalog())
 })
+
+test('ChatGPT detail sales add the raw admin base to all qualifying paid platform orders', async t => {
+  const s = await customerFixture(); t.after(() => s.db.close())
+  const path = '/api/chatgpt-sales'
+  const partner = await s.agent('partner shop')
+  const now = Date.now()
+  let clock = now
+  t.mock.method(Date, 'now', () => clock)
+  s.env.ORDER_TESTING_ENABLED = 'false'
+  const read = async () => {
+    const response = await s.request(path)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('Cache-Control'), 'no-store')
+    return response.json()
+  }
+  assert.deepEqual(await read(), { total: null })
+  const seed = (id: string, options: { createdAt?: number; plan?: string; mode?: string; payment?: string; status?: string; refund?: number; hold?: number; test?: number; partnerId?: string } = {}) =>
+    s.db.prepare(`INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,mode,payment_status,status,created_at,updated_at,last_event_id,refunded_cents,refund_hold,is_test,partner_id)
+      VALUES (?,?,?,?,?,13900,?,?,?,?,?,?,?,?,?,?)`).run(id, 'owner', id, options.plan ?? 'plus', 'Plus', options.mode ?? 'live', options.payment ?? 'paid', options.status ?? 'success', options.createdAt ?? now + 1, now + 1, id, options.refund ?? 0, options.hold ?? 0, options.test ?? 0, options.partnerId ?? null)
+  seed('before-auto', { createdAt: now - 1 })
+  seed('paid-waiting', { status: 'session' })
+  seed('paid-partial', { refund: 1000 })
+  seed('upstream-partial')
+  seed('upstream-full')
+  seed('upstream-hold')
+  seed('unpaid', { payment: 'unpaid', status: 'pending' })
+  seed('cancelled', { status: 'cancelled' })
+  seed('local-full', { refund: 13900 })
+  seed('refund-hold', { hold: 1 })
+  seed('test', { test: 1 })
+  seed('demo', { mode: 'demo', payment: 'simulated' })
+  seed('other-product', { plan: 'codex-credits-500' })
+  seed('partner', { partnerId: partner.id })
+  const upstream = s.db.prepare(`INSERT INTO recharge_orders(order_id,account,product_code,collection_mode,create_body,updated_at,refunded_cents,financial_hold)
+    VALUES (?,'fixture','plus','platform_collect','{}',?,?,?)`)
+  upstream.run('upstream-partial', now, 1000, 0)
+  upstream.run('upstream-full', now, 13900, 0)
+  upstream.run('upstream-hold', now, 0, 1)
+
+  s.db.prepare('UPDATE platform_marketing_metric SET enabled=1,display_count=476,auto_count_since=? WHERE id=1').run(now)
+  assert.deepEqual(await read(), { total: 480 })
+  s.db.exec('UPDATE platform_marketing_metric SET display_count=500,auto_count_since=NULL WHERE id=1')
+  assert.deepEqual(await read(), { total: 504 })
+  seed('new-capture')
+  assert.deepEqual(await read(), { total: 504 })
+  clock += 60_000
+  assert.deepEqual(await read(), { total: 505 })
+  s.db.exec(`UPDATE platform_product_visibility SET hidden_product_ids='["chatgpt"]' WHERE id=1`)
+  assert.deepEqual(await read(), { total: null })
+  s.env.ORDER_TESTING_ENABLED = 'true'
+  t.mock.method(s.env.INTEREST_DB, 'prepare', () => { throw new Error('Database unavailable') })
+  assert.deepEqual(await read(), { total: null })
+  s.env.ORDER_TESTING_ENABLED = 'false'
+  assert.equal((await s.request(path)).status, 503)
+  assert.equal((await s.request(path, {})).status, 405)
+})
