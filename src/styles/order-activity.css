@@ -1,48 +1,73 @@
+/* Order activity: one quiet line under the brand shortcuts. */
 .order-activity-slot:empty { display: none; }
-#home .chiclets:has(+ .order-activity-slot:not(:empty)) { padding-block-end: 12px; }
+#home .chiclets:has(+ .order-activity-slot:not(:empty)) { padding-block-end: 10px; }
 #home .order-activity-slot:not(:empty) + .tiles > .hero { padding-block-start: clamp(28px, 4vw, 48px); }
 
 .order-activity {
-  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  inline-size: min(100%, 17rem);
+  justify-content: center;
+  gap: 2px;
+  max-inline-size: 100%;
+  min-block-size: 44px;
   margin-inline: auto;
-  padding: 2px 4px 2px 14px;
-  border-radius: 14px;
-  background: var(--store-canvas);
   color: var(--store-ink);
   font-family: var(--store-type);
-  line-height: 1.35;
+  font-size: .875rem;
+  line-height: 1.4;
 }
-.order-activity-content {
+.order-activity-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-inline-size: 0;
+  margin: 0;
+  animation: order-activity-in 220ms ease-out;
+}
+.order-activity-mark {
+  flex: none;
   display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding-block: 6px;
-  overflow-wrap: anywhere;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 7px;
+  background: var(--store-canvas);
+  color: var(--store-ink);
 }
-.order-activity-product {
-  font-size: .9375rem;
-  font-weight: 600;
-  animation: order-activity-in 150ms ease-out;
+.order-activity-mark > * { inline-size: 14px; block-size: 14px; }
+.order-activity-logo {
+  display: block;
+  background: currentColor;
+  mask: center / contain no-repeat;
+  -webkit-mask: center / contain no-repeat;
 }
-.order-activity-caption { color: var(--store-muted); font-size: .8125rem; }
+.order-activity-mark[data-brand="chatgpt"], .order-activity-mark[data-brand="x-premium"] { background: #000; color: #fff; }
+.order-activity-mark[data-brand="x-premium"] svg { fill: currentColor; }
+.order-activity-mark[data-brand="codex"], .order-activity-mark[data-brand="grok"] { background: #1d1d1f; color: #fff; }
+.order-activity-mark[data-brand="claude"] { background: #f4ebe3; color: #c15f3c; }
+.order-activity-mark[data-brand="muse"] { background: #e9efff; color: #2f5bea; }
+.order-activity-mark[data-brand="gemini"] { background: #f2f0fc; }
+.order-activity-mark[data-brand="gmail"] { background: #fdecea; color: #d93025; }
+.order-activity-mark[data-brand="duolingo"] { background: #58cc02; color: #fff; }
+.order-activity-product { font-weight: 600; overflow-wrap: anywhere; }
+.order-activity-time { color: var(--store-muted); white-space: nowrap; }
 .order-activity button {
   flex: none;
   display: grid;
   place-items: center;
-  width: 44px;
-  min-height: 44px;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline-end: -10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 50%;
   background: transparent;
   color: var(--store-muted);
   cursor: pointer;
 }
-.order-activity button:hover { background: var(--store-paper); color: var(--store-ink); }
-.order-activity button:focus-visible { outline: 2px solid var(--store-focus); outline-offset: -2px; }
-@keyframes order-activity-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .order-activity-product { animation: none; } }
+.order-activity button:hover { color: var(--store-ink); }
+.order-activity button:focus-visible { outline: 2px solid var(--store-focus); outline-offset: -6px; }
+@keyframes order-activity-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .order-activity-line { animation: none; } }
