@@ -1,4 +1,5 @@
 import { ORDER_ACTIVITY_LIMIT, ORDER_ACTIVITY_RECENT_MINUTES } from '../../shared/order-activity.ts'
+import type { StorefrontLocale } from './storefront-locale.ts'
 
 export function selectOrderActivity(data: unknown, historyIndex: number) {
   if (!data || typeof data !== 'object' || !('minutesAgo' in data)) return null
@@ -13,10 +14,8 @@ export function selectOrderActivity(data: unknown, historyIndex: number) {
   return { minutesAgo: ages[index] as number, historical: true, nextIndex: (index + 1) % ages.length }
 }
 
-export function orderActivityTime(minutesAgo: number, locale: string) {
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-  if (minutesAgo === 0) return locale === 'en' ? 'Just now' : '刚刚'
-  if (minutesAgo < 60) return relative.format(-minutesAgo, 'minute')
-  if (minutesAgo < 1440) return relative.format(-Math.floor(minutesAgo / 60), 'hour')
-  return relative.format(-Math.floor(minutesAgo / 1440), 'day')
+export function orderActivityMessage(activity: { minutesAgo: number; historical: boolean }, locale: StorefrontLocale) {
+  const english = locale === 'en'
+  if (!activity.historical && activity.minutesAgo === 0) return english ? 'Someone just placed an order' : '刚刚有人下单'
+  return english ? 'Someone placed an order one minute ago' : '一分钟前有人下单'
 }

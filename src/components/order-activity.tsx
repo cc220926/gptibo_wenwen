@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ShoppingBag, X } from 'lucide-react'
-import { orderActivityTime, selectOrderActivity } from '@/lib/order-activity'
+import { orderActivityMessage, selectOrderActivity } from '@/lib/order-activity'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import { visiblePolling } from '@/lib/visible-polling'
 import '@/styles/order-activity.css'
@@ -48,12 +48,11 @@ export function OrderActivity({ enabled, partner }: { enabled: boolean; partner?
 
   if (!enabled || dismissed || !notice) return null
   const english = locale === 'en'
-  const time = orderActivityTime(notice.minutesAgo, locale)
   const dismissLabel = english ? 'Dismiss order activity' : '关闭订单动态'
   return <aside className="order-activity" aria-label={english ? 'Order activity' : '订单动态'}>
     <ShoppingBag size={17} aria-hidden="true" />
     <span>{notice.historical && <small>{english ? 'Past order' : '历史订单'}</small>}
-      {english ? (notice.minutesAgo === 0 ? 'Someone just placed an order' : `Someone placed an order ${time}`) : `${time}有人下单`}
+      {orderActivityMessage(notice, locale)}
     </span>
     <button ref={close} type="button" aria-label={dismissLabel} title={dismissLabel}
       onFocus={() => clearTimeout(timer.current)}

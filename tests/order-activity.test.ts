@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { orderActivityTime, selectOrderActivity } from '../src/lib/order-activity.ts'
+import { orderActivityMessage, selectOrderActivity } from '../src/lib/order-activity.ts'
 import { ORDER_ACTIVITY_LIMIT } from '../shared/order-activity.ts'
 import { customerFixture } from './customer-fixture.ts'
 
@@ -73,23 +73,25 @@ test('order activity is bounded, read only, and empty in test mode or with no or
   assert.equal((await s.request(path)).status, 503)
 })
 
-test('storefront prioritizes recent orders and loops history using the actual ages', () => {
+test('storefront prioritizes recent orders and loops newest history first with fixed copy', () => {
   const recent = selectOrderActivity({ minutesAgo: [1, 8, 10] }, 1)
   assert.deepEqual(recent, { minutesAgo: 1, historical: false, nextIndex: 0 })
-  assert.equal(orderActivityTime(recent!.minutesAgo, 'zh-CN'), '1分钟前')
-  assert.equal(orderActivityTime(0, 'zh-CN'), '刚刚')
-  const historicalData = { minutesAgo: [2, 8, 10] }
+  assert.equal(orderActivityMessage(recent!, 'zh-CN'), '一分钟前有人下单')
+  const justNow = selectOrderActivity({ minutesAgo: [0, 8, 10] }, 1)!
+  assert.equal(orderActivityMessage(justNow, 'zh-CN'), '刚刚有人下单')
+  assert.equal(orderActivityMessage(justNow, 'en'), 'Someone just placed an order')
+  const historicalData = { minutesAgo: [2, 121, 2880] }
   let index = recent!.nextIndex
-  const displayed = [2, 8, 10, 2].map(() => {
+  const displayed = Array.from({ length: 4 }, () => {
     const notice = selectOrderActivity(historicalData, index)!
     assert.equal(notice.historical, true)
+    assert.equal(orderActivityMessage(notice, 'zh-CN'), '一分钟前有人下单')
+    assert.equal(orderActivityMessage(notice, 'en'), 'Someone placed an order one minute ago')
     index = notice.nextIndex
     return notice.minutesAgo
   })
-  assert.deepEqual(displayed, [2, 8, 10, 2])
+  assert.deepEqual(displayed, [2, 121, 2880, 2])
   assert.equal(selectOrderActivity({ minutesAgo: [120] }, 0)?.nextIndex, 0)
-  assert.equal(orderActivityTime(121, 'zh-CN'), '2小时前')
-  assert.equal(orderActivityTime(2880, 'en'), '2 days ago')
   for (const invalid of [null, {}, { minutesAgo: [] }, { minutesAgo: [1, 0] }, { minutesAgo: [-1] }, { minutesAgo: ['1'] }]) {
     assert.equal(selectOrderActivity(invalid, 0), null)
   }
