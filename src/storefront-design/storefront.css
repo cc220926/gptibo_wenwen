@@ -117,7 +117,11 @@ svg { display: block; }
 .plan-stage { position: relative; height: 380px; margin: 34px auto 0; max-width: 760px; perspective: 1400px; }
 .card { position: absolute; left: 50%; top: 38px; width: 420px; height: 264px; margin-left: -210px; border-radius: 26px; text-align: left; padding: 30px 32px; color: #10231a; box-shadow: 0 30px 60px -24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.7); transform-style: preserve-3d; }
 .card .c-brand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; opacity: .75; }
-.card .c-brand svg { width: 18px; height: 18px; }
+.card .c-brand::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: url('/brands/openai.svg') center / contain no-repeat;
+  mask: url('/brands/openai.svg') center / contain no-repeat;
+}
 .card .c-name { margin-top: 18px; font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -.03em; }
 .card .c-price { position: absolute; right: 32px; bottom: 28px; font-size: 40px; font-weight: 600; letter-spacing: -.02em; }
 .card .c-price small { font-size: 17px; font-weight: 500; opacity: .7; margin-left: 2px; }

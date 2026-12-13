@@ -13,9 +13,10 @@ import type { StoreBranding } from '../../shared/store-branding'
 import type { SupportContacts } from '../../shared/support-contacts'
 import { startEffects, type DesignState } from './effects.js'
 import markup from './storefront.html?raw'
-import css from './storefront.css?raw'
-import orderActivityCss from '@/styles/order-activity.css?raw'
-import appleIdCss from '@/styles/apple-id-card.css?raw'
+import css from './storefront.css?inline'
+import mainShopCss from './main-shop.css?inline'
+import orderActivityCss from '@/styles/order-activity.css?inline'
+import appleIdCss from '@/styles/apple-id-card.css?inline'
 
 type Props = {
   detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean; checkoutEnabled: boolean
@@ -210,11 +211,16 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const plus = tiers[0]
   const pro = tiers.slice(1).filter(p => p.enabled && p.price !== null)
   const status = subscriptionSaleStatus(props.checkoutEnabled, tiers.some(p => p.enabled))
-  one('#chatgpt .ctas .pill').textContent = status ? '查看套餐' : '购买'
-  one('#chatgpt .fine').textContent = status || [
+  one('#chatgpt .ctas .pill').textContent = status ? '查看套餐' : props.partner ? '购买' : '选择套餐'
+  const priceSummary = [
     plus.enabled ? 'Plus ' + state.prices.plus + ' / 月' : '',
     pro.length ? 'Pro ' + money(Math.min(...pro.map(p => p.price!)) * 100) + ' / 月起' : '',
-  ].filter(Boolean).join('，') + '。开通进度可在订单中查看。'
+  ].filter(Boolean)
+  const summary = one('#chatgpt .fine')
+  summary.toggleAttribute('data-prices', !status)
+  summary.textContent = status || (props.partner
+    ? priceSummary.join('，') + '。开通进度可在订单中查看。'
+    : priceSummary.join('  ·  '))
   if (props.partner) one('.plan-stage').classList.toggle('single-plan', subscriptionOffers.length === 1)
   for (const tier of tiers) {
     const price = state.prices[tier.id] ?? '—'
@@ -223,7 +229,9 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const input = one<HTMLInputElement>('input[name=plan][value="' + tier.id + '"]')
     input.disabled = !tier.enabled
     const option = input.closest('label')!
-    const galleryPrice = one('[data-plan="' + tier.id + '"] .c-price')
+    const pass = one('[data-plan="' + tier.id + '"]')
+    pass.toggleAttribute('data-unavailable', Boolean(tierStatus))
+    const galleryPrice = pass.querySelector('.c-price')!
     galleryPrice.firstChild!.textContent = price
     galleryPrice.querySelector('small')!.textContent = period
     option.querySelector('.p')!.firstChild!.textContent = price
@@ -234,7 +242,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
       const missing = !Object.hasOwn(state.prices, tier.id)
       option.hidden = missing
       shortcut.hidden = missing
-      one('.hero .card[data-plan="' + tier.id + '"]').hidden = missing
+      pass.hidden = missing
     }
   }
   for (const button of all<HTMLButtonElement>('[data-buy]')) button.disabled = !props.canBuy
@@ -318,7 +326,7 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = [css, orderActivityCss, appleIdCss].join('\n')
+    style.textContent = [css, orderActivityCss, appleIdCss, latest.current.props.partner ? '' : mainShopCss].join('\n')
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'
     // Only the checked-in template is parsed as markup. Store values are bound as text.

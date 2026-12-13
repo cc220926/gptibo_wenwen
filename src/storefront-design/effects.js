@@ -39,7 +39,7 @@ export function startEffects(root, get) {
     if (!Object.prototype.hasOwnProperty.call(PLANS, id)) return
     if (flip) { flip.onfinish = null; flip.cancel(); flip = null }
     const card = $('#galleryCard')
-    if (animate && shown && shown !== id && !matchMedia('(prefers-reduced-motion: reduce)').matches && card.animate) {
+    if (animate && shown && shown !== id && !reduced() && card.animate && card.getClientRects().length) {
       const base = getComputedStyle(card).transform
       flip = card.animate([{ transform: base }, { transform: base + ' rotateY(90deg)' }], { duration: 170, easing: 'ease-in' })
       flip.onfinish = () => {
@@ -170,7 +170,9 @@ export function startEffects(root, get) {
     $$('.steps li').forEach((el, i) => el.style.setProperty('--i', i % 3))
     const watch = observer(entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); watch.unobserve(e.target); if (e.target.id === 'term') typeTerm() } }), { threshold: .18, rootMargin: '0px 0px -8% 0px' })
     $$('[data-rise], .art-muse, .art-orders, .art-claude, .art-gemini, #term').forEach(el => watch.observe(el))
-    // hero: the stack of plan cards fans out as the page scrolls
+  }
+  // Partner shops use the full-width, scroll-driven deck.
+  if (get().partner && !calm) {
     const stage = $('.plan-stage')
     let ticking = false
     const spread = () => { ticking = false; if ($('#home').hidden) return; const b = stage.getBoundingClientRect().bottom; const s = Math.min(1, Math.max(0, (innerHeight * 1.02 - b) / (innerHeight * .2))); stage.style.setProperty('--s', s.toFixed(3)) }
