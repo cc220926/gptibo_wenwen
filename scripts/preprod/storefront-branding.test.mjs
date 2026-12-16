@@ -19,16 +19,17 @@ function observeBranding() {
   const read = () => {
     const root = document.querySelector('#storefront-design')?.shadowRoot
     if (!root) return
-    const nav = root.querySelector('.gnav-logo')
+    const nav = document.querySelector('.site-header .brand')
     const image = nav.querySelector('img')
     if (image?.getAttribute('src') && !image.complete) return
     const fields = {
       name: nav.innerText.trim(),
-      title: root.querySelector('#home h1').innerText.trim(),
+      title: root.querySelector('#home .store-head h2').innerText.trim(),
+      heading: root.querySelector('#home h1').innerText.trim(),
       home: root.querySelector('#home').innerText,
       logo: image?.checkVisibility() && image.naturalWidth ? image.currentSrc : '',
       defaultMark: !!nav.querySelector('svg')?.checkVisibility(),
-      navFits: root.querySelector('.gnav-tools').getBoundingClientRect().right <= document.documentElement.clientWidth,
+      navFits: document.querySelector('.site-header .header-actions').getBoundingClientRect().right <= document.documentElement.clientWidth,
     }
     const result = document.createElement('output')
     result.id = 'branding-observation'
@@ -92,7 +93,8 @@ test('saved, replaced and cleared branding reaches the visible storefront', asyn
     const match = stdout.match(/<output id="branding-observation">([^<]+)<\/output>/)
     assert.ok(match, 'Expected a rendered storefront')
     const screen = JSON.parse(decodeURIComponent(match[1]))
-    assert.equal(screen.name, label || 'GPTibo')
+    assert.equal(screen.name, label || 'Recharge AI')
+    assert.equal(screen.heading, label || 'GPTibo')
     assert.equal(screen.title, headline || '商店。按品牌挑选。')
     if (description) assert.ok(screen.home.includes(description))
     else assert.ok(!screen.home.includes('乙首页简介'))

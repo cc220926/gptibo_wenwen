@@ -14,6 +14,9 @@ import type { SupportContacts } from '../../shared/support-contacts'
 import { startEffects, type DesignState } from './effects.js'
 import markup from './storefront.html?raw'
 import css from './storefront.css?inline'
+import { UseCases } from './UseCases'
+import useCasesCss from './use-cases.css?inline'
+import passCss from './membership.css?inline'
 import mainShopCss from './main-shop.css?inline'
 import orderActivityCss from '@/styles/order-activity.css?inline'
 import appleIdCss from '@/styles/apple-id-card.css?inline'
@@ -140,8 +143,15 @@ function partnerTiles(root: ShadowRoot, products: PublicProduct[], props: Props)
     }
   }
   half?.classList.add('unpaired-tile')
-  // Keep shared sections in the DOM for the effects and delegate navigation from the same root.
-  tiles.replaceChildren(...visibleTiles, ...[...known.values()].filter(tile => !active.has(tile)))
+  // Keep shared sections mounted when refreshing prices. Detaching them blurs
+  // focused links and clears the selected prompt in manual copy mode.
+  const next = [...visibleTiles, ...[...known.values()].filter(tile => !active.has(tile))]
+  const retained = new Set<Element>(next)
+  for (const child of [...tiles.children]) if (!retained.has(child)) child.remove()
+  next.forEach((tile, i) => {
+    const current = tiles.children.item(i)
+    if (current !== tile) tiles.insertBefore(tile, current)
+  })
 }
 
 function renderData(root: ShadowRoot, props: Props, state: DesignState) {
@@ -170,6 +180,21 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   }
   for (const node of all('[data-shop]')) node.textContent = props.name
   const { headline, description } = props.branding ?? {}
+  const activity = one('.order-activity-slot')
+  const anchor = one(chat ? '.membership' : '#home .chiclets')
+  if (activity.previousElementSibling !== anchor) anchor.after(activity)
+  const heading = one('.store-head')
+  if (props.partner) {
+    heading.hidden = Boolean(chat && !headline && !description)
+    const contact = one('[data-store-contact]')
+    const container = one(heading.hidden ? '.home-hero-links' : '.store-head-side')
+    if (contact.parentElement !== container) container.append(contact)
+  } else {
+    // Keep the merchant introduction with the rest of the catalog on the main shop.
+    const feature = one('#chatgpt')
+    if (chat && heading.previousElementSibling !== feature) feature.after(heading)
+    if (!chat && heading.parentElement !== one('#home')) one('#home .chiclets').before(heading)
+  }
   const title = one('[data-headline]')
   title.textContent = headline || ''
   title.hidden = !headline
@@ -219,6 +244,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   summary.toggleAttribute('data-prices', !status)
   summary.textContent = status || priceSummary.join('  ·  ')
   const deck = subscriptionDeck(tiers, props.partner)
+  one('.plan-stage').classList.toggle('single-plan', deck.length === 1)
   for (const tier of tiers) {
     const price = state.prices[tier.id] ?? '—'
     const tierStatus = subscriptionSaleStatus(props.checkoutEnabled, tier.enabled)
@@ -229,12 +255,13 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const pass = one('[data-plan="' + tier.id + '"]')
     pass.toggleAttribute('data-unavailable', Boolean(tierStatus))
     const galleryPrice = pass.querySelector('.c-price')!
-    galleryPrice.firstChild!.textContent = price
-    galleryPrice.querySelector('small')!.textContent = period
+    galleryPrice.firstChild!.textContent = tierStatus || price
+    galleryPrice.querySelector('small')!.textContent = tierStatus ? '' : '/月'
     option.querySelector('.p')!.firstChild!.textContent = price
     option.querySelector('.p small')!.textContent = ' ' + period
     const shortcut = one('.lineup a[href$="#plan-' + tier.id + '"]')
-    shortcut.querySelector('em')!.textContent = price + period
+    shortcut.toggleAttribute('data-unavailable', Boolean(tierStatus))
+    shortcut.querySelector('em')!.textContent = price + '/月' + (tierStatus ? '\n' + tierStatus : '')
     const layer = deck.indexOf(tier.id)
     pass.dataset.layer = String(layer)
     option.hidden = shortcut.hidden = pass.hidden = layer < 0
@@ -312,19 +339,26 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
 export function StorefrontDesign(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const active = useRef<ReturnType<typeof startEffects> | null>(null)
+  const [examples] = useState(() => {
+    const slot = document.createElement('div')
+    slot.id = 'examples'
+    slot.tabIndex = -1
+    return slot
+  })
   const [activitySlot] = useState(() => {
     const slot = document.createElement('div')
     slot.className = 'wrap order-activity-slot'
     return slot
   })
-  const prices = Object.fromEntries(props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted && !props.hidden.includes('chatgpt')).map(p => [p.id, money(p.price_cents)]))
+  const subscriptions = props.hidden.includes('chatgpt') ? [] : props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted)
+  const prices = Object.fromEntries(subscriptions.map(p => [p.id, money(p.price_cents)]))
   const state = { ...props, prices, wechat: props.contacts?.wechat ?? '' }
   const latest = useRef({ props, state })
   useLayoutEffect(() => { latest.current = { props, state } })
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss].join('\n')
+    style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss, useCasesCss].join('\n')
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'
     // Only the checked-in template is parsed as markup. Store values are bound as text.
@@ -338,12 +372,13 @@ export function StorefrontDesign(props: Props) {
     }
     surface.append(template.content)
     root.replaceChildren(style, surface)
-    surface.querySelector('#home .chiclets')?.after(activitySlot)
+    surface.querySelector('#chatgpt .home-hero-links')!.before(examples)
+    surface.querySelector('#home .chiclets')!.after(activitySlot)
     bindLinks(root, latest.current.props)
     renderData(root, latest.current.props, latest.current.state)
     active.current = startEffects(root, () => latest.current.state)
     return () => { active.current?.dispose(); active.current = null; root.replaceChildren() }
-  }, [activitySlot])
+  }, [activitySlot, examples])
   useLayoutEffect(() => {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
@@ -357,5 +392,6 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <><div ref={host} id="storefront-design" />
     {!props.detail && createPortal(props.homeActivity, activitySlot)}
+    {!props.detail && subscriptions.length > 0 && createPortal(<UseCases />, examples)}
   </>
 }

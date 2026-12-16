@@ -197,3 +197,79 @@ check('The first available card stays visible and clickable without CSS :has()',
   await card.click()
   await assertProDetail(page)
 })
+
+check('Mobile shop exposes all live prices, interactive examples and a way back to the plans',
+  { partner: false, announcement: notice }, async page => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const plans = page.locator('#home-plans')
+    await plans.waitFor()
+    assert.deepEqual(await plans.locator('em').allTextContents(), ['¥128.5/月', '¥623/月', '¥1,234/月', '¥3,200/月'])
+    const bounds = await plans.boundingBox()
+    assert.ok(bounds.y > 0 && bounds.y + bounds.height <= 844)
+    await page.locator('.hero [data-jump=examples]').click()
+    assert.ok(await page.locator('#examples').evaluate(node => node.matches(':focus')))
+    assert.deepEqual(await page.locator('.case-chart b').allTextContents(), ['18', '24', '21', '25', '32'])
+    const output = page.locator('.case-output')
+    assert.match(await output.innerText(), /120 条工单[\s\S]*20%/)
+    for (const [label, result] of [['写作', '周四上午 10 点'], ['学习', '96 元'], ['编程', '[3, 1, 2]']]) {
+      await page.getByRole('button', { name: label, exact: true }).click()
+      assert.equal(await page.locator('.case-switch button[aria-pressed=true]').innerText(), label)
+      assert.ok((await output.innerText()).includes(result))
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    // Keep the test off the user's real clipboard.
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async value => { window.copied = value } },
+    }))
+    await page.locator('.case-copy').click()
+    await page.getByText('已复制', { exact: true }).waitFor()
+    assert.match(await page.evaluate(() => window.copied), /^用 Python 给列表去重。[\s\S]*\[3, 1, 3, 2, 1\]/)
+    await page.locator('.home-hero-links [data-jump=home-plans]').click()
+    assert.ok(await plans.evaluate(node => node.matches(':focus')))
+  })
+
+check('Manual copy survives partner price refresh and examples disappear when ChatGPT leaves the catalog',
+  { plans: [...tiers, ...credits] }, async (page, catalog, refresh) => {
+    await page.locator('#examples').waitFor()
+    assert.ok(await page.locator('[data-store-contact]').isVisible())
+    assert.equal(await page.locator('#home h1').textContent(), 'Demo')
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async () => { throw new Error('denied') } },
+    }))
+    await page.locator('.case-copy').click()
+    const manual = page.getByRole('textbox', { name: '完整提示词' })
+    await manual.waitFor()
+    const selected = () => manual.evaluate(node =>
+      node.matches(':focus') && node.selectionStart === 0 && node.selectionEnd === node.value.length)
+    assert.ok(await selected())
+    catalog.plans[0].price_cents = 14100
+    await refresh()
+    await page.locator('#home-plans').getByText('¥141/月', { exact: true }).waitFor()
+    assert.ok(await selected())
+    catalog.plans = credits
+    await refresh()
+    await page.locator('#chatgpt').waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('.use-cases').count(), 0)
+    assert.ok(await page.locator('.store-head [data-store-contact]').isVisible())
+    assert.ok(await page.locator('#codex').isVisible())
+    catalog.plans = [tiers[1], ...credits]
+    await refresh()
+    await page.locator('#examples').waitFor()
+    assert.equal(await page.locator('#home-plans a:visible').count(), 1)
+    await assertFront(page.locator('.plan-stage .card[data-plan="pro-5x"]'))
+  })
+
+check('A paused single-plan partner shows the status on the pass and keeps the actual price in the list',
+  { plans: [tiers[3]] }, async (page, catalog, refresh) => {
+    await page.setViewportSize({ width: 320, height: 740 })
+    await page.locator('.plan-stage.single-plan').waitFor()
+    catalog.checkoutEnabled = false
+    await refresh()
+    const card = page.locator('.plan-stage .card:visible')
+    await card.getByText('暂未开放', { exact: true }).waitFor()
+    assert.equal(await page.locator('#home-plans a:visible em').textContent(), '¥3,200/月\n暂未开放')
+    assert.equal(await page.locator('.hero .fine').innerText(), '暂未开放')
+    await card.click()
+    await page.locator('#opts input[value="pro-25x"]:checked').waitFor()
+    assert.ok(await page.locator('.lnav [data-buy]').isDisabled())
+  })

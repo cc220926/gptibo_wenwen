@@ -25,14 +25,24 @@
   font-family: var(--store-type);
 }
 .store-polished { background: var(--store-canvas); }
-/* Inherited by the main shop's shadow root, including in Safari. */
+/* Shared by storefront shadow roots. */
 #storefront-design {
+  --feature-canvas: #eff5ff;
+  --feature-ink: #101527;
+  --feature-sub: #46546a;
+  --feature-link: #005ac7;
+  --feature-art: 1;
   --deck-tint: #f2f6ff;
   --deck-glow: #cee2ff;
   --deck-edge: #dfe7f4;
   --deck-shade: #585e6c;
 }
 :root[data-storefront-theme="dark"] #storefront-design {
+  --feature-canvas: #101424;
+  --feature-ink: #f7fbff;
+  --feature-sub: #c1c9da;
+  --feature-link: #96caff;
+  --feature-art: .68;
   --deck-tint: var(--store-tint);
   --deck-glow: #31435e;
   --deck-edge: #3e4a5e;
@@ -41,7 +51,7 @@
 html:has(.store-polished) { scroll-padding-top: calc(var(--store-header-height, 54px) + 8px); }
 .store-polished .page-width { width: min(1040px, calc(100% - 48px)); }
 .store-polished .site-header { height: 62px; background: var(--store-paper); backdrop-filter: none; }
-.store-polished .header-inner { width: min(1040px, calc(100% - 48px)); gap: 16px; }
+.store-polished .header-inner { width: min(1140px, calc(100% - 48px)); gap: 16px; }
 .store-polished .header-inner nav { gap: clamp(12px, 2.2vw, 30px); margin: 0; }
 .store-polished .header-inner .brand { min-width: 0; font-size: 17px; letter-spacing: -.02em; }
 .store-polished .header-inner .brand > :is(svg, .shop-brand-avatar) { width: 28px; height: 28px; flex: none; }

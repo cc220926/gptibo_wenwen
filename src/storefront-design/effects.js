@@ -112,7 +112,7 @@ export function startEffects(root, get) {
     on(link, 'pointerenter', event => { if (event.pointerType !== 'touch') preview() })
     on(link, 'focus', preview)
   })
-  on($('#chatgpt'), 'pointerleave', () => previewPlan(links.find(link => link === root.activeElement)))
+  on($('.membership'), 'pointerleave', () => previewPlan(links.find(link => link === root.activeElement)))
   on(lineup, 'focusout', () => previewPlan(null))
   // The artwork isn't a focus target. Keep focus on its price link until click
   // so that mousedown doesn't remove the very card receiving the press.
