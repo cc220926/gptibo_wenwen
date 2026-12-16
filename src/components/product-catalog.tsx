@@ -51,7 +51,7 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   const [interestOpen, setInterestOpen] = useState(false)
   const catalogOnly = onlyCatalogOffers || searchView
   const showClaudeApiCard = Boolean(onClaudeContact) && !searchView
-  const offers = searchView ? catalogOffers.filter(offer => !offer.delisted && !hiddenProductIds.includes(offer.product_id)) : catalogOffers
+  const offers = catalogOnly ? catalogOffers.filter(offer => !offer.delisted && !hiddenProductIds.includes(offer.product_id)) : catalogOffers
   // SMS supply specs surface through the Codex 接码 card instead of a generic product card.
   const serviceOffers = offers.filter(p => (p.delivery_type === 'stock' || p.delivery_type === 'manual') && p.supply_kind !== 'codex-sms')
   const smsOffer = offers.filter(p => p.supply_kind === 'codex-sms').sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]

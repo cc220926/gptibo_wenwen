@@ -98,6 +98,19 @@ export function startEffects(root, get) {
   if (sharedHeader) headerObserver.observe(sharedHeader)
   headerObserver.observe(nav)
   observers.push(headerObserver)
+  // Keep the preview clickable while the pointer moves from the price row to the card.
+  const clearPreview = () => $('.plan-stage [data-preview]')?.removeAttribute('data-preview')
+  const passes = $$('.plan-stage [data-plan]')
+  $$('.lineup a').forEach(link => {
+    const preview = () => {
+      clearPreview()
+      passes.find(card => !card.hidden && link.hash === '#plan-' + card.dataset.plan)?.setAttribute('data-preview', '')
+    }
+    on(link, 'pointerenter', event => { if (event.pointerType !== 'touch') preview() })
+    on(link, 'focus', preview)
+  })
+  on($('#chatgpt'), 'pointerleave', clearPreview)
+  on($('.lineup'), 'focusout', clearPreview)
   const present = () => {
     const state = get()
     const detail = state.detail
@@ -105,6 +118,7 @@ export function startEffects(root, get) {
     $('#home').hidden = detail
     $('#detail').hidden = !detail
     if (changed) {
+      clearPreview()
       watchPurchaseOptions()
       const page = detail ? $('#detail') : $('#home')
       page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter')
@@ -171,18 +185,10 @@ export function startEffects(root, get) {
     const watch = observer(entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); watch.unobserve(e.target); if (e.target.id === 'term') typeTerm() } }), { threshold: .18, rootMargin: '0px 0px -8% 0px' })
     $$('[data-rise], .art-muse, .art-orders, .art-claude, .art-gemini, #term').forEach(el => watch.observe(el))
   }
-  // Partner shops use the full-width, scroll-driven deck.
-  if (get().partner && !calm) {
-    const stage = $('.plan-stage')
-    let ticking = false
-    const spread = () => { ticking = false; if ($('#home').hidden) return; const b = stage.getBoundingClientRect().bottom; const s = Math.min(1, Math.max(0, (innerHeight * 1.02 - b) / (innerHeight * .2))); stage.style.setProperty('--s', s.toFixed(3)) }
-    on(window, 'scroll', () => { if (!ticking) { ticking = true; frame(spread) } }, { passive: true })
-    on(window, 'resize', spread); spread()
-  }
   // Codex terminal types its two lines once
   function typeTerm() {
     const box = $('#termText')
-    const parts = [['b', '$ codex'], ['', ' 正在检查账号额度…'], ['br'], ['ok', '✓'], ['', ' 已到账 '], ['b', '500'], ['', ' 点']]
+    const parts = [['b', '$ codex'], ['', ' 正在检查账号额度…'], ['br'], ['ok', '✓'], ['', ' 点数已到账']]
     let p = 0, c = 0
     const draw = () => box.innerHTML = parts.slice(0, p + 1).map(([k, t = ''], n) => {
       const txt = n === p ? t.slice(0, c) : t
@@ -196,7 +202,7 @@ export function startEffects(root, get) {
     }
     box.innerHTML = '<span class="caret"></span>'; later(step, 400)
   }
-  $$('.hero .card[data-plan]').forEach(c => on(c, 'click', () => { get().navigate('product/chatgpt', '#plan-' + c.dataset.plan) }))
+  passes.forEach(c => on(c, 'click', () => { get().navigate('product/chatgpt', '#plan-' + c.dataset.plan) }))
   /* ---------- trust bits ---------- */
   // support is online 9:00–23:00 Beijing time
   const bjHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(new Date()))

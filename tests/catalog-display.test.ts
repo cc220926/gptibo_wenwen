@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { subscriptionSaleStatus, catalogStartingPrice, catalogSubscriptionPlans, formatCatalogPrice } from '../src/lib/catalog-display.ts'
+import { subscriptionDeck, subscriptionSaleStatus, catalogStartingPrice, catalogSubscriptionPlans, formatCatalogPrice } from '../src/lib/catalog-display.ts'
 import type { CatalogPlan } from '../src/lib/api.ts'
 
 const offer = (id: string, price: number, enabled = 1): CatalogPlan => ({ id, price_cents: price, enabled, product_id: 'chatgpt', name: id, renewal_only: 0, version: 1 })
@@ -24,4 +24,16 @@ test('subscription sale labels follow the checkout switch and individual SKU', (
   assert.equal(subscriptionSaleStatus(true, false), '暂停售卖')
   assert.equal(subscriptionSaleStatus(false, true), '暂未开放')
   assert.equal(subscriptionSaleStatus(false, false), '暂未开放')
+})
+
+test('partner deck shows only listed tiers and keeps the first available plan in front', () => {
+  const paused = offer('plus', 15900, 0)
+  const pro = offer('pro-20x', 146000)
+  const tiers = catalogSubscriptionPlans([paused, pro])
+  assert.deepEqual(subscriptionDeck(tiers, true), ['pro-20x', 'plus'])
+  assert.deepEqual(tiers.map(tier => tier.id), ['plus', 'pro-5x', 'pro-20x', 'pro-25x'])
+  assert.deepEqual(subscriptionDeck(catalogSubscriptionPlans([pro]), true), ['pro-20x'])
+  assert.deepEqual(subscriptionDeck(catalogSubscriptionPlans([paused]), true), ['plus'])
+  assert.deepEqual(subscriptionDeck(catalogSubscriptionPlans([]), true), [])
+  assert.deepEqual(subscriptionDeck(catalogSubscriptionPlans([]), false), ['plus', 'pro-5x', 'pro-20x', 'pro-25x'])
 })

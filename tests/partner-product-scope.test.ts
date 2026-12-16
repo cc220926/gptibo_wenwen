@@ -50,6 +50,39 @@ test('partner scope rejects old SMS links and forged new orders but preserves ex
   await check(await s.request('/api/orders',{...payload,partner:undefined,key:crypto.randomUUID()},buyer),201)
 })
 
+test('scoped storefront orders every subscription and credit pack at the partner price', async t => {
+  const s = await customerFixture()
+  t.after(() => s.db.close())
+  const shop = await s.agent('Demo store')
+  const slug = 'A3B7C9'
+  s.env.PARTNER_PRODUCT_IDS = scope
+  s.db.prepare('UPDATE partners SET slug=? WHERE id=?').run(slug, shop.id)
+  const prices = new Map([
+    ['plus', 14900], ['pro-5x', 70900], ['pro-20x', 122000], ['pro-25x', 342000],
+    ['codex-credits-250', 10900], ['codex-credits-500', 20900],
+  ])
+  const insert = s.db.prepare('INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES (?,?,?,?)')
+  for (const [plan, price] of prices) insert.run(shop.id, plan, price - 1000, price)
+
+  const catalog = await check(await s.request('/api/catalog?partner=' + slug))
+  assert.deepEqual(new Set(catalog.plans.map((p: { id: string }) => p.id)), new Set(prices.keys()))
+  const buyer = (await s.request('/api/orders/client', {})).headers.get('set-cookie')!.split(';')[0]
+  for (const offer of catalog.plans) {
+    assert.equal(offer.enabled, 1)
+    assert.equal(offer.price_cents, prices.get(offer.id))
+    const payload = { partner: slug, plan: offer.id, expectedPrice: offer.price_cents, email: 'buyer@example.test', key: crypto.randomUUID() }
+    const { order } = await check(await s.request('/api/orders', payload, buyer), 201)
+    assert.equal(order.price, offer.price_cents / 100)
+    assert.equal(order.plan, offer.id)
+    assert.equal(order.mode, 'demo')
+    const payment = await check(await s.request('/api/orders/' + order.id + '/demo-actions', { action: 'pay', version: order.version }, buyer))
+    assert.equal(payment.order.paymentStatus, 'simulated')
+    await check(await s.request('/api/partner/orders/' + order.id, undefined, shop.cookie))
+  }
+  const history = await check(await s.request('/api/orders', undefined, buyer))
+  assert.deepEqual(new Set(history.orders.map((o: { plan: string }) => o.plan)), new Set(prices.keys()))
+})
+
 test('production template explicitly limits partner products to ChatGPT and Codex credits',()=>{
   const config=readFileSync(new URL('../wrangler.production.example.jsonc',import.meta.url),'utf8')
   assert.match(config,/"PARTNER_PRODUCT_IDS"\s*:\s*"chatgpt,codex-credits"/)

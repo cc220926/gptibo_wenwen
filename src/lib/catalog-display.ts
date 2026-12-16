@@ -20,3 +20,11 @@ export function subscriptionSaleStatus(checkoutEnabled: boolean, planEnabled: bo
 }
 export function formatCatalogPrice(price: number) { return Number.isInteger(price) ? String(price) : price.toFixed(2) }
 export type DisplaySubscriptionPlan = ReturnType<typeof catalogSubscriptionPlans>[number]
+
+// The front card is clickable. Prefer a purchasable plan without reordering the price links.
+export function subscriptionDeck(tiers: DisplaySubscriptionPlan[], catalogOnly: boolean) {
+  const visible = tiers.filter(tier => !catalogOnly || tier.price !== null)
+  const front = visible.findIndex(tier => tier.enabled && tier.price !== null)
+  if (front > 0) visible.unshift(...visible.splice(front, 1))
+  return visible.map(tier => tier.id)
+}
