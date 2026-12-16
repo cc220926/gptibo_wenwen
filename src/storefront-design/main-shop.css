@@ -78,9 +78,9 @@
 }
 #home .plan-stage .card { pointer-events: none; }
 #home .plan-stage .card .tier { opacity: 0; }
-#home .plan-stage:not(:has([data-preview])) .card[data-layer="0"],
+#home .plan-stage:not([data-previewing]) .card[data-layer="0"],
 #home .plan-stage .card[data-preview] { pointer-events: auto; z-index: 1; }
-#home .plan-stage:not(:has([data-preview])) .card[data-layer="0"] .tier,
+#home .plan-stage:not([data-previewing]) .card[data-layer="0"] .tier,
 #home .plan-stage .card[data-preview] .tier { opacity: 1; }
 #home .card .c-brand { opacity: .9; font-size: 14px; }
 #home .card .c-brand::before { width: 20px; height: 20px; }

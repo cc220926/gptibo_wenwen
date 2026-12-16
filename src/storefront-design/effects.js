@@ -98,19 +98,27 @@ export function startEffects(root, get) {
   if (sharedHeader) headerObserver.observe(sharedHeader)
   headerObserver.observe(nav)
   observers.push(headerObserver)
-  // Keep the preview clickable while the pointer moves from the price row to the card.
-  const clearPreview = () => $('.plan-stage [data-preview]')?.removeAttribute('data-preview')
+  const stage = $('.plan-stage')
+  const lineup = $('.lineup')
   const passes = $$('.plan-stage [data-plan]')
-  $$('.lineup a').forEach(link => {
-    const preview = () => {
-      clearPreview()
-      passes.find(card => !card.hidden && link.hash === '#plan-' + card.dataset.plan)?.setAttribute('data-preview', '')
-    }
+  const links = $$('.lineup a')
+  const previewPlan = link => {
+    const active = passes.find(card => !card.hidden && link?.hash === '#plan-' + card.dataset.plan)
+    stage.toggleAttribute('data-previewing', Boolean(active))
+    for (const card of passes) card.toggleAttribute('data-preview', card === active)
+  }
+  links.forEach(link => {
+    const preview = () => previewPlan(link)
     on(link, 'pointerenter', event => { if (event.pointerType !== 'touch') preview() })
     on(link, 'focus', preview)
   })
-  on($('#chatgpt'), 'pointerleave', clearPreview)
-  on($('.lineup'), 'focusout', clearPreview)
+  on($('#chatgpt'), 'pointerleave', () => previewPlan(links.find(link => link === root.activeElement)))
+  on(lineup, 'focusout', () => previewPlan(null))
+  // The artwork isn't a focus target. Keep focus on its price link until click
+  // so that mousedown doesn't remove the very card receiving the press.
+  on(stage, 'mousedown', event => {
+    if (event.button === 0 && lineup.contains(root.activeElement)) event.preventDefault()
+  })
   const present = () => {
     const state = get()
     const detail = state.detail
@@ -118,7 +126,7 @@ export function startEffects(root, get) {
     $('#home').hidden = detail
     $('#detail').hidden = !detail
     if (changed) {
-      clearPreview()
+      previewPlan(null)
       watchPurchaseOptions()
       const page = detail ? $('#detail') : $('#home')
       page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter')

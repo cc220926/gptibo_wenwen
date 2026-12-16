@@ -235,8 +235,11 @@ public/                静态资源
 npm test                # 前端与 Worker 业务测试
 npm run lint            # 静态检查
 npm run build           # 类型检查、邮件模板与前端构建
+npm run test:storefront # 构建后运行主站与分站浏览器回归
 npm run security:scan   # 公开源码检查
 ```
+
+浏览器回归使用本机 Chrome、本地 `dist` 和模拟目录，拦截外部请求。使用其他 Chromium 安装位置时可设置 `CHROME_PATH` 指向可执行文件。
 
 Go 后端验证：
 

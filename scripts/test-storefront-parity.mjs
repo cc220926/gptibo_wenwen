@@ -1,0 +1,199 @@
+// Run against an existing dist with node scripts/test-storefront-parity.mjs.
+// CHROME_PATH overrides the system Chrome executable.
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+
+const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+const html = await readFile(path.join(dist, 'index.html'), 'utf8')
+const origin = 'https://storefront.test'
+const { CHROME_PATH } = process.env
+const browser = await chromium.launch(CHROME_PATH ? { executablePath: CHROME_PATH } : { channel: 'chrome' })
+after(() => browser.close())
+
+function offer(id, name, price_cents) {
+  const product_id = id.startsWith('codex-') ? 'codex-credits' : 'chatgpt'
+  return { id, name, product_id, price_cents, enabled: 1, renewal_only: 0, version: 1 }
+}
+const tiers = [
+  offer('plus', 'Plus', 12850), offer('pro-5x', 'Pro 5×', 62300),
+  offer('pro-20x', 'Pro 10×', 123400), offer('pro-25x', 'Pro 25×', 320000),
+]
+const credits = [offer('codex-credits-250', '250 点', 9850), offer('codex-credits-500', '500 点', 18600)]
+const notice = { enabled: true, placement: 'home', version: 1, title: 'Test shop update', content: 'Local announcement.' }
+
+function check(name, { locale = 'zh-CN', partner = true, plans = tiers, announcement, route = '' }, verify) {
+  test(name, async t => {
+    const catalog = {
+      plans: structuredClone(plans), checkoutEnabled: true, announcement, supportContacts: {},
+      partner: partner ? { slug: 'demo', name: 'Demo' } : undefined,
+    }
+    const context = await browser.newContext({
+      locale, viewport: { width: 1200, height: 940 }, reducedMotion: 'reduce', serviceWorkers: 'block',
+    })
+    t.after(() => context.close())
+    // No request falls through to a real server, including requests from popups.
+    await context.routeWebSocket('**/*', socket => socket.close())
+    await context.route('**/*', async route => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname.startsWith('/api/')) {
+        const json = url.pathname === '/api/catalog' ? catalog : { orders: [], recoveryEmail: null, total: null }
+        return route.fulfill({ json })
+      }
+      if (request.isNavigationRequest()) return route.fulfill({ body: html, contentType: 'text/html' })
+      const file = path.resolve(dist, '.' + url.pathname)
+      if (!file.startsWith(dist)) return route.abort()
+      return route.fulfill({ path: file }).catch(() => route.abort())
+    })
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.setDefaultTimeout(4000)
+    await page.goto(origin + (partner ? '/s/demo' : '') + (route || '/'))
+    const refresh = async () => {
+      // Wait for the previous order/catalog read to finish or the store coalesces this refresh.
+      await page.waitForLoadState('networkidle')
+      const response = page.waitForResponse(res => new URL(res.url()).pathname === '/api/catalog')
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await response
+    }
+    await verify(page, catalog, refresh)
+    assert.deepEqual(errors, [])
+  })
+}
+
+for (const scenario of [
+  {
+    route: '/product/chatgpt#plan-plus', plans: tiers, selected: '#opts input:checked[value="plus"]',
+    price: '#bagPrice', amount: '¥128.5/月', buy: '.lnav [data-buy]',
+  },
+  {
+    route: '/product/codex-credits', plans: credits, selected: '.plan-option.is-selected #plan-codex-credits-250',
+    price: '.summary-total .total-price', amount: '¥98.50', buy: '.summary-cta',
+  },
+]) {
+  check('Pausing a selected offer keeps its price and disables checkout ' + scenario.route, scenario,
+    async (page, catalog, refresh) => {
+      const { selected, price, amount, buy } = scenario
+      async function assertSelection() {
+        await page.locator(selected).waitFor()
+        assert.equal((await page.locator(price).textContent()).replace(/\s/g, ''), amount)
+      }
+      await page.locator(buy + ':enabled').waitFor()
+      await assertSelection()
+      catalog.plans[0].enabled = 0
+      await refresh()
+      await page.locator(buy + ':disabled').waitFor()
+      await assertSelection()
+    })
+}
+
+check('A main-store Plus link never switches to Pro on refresh, even across language changes',
+  { partner: false }, async (page, catalog, refresh) => {
+    await page.locator('#home-plans a[href$="#plan-plus"]').click()
+    await page.locator('#opts input[value=plus]:checked').waitFor()
+    catalog.plans[0].enabled = 0
+    await refresh()
+    await page.locator('.lnav [data-buy]:disabled').waitFor()
+    await page.locator('#opts input[value=plus]:checked').waitFor()
+    await page.locator('#opts input[value=pro-5x]').click()
+    await page.locator('.lnav [data-buy]:enabled').waitFor()
+    await page.locator('.language-button').click()
+    await page.locator('.purchase-workspace').waitFor()
+    await page.locator('.language-button').click()
+    await assertProDetail(page)
+  })
+
+for (const locale of ['zh-CN', 'en']) {
+  check('Partner home shows its announcement once in a dialog ' + locale, { locale, announcement: notice }, async page => {
+    const dialog = page.getByRole('dialog', { name: notice.title })
+    await dialog.waitFor()
+    assert.equal(await dialog.locator('.announcement-content').textContent(), notice.content)
+    assert.equal(await page.locator('.home-notice:visible').count(), 0)
+    await dialog.locator('.announcement-footer button').last().click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('.announcement-dialog:visible').count(), 0)
+  })
+}
+check('Main Chinese home keeps the inline announcement', { partner: false, announcement: notice }, async page => {
+  await page.locator('.home-notice summary').click()
+  assert.equal(await page.locator('.home-notice p').innerText(), notice.content)
+  assert.equal(await page.locator('.announcement-dialog:visible').count(), 0)
+})
+
+check('English partner deck follows added and removed offers', { locale: 'en', plans: [tiers[0]] },
+  async (page, catalog, refresh) => {
+    // Exercise the rotating deck as well as the static layout used for single offers.
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const deck = page.locator('.store-deck')
+    async function inspect(expected) {
+      const cards = deck.locator('.store-tier')
+      await deck.locator('.store-tier:nth-child(' + expected.length + '):last-child').waitFor()
+      if (expected.length > 1) {
+        await deck.hover()
+        await page.locator('.store-deck[data-phase="inspect"]').waitFor()
+        await deck.focus()
+        await page.mouse.move(2, 2)
+        assert.ok(await deck.evaluate(node => node.matches(':focus')))
+      }
+      await page.waitForFunction(count => {
+        const text = document.querySelectorAll('.store-tier-copy, .store-tier-price')
+        return text.length === 2 * count && [...text].every(node => getComputedStyle(node).opacity === '1')
+      }, expected.length)
+      assert.deepEqual(await deck.locator('.store-tier-name').allTextContents(), expected.map(p => p.name))
+      const prices = await cards.locator('.store-tier-price').allTextContents()
+      assert.deepEqual(prices.map(text => text.match(/^¥[\d.]+/)?.[0]),
+        expected.map(p => '¥' + (p.price_cents / 100).toFixed(p.price_cents % 100 ? 2 : 0)))
+    }
+    await inspect(catalog.plans)
+    for (const plans of [tiers, [tiers[1]]]) {
+      catalog.plans = plans
+      await refresh()
+      await inspect(plans)
+    }
+  })
+
+async function assertFront(card) {
+  assert.deepEqual(await card.evaluate(node => [
+    getComputedStyle(node.querySelector('.tier')).opacity, getComputedStyle(node).pointerEvents,
+  ]), ['1', 'auto'])
+}
+async function assertProDetail(page) {
+  await page.locator('#detail input[value="pro-5x"]:checked').waitFor()
+  assert.equal(new URL(page.url()).hash, '#plan-pro-5x')
+}
+
+check('Keyboard preview survives pointer leave and mouse press on the preview', {}, async page => {
+  await page.locator('#chatgpt .hero-copy').hover()
+  await page.locator('.lineup a[href$="#plan-plus"]').focus()
+  await page.keyboard.press('Tab')
+  const pro = page.locator('.lineup a[href$="#plan-pro-5x"]')
+  const card = page.locator('.plan-stage .card[data-plan="pro-5x"]')
+  await assertFront(card)
+  await page.mouse.move(2, 2)
+  assert.ok(await pro.evaluate(node => node.matches(':focus-visible')))
+  await assertFront(card)
+  await card.hover()
+  await page.mouse.down()
+  await assertFront(card)
+  await page.mouse.up()
+  await assertProDetail(page)
+})
+
+check('The first available card stays visible and clickable without CSS :has()', { plans: [tiers[1]] }, async page => {
+  await page.locator('#storefront-design').evaluate(host => {
+    // Invalidating the pseudo-class also exercises @supports not selector(:has(...)).
+    for (const style of host.shadowRoot.querySelectorAll('style')) {
+      style.textContent = style.textContent.replaceAll(':has(', ':unsupported-has(')
+    }
+  })
+  const card = page.locator('.plan-stage .card[data-plan="pro-5x"]')
+  await assertFront(card)
+  await card.click()
+  await assertProDetail(page)
+})

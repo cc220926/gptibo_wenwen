@@ -238,7 +238,10 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const layer = deck.indexOf(tier.id)
     pass.dataset.layer = String(layer)
     option.hidden = shortcut.hidden = pass.hidden = layer < 0
-    if (pass.hidden) pass.removeAttribute('data-preview')
+    if (pass.hidden && pass.hasAttribute('data-preview')) {
+      pass.removeAttribute('data-preview')
+      one('.plan-stage').removeAttribute('data-previewing')
+    }
   }
   for (const button of all<HTMLButtonElement>('[data-buy]')) button.disabled = !props.canBuy
   const offer = subscriptionOffers.find(p => p.id === props.selected)
