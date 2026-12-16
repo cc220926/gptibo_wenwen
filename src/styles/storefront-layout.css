@@ -110,6 +110,8 @@ html:has(.store-polished) { scroll-padding-top: calc(var(--store-header-height, 
 .store-polished .order-row > .status-pill { justify-self: start; margin-left: 0; font-size: 12px; border-radius: 999px; }
 .store-polished .status-success { color: var(--success); }
 .store-polished .status-failed { color: var(--warning); }
+.store-polished .unavailable-plan > div { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 24px; }
+.store-polished .unavailable-plan > div button { margin: 0; }
 .store-polished .empty-orders h2 { font-size: 22px; font-weight: 650; }
 .store-polished .empty-orders p { font-size: 15px; }
 .store-polished .empty-orders button { min-height: 44px; }

@@ -14,8 +14,10 @@ export function resolvePurchasePlan<T extends PurchaseOption>(
   }
   if (preferAvailable) {
     const requested = hash.slice(1).replace(/^plan-/, '')
-    const initial = plans.find(p => p.listed && p.id === requested)
-      ?? plans.find(p => p.listed && p.enabled)
+    // A stale product link must not silently select a more expensive plan.
+    const linked = plans.find(p => p.id === requested)
+    if (linked) return linked.listed ? linked : { ...linked, enabled: false }
+    const initial = plans.find(p => p.listed && p.enabled)
       ?? plans.find(p => p.listed)
     if (initial) return initial
   }

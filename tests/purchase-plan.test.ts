@@ -63,3 +63,14 @@ test('products with a configured default keep that default when it is paused', (
   const paused = { ...small, enabled: false }
   assert.deepEqual(resolvePurchasePlan([paused, large], undefined, small.id, false, ''), paused)
 })
+
+test('a link to a delisted plan cannot silently select an enabled replacement', () => {
+  for (const [missing, alternative] of [[plus, pro], [small, large]]) {
+    const removed = { ...missing, listed: false, enabled: false }
+    const options = [removed, alternative]
+    const choice = resolvePurchasePlan(options, undefined, missing.id, true, '#plan-' + missing.id)
+    assert.equal(choice.id, missing.id)
+    assert.equal(choice.enabled, false)
+    assert.equal(resolvePurchasePlan(options, undefined, missing.id, true, '').id, alternative.id)
+  }
+})

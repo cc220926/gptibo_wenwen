@@ -273,3 +273,45 @@ check('A paused single-plan partner shows the status on the pass and keeps the a
     await page.locator('#opts input[value="pro-25x"]:checked').waitFor()
     assert.ok(await page.locator('.lnav [data-buy]').isDisabled())
   })
+
+for (const scenario of [
+  { route: '/product/chatgpt#plan-plus', plans: [tiers[1]], next: '#plan-pro-5x', amount: '¥623' },
+  { route: '/product/codex-credits#plan-codex-credits-250', plans: [credits[1]], next: '#plan-codex-credits-500', amount: '¥186' },
+]) {
+  check('A stale shop link requires a new choice ' + scenario.route, scenario, async page => {
+    await page.locator('.site-header .shop-brand-name').waitFor()
+    const stale = page.locator('.unavailable-plan')
+    assert.equal(await page.locator('[data-buy]:visible, .summary-cta:visible, .mobile-purchase-bar:visible').count(), 0)
+    await stale.waitFor()
+    assert.equal(await stale.locator('h1').innerText(), '该套餐已下架')
+    assert.ok(!(await stale.innerText()).includes('上次报价'))
+    const option = stale.getByRole('button').filter({ hasText: scenario.amount })
+    await option.click()
+    assert.equal(new URL(page.url()).hash, scenario.next)
+    await page.locator('#detail .lnav [data-buy]:enabled, .summary-cta:enabled').first().waitFor()
+    assert.ok((await page.locator('#bagPrice:visible, .summary-total .total-price:visible').first().innerText()).includes(scenario.amount))
+  })
+}
+
+check('Removing the selected plan shows its last shop quote and requires an explicit replacement',
+  { route: '/product/chatgpt#plan-plus' }, async (page, catalog, refresh) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator('#detail .lnav [data-buy]:enabled').waitFor()
+    catalog.plans[0].delisted = 1
+    await refresh()
+    await page.waitForFunction(() => !document.querySelector('#storefront-design')?.shadowRoot.querySelector('#detail [data-buy]:enabled'))
+    const stale = page.locator('.unavailable-plan')
+    assert.equal(await stale.count(), 1)
+    assert.equal(await page.locator('[data-buy]:visible, .mobile-purchase-bar:visible').count(), 0)
+    assert.match(await stale.innerText(), /Plus.*¥128\.5/)
+    await stale.getByRole('button').filter({ hasText: 'Pro 5×' }).click()
+    await assertProDetail(page)
+  })
+
+check('A new plan fragment updates the selection on the same English detail page',
+  { locale: 'en', route: '/product/chatgpt#plan-plus' }, async page => {
+    await page.locator('.plan-option.is-selected #plan-plus').waitFor()
+    await page.evaluate(() => { location.hash = 'plan-pro-5x' })
+    await page.locator('.plan-option.is-selected #plan-pro-5x').waitFor()
+    assert.ok((await page.locator('.summary-total .total-price').innerText()).includes('623'))
+  })
