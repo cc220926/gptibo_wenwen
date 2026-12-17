@@ -3,8 +3,9 @@ import { isMuseCode, museConfigured, supplyKind } from './muse/client.ts'
 import { platformBranding, platformAnnouncement, platformBrandingRoute, platformAnnouncementRoute } from './platform-store-settings.ts'
 import { verificationConfig, verifyOrderChallenge } from './turnstile.ts'
 import { inventoryAdmin } from './fulfillment/admin.ts'
-import { createServiceOrder, fulfillService, serviceCatalog, serviceCheckoutEnabled, serviceOrderSummary } from './fulfillment/service.ts'
+import { createServiceOrder, fulfillService, requireStorefrontCheckout, serviceCatalog, serviceCheckoutEnabled, serviceOrderSummary } from './fulfillment/service.ts'
 import { isServicePlan } from '../shared/fulfillment.ts'
+import { storefrontOffer } from '../shared/storefront-sales.ts'
 import { isDeliverySupplierPlan } from './delivery_supplier/client.ts'
 import { isXGiftPlan, xUsername } from '../shared/xgift-products.ts'
 import { recoverXGift, fulfillXGift, preflightXGift, xgiftCheckoutEnabled, xgiftSnapshot, xgiftSnapshotStatement, xgiftSummary } from './xgift/service.ts'
@@ -136,7 +137,12 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
       ) ? 1 : 0 }))
       if (partner && live) offers = await supplierCatalog(env, offers, partner.id)
       const hiddenProductIds: readonly string[] = [...new Set([...platformVisibility.hiddenProductIds, ...('hiddenProductIds' in catalog ? catalog.hiddenProductIds : [])])]
-      return json({ ...catalog, platformBranding: branding, hiddenProductIds, marketingMetric: marketingMetric && { enabled: marketingMetric.enabled, displayText: marketingMetric.displayText, displayCount: marketingMetric.displayCount }, supportContacts: support.contacts, announcement, plans: [...offers, ...customOffers.filter(plan => !plan.hidden && !plan.delisted).map(({ muse_product_code: code, muse_max_cost_cents: _cost, ...plan }) => ({ ...plan, supply_kind: supplyKind(code), enabled: plan.enabled && (plan.delivery_provider === 'muse' ? supplyOpen(code) : customOpen) && (plan.delivery_type !== 'stock' || plan.stock_available > 0) ? 1 : 0 }))].filter(plan => !hiddenProductIds.includes(plan.product_id)), mode: live ? 'live' : 'demo', checkoutEnabled: testing || live || email || xgiftCheckoutEnabled(env) || customOpen || museOpen, testingEnabled: testing }, 200, { 'Server-Timing': `catalog;dur=${(performance.now() - started).toFixed(1)}` })
+      const visible = [...offers, ...customOffers.filter(plan => !plan.hidden && !plan.delisted).map(({ muse_product_code: code, muse_max_cost_cents: _cost, ...plan }) => ({
+        ...plan, supply_kind: supplyKind(code),
+        enabled: plan.enabled && (plan.delivery_provider === 'muse' ? supplyOpen(code) : customOpen) && (plan.delivery_type !== 'stock' || plan.stock_available > 0) ? 1 : 0,
+      }))].map(storefrontOffer).filter(plan => !hiddenProductIds.includes(plan.product_id) &&
+        !('supply_kind' in plan && plan.supply_kind === 'codex-sms' && hiddenProductIds.includes('codex-sms')))
+      return json({ ...catalog, platformBranding: branding, hiddenProductIds, marketingMetric: marketingMetric && { enabled: marketingMetric.enabled, displayText: marketingMetric.displayText, displayCount: marketingMetric.displayCount }, supportContacts: support.contacts, announcement, plans: visible, mode: live ? 'live' : 'demo', checkoutEnabled: testing || live || email || xgiftCheckoutEnabled(env) || customOpen || museOpen, testingEnabled: testing }, 200, { 'Server-Timing': `catalog;dur=${(performance.now() - started).toFixed(1)}` })
     }
     if (path === '/api/orders/client' && method === 'POST') {
       await body(request)
@@ -194,6 +200,7 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
       const plan = await env.INTEREST_DB.prepare('SELECT * FROM catalog_plans WHERE id=? AND enabled=1').bind(data.plan).first<Plan>()
       if (partner && plan && (!plan.partner_enabled || !partnerProductAllowed(env, plan.product_id))) throw new ApiError('该商品暂未开放代理销售。', 409)
       if (!plan) throw new ApiError('该套餐已暂停销售，请选择其他套餐。', 409)
+      requireStorefrontCheckout(plan)
       if (partner && await env.INTEREST_DB.prepare('SELECT 1 FROM partner_product_order p,json_each(p.hidden_product_ids) h WHERE p.partner_id=? AND h.value=?').bind(partner.id, plan.product_id).first()) throw new ApiError('该商品已被商店下架，请选择其他商品。', 409)
       if (await platformProductHidden(env, plan.product_id)) throw new ApiError('该商品已下架，请选择其他商品。', 409)
       const offer = partner ? await env.INTEREST_DB.prepare('SELECT * FROM partner_prices WHERE partner_id=? AND plan=?').bind(partner.id, plan.id).first<{ price_cents: number; cost_cents: number; version: number }>() : null

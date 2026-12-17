@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, createHmac } from 'node:crypto'
 import { customerFixture } from './customer-fixture.ts'
+import { historicalSupplierOrder } from './historical-order-fixture.ts'
 import { applyPaymentResult, findPayment } from '../worker/payments/service.ts'
-import { fulfillMuse, reconcileMuse } from '../worker/muse/service.ts'
+import { fulfillMuse, reconcileMuse, supplyCheckoutEnabled } from '../worker/muse/service.ts'
 import { fulfillService, reconcileServices, sendServiceMail, expireReservations } from '../worker/fulfillment/service.ts'
 import { museProducts } from '../worker/muse/client.ts'
 import { signZpayParams } from '../worker/payments/zpay-protocol.ts'
@@ -441,20 +442,43 @@ for (const [code, price, cost, asynchronous] of [['muse_1b_pro', 3500, 800, true
   })
 }
 
-test('extra GPTibo SKUs (接码 / ChatGPT 成品号) open only by exact code and never by the Muse gate', async t => {
+async function retryHistoricalSupplierOrder(s: Awaited<ReturnType<typeof setup>>) {
+  const { id, key } = await historicalSupplierOrder(s.db, s.env, s.buyer, s.plan, s.spec.maxCostCents)
+  const retry = await s.create(key)
+  assert.equal(retry.status, 200)
+  const order = (await retry.json()).order
+  assert.equal(order.id, id)
+  assert.equal(order.price, s.spec.priceCents / 100)
+  assert.equal(order.serviceDelivery.provider, 'muse')
+  return order
+}
+
+test('ChatGPT accounts require contact even with supply enabled, while old orders retain their payment route', async t => {
   const s = await setup(t, 'zpay', { productCode: 'gpt-plus-account' })
   s.products.push({ code: 'grok-us-plus-monthly', name: '未开放', supply_minor: 1, enabled: true, available: true, fulfillment_type: 'account_delivery' },
     { code: 'codex-sms-once', name: '接码', supply_minor: 200, enabled: true, available: true, fulfillment_type: 'account_delivery' })
   assert.deepEqual((await museProducts(s.env)).map(p => p.code), ['gpt-plus-account', 'codex-sms-once'])
   const catalogEnabled = async () => (await (await s.request('/api/catalog')).json()).plans.find((p: { id: string }) => p.id === s.plan)?.enabled
   // Muse switches alone do not open a non-Muse SKU.
+  assert.equal(supplyCheckoutEnabled(s.env, s.spec.supplierCode), false)
   assert.equal((await s.create()).status, 409); assert.equal(await catalogEnabled(), 0)
-  s.env.GPTIBO_SUPPLY_ENABLED = 'codex-sms-once'; assert.equal((await s.create()).status, 409)
+  s.env.GPTIBO_SUPPLY_ENABLED = 'codex-sms-once'
+  assert.equal(supplyCheckoutEnabled(s.env, s.spec.supplierCode), false)
+  assert.equal((await s.create()).status, 409)
   s.env.GPTIBO_SUPPLY_ENABLED = 'codex-sms-once, gpt-plus-account'; s.env.MUSE_CHECKOUT_ENABLED = 'false'
-  assert.equal(await catalogEnabled(), 1)
+  assert.equal(supplyCheckoutEnabled(s.env, s.spec.supplierCode), true)
   const listed = (await (await s.request('/api/catalog')).json()).plans.find((p: { id: string }) => p.id === s.plan)
   assert.equal(listed.supply_kind, 'gpt-account'); assert.equal(listed.muse_product_code, undefined); assert.equal(listed.muse_max_cost_cents, undefined)
-  const o = await s.order()
+  assert.equal(listed.price_cents, 9000)
+  assert.equal(listed.enabled, 0)
+  assert.equal(listed.delivery_provider, null)
+  assert.match(listed.purchase_note, /联系客服.*人工发货/)
+  const rejected = await s.create()
+  assert.equal(rejected.status, 409)
+  assert.match(await rejected.text(), /联系客服/)
+  assert.deepEqual(s.calls.map(c => c.path), ['/products']) // Only the explicit discovery call above.
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
+  const o = await retryHistoricalSupplierOrder(s)
   // Uses the normal service payment route, not the Muse route (whose credentials are missing here).
   Object.assign(s.env, { MUSE_PAYMENT_PROVIDER: 'mapay', MAPAY_KEY: undefined })
   const options = await (await s.request(`/api/orders/${o.id}/payment`, { action: 'options' }, s.buyer)).json()
@@ -487,7 +511,15 @@ test('Codex SMS delivery mail uses the new redemption site with or without a leg
       const instructions = withLegacyAddress ? '前往sms.llvi.de兑换。' : '请妥善保管兑换码。'
       const s = await setup(t, 'zpay', { productCode: 'codex-sms-once', deliveryContent, instructions })
       s.env.GPTIBO_SUPPLY_ENABLED = 'codex-sms-once'
-      const order = await s.order()
+      const listed = (await (await s.request('/api/catalog')).json()).plans.find((p: { id: string }) => p.id === s.plan)
+      assert.equal(listed.supply_kind, 'codex-sms')
+      assert.equal(listed.enabled, 0)
+      const rejected = await s.create()
+      assert.equal(rejected.status, 409)
+      assert.match(await rejected.text(), /接码.*缺货/)
+      assert.equal(s.calls.length, 0)
+      assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
+      const order = await retryHistoricalSupplierOrder(s)
       assert.equal((await s.read(order.id)).delivery.redemptionUrl, undefined)
       await s.pay(order.id)
       await sendServiceMail(s.env, order.id)

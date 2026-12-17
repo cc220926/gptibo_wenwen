@@ -140,6 +140,13 @@ def scan(root, files):
                     ('tests/muse-native.test.ts', 'ai.aikm.workers.dev', '/guide'),
                     ('tests/muse-native.test.ts', 'sms.llvi.de', '/'),
                 )
+                # Approved storefront shortcut only. Other paths or files still fail review.
+                sms_storefront = (
+                    name == 'shared/storefront-sales.ts'
+                    and parsed_url.scheme == 'https' and parsed_url.netloc == 'aisvip1688.com'
+                    and parsed_url.path == '/products/us-sms-verification'
+                    and text[match.end():].startswith("'")
+                )
                 # Only these official documentation links in the public buying guides.
                 help_reference = (
                     parsed_url.scheme == 'https' and parsed_url.netloc == 'help.openai.com'
@@ -151,7 +158,7 @@ def scan(root, files):
                         '/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans',
                     }
                 )
-                if not (allowed_host(host) or documented_storefront or codex_redemption or help_reference):
+                if not (allowed_host(host) or documented_storefront or codex_redemption or sms_storefront or help_reference):
                     findings.append((name, line, 'unexpected external host'))
     return sorted(set(findings))
 

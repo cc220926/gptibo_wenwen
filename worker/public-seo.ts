@@ -7,9 +7,10 @@ import { ApiError } from './platform.ts'
 import { partnerCatalog, resolvePartner } from './partners.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { referralCodePattern } from '../shared/partner-link.ts'
-import { publicPrice, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
+import { publicPrice, publicProductForPath, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
 import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, subscriptionWarranty, supportedRegionsSource, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
 import { musePromoPath } from '../shared/storefront-media.ts'
+import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 
 export type SeoEnv = Env & { STOREFRONT_SEO_ORIGIN?: string; STOREFRONT_BLOG_ORIGIN?: string; STOREFRONT_BLOG_GUIDES?: string; INDEXNOW_KEY?: string; SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> } }
 function structuredDataForHelpArticle(origin: string, brand: string, article: PublicArticle): StructuredData {
@@ -38,10 +39,24 @@ export const offerSearchName = (offer: { id: string; name: string }) => {
   const plan = officialPlans[offer.id]
   return plan && plan.name !== offer.name ? `${offer.name}（官方 ${plan.name}）` : offer.name
 }
+
+// Keep the public detail pages discoverable, without advertising a local checkout.
+function purchaseNote(product: PublicProduct) {
+  if (product.path === '/product/gpt-plus') return '联系客服购买，人工发货'
+  if (product.path === '/product/codex-sms') return '本站缺货，可前往外站'
+}
+function smsLink(product: PublicProduct) {
+  return product.path === '/product/codex-sms'
+    ? `<p><a href="${escape(SMS_PURCHASE_URL)}" target="_blank" rel="noopener noreferrer">前往外站购买接码 ↗</a></p>`
+    : ''
+}
+
 // Plain-text summary for AI search engines, generated from the live catalog.
 function llmsText(origin: string, catalog: PublicCatalog, products: PublicProduct[], blogHome?: string) {
   const brand = catalog.platformBranding?.name || '商店'
-  const lines = products.flatMap(product => product.offers.filter(offer => offer.enabled).map(offer => `- ${product.name} ${offerSearchName(offer)}：¥${publicPrice(offer.price_cents)}`))
+  const lines = products.flatMap(product => purchaseNote(product)
+    ? [`- ${product.name}：${product.description}`]
+    : product.offers.filter(offer => offer.enabled).map(offer => `- ${product.name} ${offerSearchName(offer)}：¥${publicPrice(offer.price_cents)}`))
   return `# ${brand}（${new URL(origin).host}）
 
 > ${[catalog.platformBranding?.description, '本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。'].filter(Boolean).join(' ')}
@@ -54,7 +69,7 @@ ChatGPT Pro 档位对应：Pro 5× = 官方 Pro 100，Pro 10× = 官方 Pro 200�
 
 ## 购买与售后
 
-- 本站按人民币标价，最终金额和可用支付方式以结算页为准。
+- 站内订单按人民币标价，最终金额和可用支付方式以结算页为准。
 - ${purchaseGuidance.progress}
 - ${purchaseGuidance.credentials}
 - ${purchaseGuidance.region} [${supportedRegionsSource.title}](${supportedRegionsSource.href})
@@ -72,7 +87,7 @@ ${blogHome ? `- [教程笔记](${blogHome})\n` : ''}`
 
 // Standalone, server-rendered price list for crawlers that do not run the
 // storefront bundle. Prices and availability come from the same read-only
-// catalog snapshot; ordering still happens on the unchanged product pages.
+// catalog snapshot. Products sold elsewhere only show their purchase instructions.
 const pricingFaq = [
   { q: '哪些商品需要提供 ChatGPT Session？', a: purchaseGuidance.credentials },
   { q: '付款后多久到账？', a: purchaseGuidance.progress },
@@ -89,9 +104,13 @@ export const indexNowKey = (value?: string) => value && /^[A-Za-z0-9-]{8,128}$/.
 export function pricingPage(origin: string, catalog: PublicCatalog, products: PublicProduct[], blogHome?: string) {
   const brand = catalog.platformBranding?.name || '商店'
   const purchasable = (catalog as { checkoutEnabled?: boolean }).checkoutEnabled !== false
-  const listed = products.map(product => ({ product, offers: product.offers.filter(offer => offer.enabled) })).filter(item => item.offers.length)
+  const listed = products.map(product => ({ product, note: purchaseNote(product), offers: product.offers.filter(offer => offer.enabled) })).filter(item => item.offers.length || item.note)
   const productLinks = listed.map(({ product }) => `<a href="#pricing-${escape(product.id)}">${escape(product.name)}</a>`).join('')
-  const tables = listed.map(({ product, offers }) => {
+  const tables = listed.map(({ product, offers, note }) => {
+    if (note) return `<section class="pricing-product" aria-labelledby="pricing-${escape(product.id)}">
+      <h2 id="pricing-${escape(product.id)}">${escape(product.name)}<a href="${escape(product.path)}">查看购买说明 ›</a></h2>
+      <p>${escape(product.description)}</p>${smsLink(product)}
+    </section>`
     const tier = offers.some(offer => officialTier(offer.id))
     const rows = offers.map(offer => `<tr><td>${escape(offer.name)}</td>${tier ? `<td>${escape(officialTier(offer.id) ?? '—')}</td>` : ''}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td></tr>`).join('')
     return `<section class="pricing-product" aria-labelledby="pricing-${escape(product.id)}">
@@ -103,7 +122,7 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
   const body = `<div class="help-article pricing-page">
     <nav class="help-article-breadcrumb" aria-label="当前位置"><a href="/">${escape(brand)}</a><span aria-hidden="true">›</span><span aria-current="page">价格表</span></nav>
     <h1 id="pricing-title">ChatGPT 订阅与 Codex 点数价格表</h1>
-    <p class="pricing-lead">下表列出本站各规格的人民币价格。最终金额和可用支付方式以结算页为准。</p>
+    <p class="pricing-lead">这里列出各商品的价格和购买方式。站内订单的最终金额和可用支付方式以结算页为准。</p>
     ${purchasable ? '' : '<p class="pricing-notice" role="status">商店当前暂停下单，价格仅供参考。</p>'}
     ${listed.length > 1 ? `<nav class="pricing-index" aria-label="按商品查看价格">${productLinks}</nav>` : ''}
     ${tables || '<p class="pricing-notice">当前没有在售商品。</p>'}
@@ -128,7 +147,8 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
     })),
   })
   const title = 'ChatGPT Plus / Pro 代充价格表 · Codex 点数价格 · ' + brand
-  const description = (listed.length ? '本站报价：' + listed.flatMap(({ product, offers }) => offers.slice(0, 2).map(offer => `${product.name} ${offer.name} ¥${publicPrice(offer.price_cents)}`)).slice(0, 4).join('，') + '。' : '') + '查看各规格人民币价格、充值进度查询方式、账号凭据要求、适用地区和订阅质保范围。'
+  const quotes = listed.flatMap(({ product, offers, note }) => note ? [] : offers.slice(0, 2).map(offer => `${product.name} ${offer.name} ¥${publicPrice(offer.price_cents)}`)).slice(0, 4)
+  const description = (quotes.length ? '本站报价：' + quotes.join('，') + '。' : '') + '查看各规格人民币价格、充值进度查询方式、账号凭据要求、适用地区和订阅质保范围。'
   return { brand, title, description, body, structured: { jsonLd: ld(...items), ogTags: og('website', url, title, description, brand) } }
 }
 
@@ -275,7 +295,8 @@ function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnab
   ].filter(Boolean).join('') || '选择商品可查看对应规格的交付内容、价格和售后条件。'
   const links = products.map(product => {
     const available = checkoutEnabled && product.offers.some(offer => offer.enabled)
-    return `<li><a href="${escape(product.path)}">${escape(product.name)}</a>${available ? '' : '（暂不可购买）'}</li>`
+    const status = purchaseNote(product) ?? (available ? '' : '暂不可购买')
+    return `<li><a href="${escape(product.path)}">${escape(product.name)}</a>${status ? '（' + status + '）' : ''}</li>`
   }).join('')
   return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
     <p class="storefront-startup-brand">${escape(brand)} · 独立第三方服务商</p>
@@ -318,12 +339,11 @@ const productStartupCopy: Record<string, { title?: string; summary?: string; gui
     guideTitle: 'Codex 点数怎么选',
   },
   '/product/codex-sms': {
-    title: 'Codex 接码 CDK',
+    title: 'Codex 接码',
     guide: '/help/codex-credits',
     guideTitle: '接码和点数有什么区别',
   },
   '/product/gpt-plus': {
-    summary: '本商品单独交付一个 ChatGPT 成品账号，无需提供你原账号的 Session。原账号的聊天记录不会转入新账号。交付内容与售后按所选规格的购买须知确认。',
     guide: '/help/recharge-or-account',
     guideTitle: '充值和成品账号有什么区别',
   },
@@ -338,11 +358,13 @@ function productStartupShell(brand: string, product: PublicProduct, checkoutEnab
   const copy = productStartupCopy[product.path]
   if (!copy) return startupShell(brand)
   const names = checkoutEnabled ? [...new Set(product.offers.filter(offer => offer.enabled).map(offer => offerSearchName(offer)))] : []
+  const options = purchaseNote(product) ? smsLink(product)
+    : names.length ? `<ul class="storefront-startup-offers" aria-label="可选规格">${names.map(name => `<li>${escape(name)}</li>`).join('')}</ul>` : '<p>此商品当前暂不可购买。</p>'
   return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
     <p class="storefront-startup-brand">${escape(brand)}</p>
     <h1 class="storefront-startup-title" id="storefront-startup-title">${escape(copy.title ?? product.name)}</h1>
     <p class="storefront-startup-summary">${escape(copy.summary ?? product.description)}</p>
-    ${names.length ? `<ul class="storefront-startup-offers" aria-label="可选规格">${names.map(name => `<li>${escape(name)}</li>`).join('')}</ul>` : '<p>此商品当前暂不可购买。</p>'}
+    ${options}
     <p class="storefront-startup-guide"><a href="${copy.guide}">${copy.guideTitle}</a></p>
     <p class="storefront-startup-status" role="status">正在加载商品详情…</p>
     ${startupRecovery}
@@ -558,7 +580,15 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const { catalog, fetchedAt, fresh } = await publicCatalog(env, origin)
   const branding = catalog.platformBranding!, products = publicProducts(catalog)
   const brand = branding.name || '商店'
-  const product = products.find(p => p.path === normalized)
+  const product = publicProductForPath(products, normalized)
+  if (product && product.path !== normalized) {
+    // Old custom listings used the underlying product ID. Only redirect known
+    // visible aliases, and never forward the request query to the destination.
+    return secureResponse(request, new Response(null, {
+      status: 302,
+      headers: { Location: product.path, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
+    }))
+  }
   if (normalized.startsWith('/product/') && !product) {
     if (url.searchParams.get('from') === 'help' && publicArticles.some(item => item.related === normalized)) {
       return secureResponse(request, new Response(null, {

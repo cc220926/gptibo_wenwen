@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import candidate from '../../worker/storefront-entry.ts'
 import { customerFixture } from '../../tests/customer-fixture.ts'
+import { historicalSupplierOrder } from '../../tests/historical-order-fixture.ts'
 import { productMap } from '../../worker/recharge/client.ts'
 import { signZpayParams } from '../../worker/payments/zpay-protocol.ts'
 import type { Env } from '../../worker/platform.ts'
@@ -83,7 +84,7 @@ test('production flags: candidate live orders survive baseline rollback with ori
   const rechargeCreates = new Map<string, number>(), redemptionCreates = new Map<string, number>(), nativeCreates = new Map<string, number>()
   const nativeDeliveryReads = new Map<string, number>(), emailKeys = new Set<string>(), recoveryCodes = new Map<string, string>()
   const forbiddenNetwork: string[] = []
-  let challengeCalls = 0
+  let challengeCalls = 0, nativeRequests = 0
   const delivery = 'ISOLATED-ACCOUNT@example.test----NOT-A-REAL-PASSWORD----ISOLATED-CODE'
   const bump = (counts: Map<string, number>, id: string) => counts.set(id, (counts.get(id) ?? 0) + 1)
   const mapped = productMap(env)
@@ -138,6 +139,7 @@ test('production flags: candidate live orders survive baseline rollback with ori
         return Response.json({ code: 1, pid: env.ZPAY_PID, type: 'alipay', out_trade_no: id.slice(4), money: money(Number(order.price_cents)), status: paid.has(id) ? 1 : 0, trade_no: 'trade_' + id.slice(4) })
       }
       if (url.origin === 'https://api.gptibo.com') {
+        nativeRequests++
         assert.equal(headers.get('X-Key-Id'), env.MUSE_KEY_ID)
         assert.equal(headers.get('X-Signature'), mac([method, url.pathname, '', headers.get('X-Timestamp'), headers.get('X-Nonce'), headers.get('X-Key-Id'), headers.get('Idempotency-Key') ?? '', digest(raw)].join('\n'), env.MUSE_API_SECRET!))
         const path = url.pathname.replace(/^\/v1/, '')
@@ -204,10 +206,23 @@ test('production flags: candidate live orders survive baseline rollback with ori
   await json(await submit(codex.id, codexKey)); assert.equal(redemptionCreates.get(codexRemote.order_id), 1)
   const product = await json(await call('/api/admin/inventory/products', { name: 'ChatGPT Plus 成品账号', category: '独立预发布', description: 'Synthetic fulfillment fixture' }, s.admin))
   const plan = await json(await call('/api/admin/inventory/plans', { productId: product.id, name: '成品账号', priceCents: 8500, kind: 'muse', enabled: true, purchaseNote: '隔离验收', instructions: '不可用测试资料', supplierCode: 'gpt-plus-account', maxCostCents: 100 }, s.admin))
-  const accountPayload = { plan: plan.id, key: crypto.randomUUID(), expectedPrice: 8500, email: 'buyer@example.test', ...challenge }
-  const account = (await json(await call('/api/orders', accountPayload, buyer), 201)).order
+  const listed = (await json(await call('/api/catalog'))).plans.find((p: { id: string }) => p.id === plan.id)
+  assert.equal(listed.price_cents, 9000); assert.equal(listed.enabled, 0)
+  const accountPayload = { plan: plan.id, expectedPrice: 8500, email: 'buyer@example.test', ...challenge }
+  for (const expectedPrice of [accountPayload.expectedPrice, listed.price_cents]) {
+    const rejected = await call('/api/orders', { ...accountPayload, expectedPrice, key: crypto.randomUUID() }, buyer)
+    assert.equal(rejected.status, 409)
+    assert.match(await rejected.text(), /联系客服/)
+  }
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders WHERE plan=?').get(plan.id)!.n, 0)
+  assert.equal(nativeRequests, 0, 'Rejected account purchases must not contact the supplier')
+
+  // The historical order keeps its original quote and supplier snapshot across rollback.
+  const historical = await historicalSupplierOrder(s.db, env, buyer, plan.id, 100)
+  const account = (await json(await call('/api/orders', { ...accountPayload, key: historical.key }, buyer))).order
+  assert.equal(account.id, historical.id); assert.equal(account.price, 85)
   assert.equal(account.mode, 'live'); assert.equal(account.status, 'pending')
-  assert.equal((await json(await call('/api/orders', accountPayload, buyer))).order.id, account.id)
+  assert.equal(account.serviceDelivery.provider, 'muse')
   const payment = await json(await call(`/api/orders/${account.id}/payment`, { action: 'create' }, buyer))
   assert.equal(payment.payment.provider, 'zpay'); assert.equal(nativeCreates.size, 0)
   const cashier = new URL(payment.payment.qr)
@@ -302,7 +317,7 @@ test('production flags: candidate live orders survive baseline rollback with ori
   assert.deepEqual(forbiddenNetwork, [], 'No unexpected network target or invalid outbound protocol may be swallowed')
   for (const key of protectedKeys) assert.equal((env as unknown as Record<string, unknown>)[key], production[key], key)
   assertVariables()
-  t.diagnostic(JSON.stringify({ protocolSimulationOnly: true, syntheticCatalogFixture: true, retailCents: { plus: 13800, codex500: 19900, gptAccount: 8500 }, realExternalRequests: 0, sameDatabaseAcrossRollback: true, allProductionVariablesAudited: Object.keys(production).length, protectedProductionKeys: protectedKeys.length, candidateOrders: ['Plus pending', 'Codex 500 processing', 'GPTibo gpt-plus-account processing via ZPAY'], baselineFinalPaidSuccess: 3, baselineEmailRecovery: { normalPublicApi: true, codeFromInterceptedMail: true, recoveredOriginalOrders: 3, unchangedOrderOwnership: true, codeReplayDenied: true, foreignBuyerDenied: true }, supplierPurchases: [...nativeCreates.values()].reduce((a, b) => a + b, 0), rechargeOrders: rechargeCreates.size, rechargeSubmissions: redemptionCreates.size, verifiedCallbacks: ['ZPAY MD5 plus authoritative query', 'Recharge HMAC', 'Native supplier HMAC'], turnstileEnabled: env.TURNSTILE_ENABLED, mailIdempotencyKeys: emailKeys.size }))
+  t.diagnostic(JSON.stringify({ protocolSimulationOnly: true, syntheticCatalogFixture: true, retailCents: { plus: 13800, codex500: 19900, gptAccount: listed.price_cents }, accountCheckoutRejected: true, historicalAccountCents: account.price * 100, realExternalRequests: 0, sameDatabaseAcrossRollback: true, allProductionVariablesAudited: Object.keys(production).length, protectedProductionKeys: protectedKeys.length, candidateOrders: ['Plus pending', 'Codex 500 processing', 'Historical gpt-plus-account processing via ZPAY'], baselineFinalPaidSuccess: 3, baselineEmailRecovery: { normalPublicApi: true, codeFromInterceptedMail: true, recoveredOriginalOrders: 3, unchangedOrderOwnership: true, codeReplayDenied: true, foreignBuyerDenied: true }, supplierPurchases: [...nativeCreates.values()].reduce((a, b) => a + b, 0), rechargeOrders: rechargeCreates.size, rechargeSubmissions: redemptionCreates.size, verifiedCallbacks: ['ZPAY MD5 plus authoritative query', 'Recharge HMAC', 'Native supplier HMAC'], turnstileEnabled: env.TURNSTILE_ENABLED, mailIdempotencyKeys: emailKeys.size }))
 })
 
 test('production flags: main-store HTML and catalog make zero external calls; concurrent SEO reads share only the SEO budget', async t => {

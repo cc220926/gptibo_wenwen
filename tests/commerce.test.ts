@@ -11,6 +11,7 @@ import { PAYOUT_COOLDOWN_MS } from '../worker/finance.ts'
 import { generateReferralCode } from '../shared/partner-link.ts'
 import { emptyAnnouncement } from '../shared/announcements.ts'
 import { provisionPartner } from '../worker/partner-provision.ts'
+import { historicalOrder } from './historical-order-fixture.ts'
 
 const credential = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
 async function setup(beforeMigration?: string) {
@@ -573,9 +574,20 @@ test('explicit testing configuration opens checkout and retains nonfinancial ord
   assert.equal(overview.demo_amount, 13900)
 })
 
-test('state transitions require payment and phone acquisition; concurrent actions produce one audited change', async t => {
+test('legacy SMS rejects new purchases but existing orders keep idempotency and audited state transitions', async t => {
   const s = await setup(); t.after(() => s.db.close())
-  const buyer = await s.buyer(); const order = await s.create(buyer, 'codex-sms-once', 1000)
+  const buyer = await s.buyer()
+  const payload = { email: 'buyer@example.test', plan: 'codex-sms-once', expectedPrice: 1000 }
+  const catalog = await (await s.request('/api/catalog')).json()
+  assert.equal(catalog.plans.find((p: { id: string }) => p.id === payload.plan).enabled, 0)
+  const rejected = await s.request('/api/orders', { ...payload, key: crypto.randomUUID() }, buyer)
+  assert.equal(rejected.status, 409)
+  assert.match(await rejected.text(), /接码.*缺货/)
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
+  const order = await historicalOrder(s.db, buyer, payload.plan, 'demo')
+  const retry = await s.request('/api/orders', { ...payload, key: order.key }, buyer)
+  assert.equal(retry.status, 200)
+  assert.equal((await retry.json()).order.id, order.id)
   const action = (action: string, version: number) => s.request(`/api/orders/${order.id}/demo-actions`, { action, version }, buyer)
   assert.equal((await action('submit-success', 0)).status, 409)
   const [p1,p2] = await Promise.all([action('pay', 0), action('pay', 0)])

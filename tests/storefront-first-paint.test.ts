@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { customerFixture } from './customer-fixture.ts'
 import type { Env } from '../worker/platform.ts'
+import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 
 const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'))
 const worker = (await import('../' + config.main)).default
@@ -46,8 +47,8 @@ const pages = [
   { path: '/' },
   { path: '/product/chatgpt', title: 'ChatGPT 订阅', guide: 'plus-vs-pro', offer: 'Plus' },
   { path: '/product/codex-credits', title: 'Codex 点数', guide: 'codex-credits', offer: '250 点' },
-  { path: '/product/codex-sms', title: 'Codex 接码 CDK', guide: 'codex-credits', summary: /CDK.*验证码/ },
-  { path: '/product/gpt-plus', title: 'ChatGPT Plus 成品账号', guide: 'recharge-or-account', summary: /单独.*账号/ },
+  { path: '/product/codex-sms', title: 'Codex 接码', guide: 'codex-credits', summary: /本站缺货.*外站/ },
+  { path: '/product/gpt-plus', title: 'ChatGPT Plus 成品账号', guide: 'recharge-or-account', summary: /90 元.*联系客服.*人工发货/ },
   { path: '/product/muse', title: 'MuseAI 成品账号', guide: 'after-payment', summary: /Muse.*账号资料/ },
 ]
 for (const { path, title, guide, offer, summary } of pages) {
@@ -70,9 +71,13 @@ for (const { path, title, guide, offer, summary } of pages) {
         assert.ok(root.includes('href="/help/' + guide + '"'))
         if (offer) assert.ok(root.includes('<li>' + offer + '</li>'))
         if (summary) assert.match(root, summary)
-        if (path === '/product/muse' || path === '/product/gpt-plus') {
+        if (path === '/product/muse') {
           assert.match(root, /暂不可购/)
           assert.doesNotMatch(root, /内部测试规格/)
+        }
+        if (path === '/product/gpt-plus' || path === '/product/codex-sms') {
+          assert.doesNotMatch(root, /暂不可购|内部测试规格|可选规格|CDK|自动交付/)
+          assert.equal(root.includes(`href="${SMS_PURCHASE_URL}" target="_blank" rel="noopener noreferrer"`), path === '/product/codex-sms')
         }
       } else {
         assert.deepEqual([...root.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map(match => match[1]), ['ChatGPT 订阅与 Codex 点数服务'])
@@ -81,6 +86,8 @@ for (const { path, title, guide, offer, summary } of pages) {
         assert.match(root, /独立.*服务/)
         assert.match(root, /href="\/help\/after-sales"/)
         for (const page of pages.slice(1)) assert.ok(root.includes('href="' + page.path + '"'), page.path)
+        assert.match(root, /Codex 接码<\/a>（本站缺货，可前往外站）/)
+        assert.match(root, /ChatGPT Plus 成品账号<\/a>（联系客服购买，人工发货）/)
       }
       assert.doesNotMatch(root, /<(form|button)\b/)
       assert.match(root, /href=""[^>]*>重新加载<\/a>/, 'Reload works even when the application script fails')
@@ -122,7 +129,7 @@ for (const [hidden, heading, excluded] of [
   })
 }
 
-test('account inventory changes what the public directory and product page advertise', async t => {
+test('available stock does not turn a support-only account into an automatic checkout', async t => {
   const s = await customerFixture(); t.after(() => s.db.close())
   addServiceFixtures(s)
   s.db.prepare('UPDATE service_products SET name=? WHERE id=?').run('ChatGPT Plus 成品账号 <测试>', 'a11')
@@ -132,12 +139,12 @@ test('account inventory changes what the public directory and product page adver
     MAIL_PUBLIC_ORIGIN: 'https://shop.example.test', PAYMENT_NOTIFY_ORIGIN: origin, RESEND_API_KEY: 'test', RESEND_FROM: 'Shop <shop@example.test>' })
   const get = async (path: string) => initialRoot(await (await worker.fetch(new Request(origin + path), env)).text())
   const home = await get('/')
-  assert.match(home, /<a href="\/product\/gpt-plus">ChatGPT Plus 成品账号 &lt;测试&gt;<\/a><\/li>/)
+  assert.match(home, /<a href="\/product\/gpt-plus">ChatGPT Plus 成品账号 &lt;测试&gt;<\/a>（联系客服购买，人工发货）<\/li>/)
   assert.match(home, /<a href="\/product\/muse">MuseAI 成品账号<\/a>（暂不可购买）/)
   const product = await get('/product/gpt-plus')
   assert.match(product, /ChatGPT Plus 成品账号 &lt;测试&gt;<\/h1>/)
-  assert.match(product, /<li>内部测试规格<\/li>/)
-  assert.doesNotMatch(product, /<测试>|暂不可购/)
+  assert.match(product, /90 元.*联系客服.*人工发货/)
+  assert.doesNotMatch(product, /<测试>|暂不可购|内部测试规格|自动交付/)
 })
 
 test('first paint omits hidden, delisted and upcoming products and stays off scoped or failed responses', async t => {
@@ -154,6 +161,8 @@ test('first paint omits hidden, delisted and upcoming products and stays off sco
     assert.ok(!home.includes('href="/product/' + id + '"'))
     assert.equal((await get('/product/' + id)).status, 404)
   }
+  assert.doesNotMatch(home, /前往外站|客服购买|人工发货/)
+  assert.equal((await get('/product/a11')).status, 404)
   for (const path of ['/r/ABC123', '/s/ABC123/product/gpt-plus']) {
     const scoped = await get(path)
     assert.match(scoped.headers.get('X-Robots-Tag')!, /noindex/)

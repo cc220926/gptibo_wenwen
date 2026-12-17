@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { GPT_ACCOUNT_PRICE_CENTS, SMS_PURCHASE_URL } from '../../shared/storefront-sales'
 import { appleIdPurchaseUrl } from '@/lib/apple-id'
 import { catalogSubscriptionPlans, subscriptionDeck, subscriptionSaleStatus } from '@/lib/catalog-display'
 import { storefrontHref } from '@/lib/storefront-routing'
@@ -14,8 +15,6 @@ import type { SupportContacts } from '../../shared/support-contacts'
 import { startEffects, type DesignState } from './effects.js'
 import markup from './storefront.html?raw'
 import css from './storefront.css?inline'
-import { UseCases } from './UseCases'
-import useCasesCss from './use-cases.css?inline'
 import passCss from './membership.css?inline'
 import mainShopCss from './main-shop.css?inline'
 import orderActivityCss from '@/styles/order-activity.css?inline'
@@ -40,6 +39,8 @@ function bindLinks(root: ShadowRoot, props: Props) {
     const hash = link.getAttribute('href') ?? ''
     if (link.hasAttribute('data-apple-id-shortcut')) {
       link.href = appleIdPurchaseUrl
+    } else if (link.hasAttribute('data-sms-shortcut')) {
+      link.href = SMS_PURCHASE_URL
     } else if (action === 'orders' || action?.startsWith('product/')) {
       link.href = storefrontHref(action)
       link.dataset.page = action
@@ -143,8 +144,7 @@ function partnerTiles(root: ShadowRoot, products: PublicProduct[], props: Props)
     }
   }
   half?.classList.add('unpaired-tile')
-  // Keep shared sections mounted when refreshing prices. Detaching them blurs
-  // focused links and clears the selected prompt in manual copy mode.
+  // Keep shared sections mounted so price refreshes preserve link focus.
   const next = [...visibleTiles, ...[...known.values()].filter(tile => !active.has(tile))]
   const retained = new Set<Element>(next)
   for (const child of [...tiles.children]) if (!retained.has(child)) child.remove()
@@ -287,22 +287,16 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     one('.facts li:nth-child(3) b').innerHTML = '30 天质保<sup>1</sup>'
     one('.facts li:nth-child(3) span').textContent = '质保订阅本身，从充值成功时起算。'
   }
-  const accounts = available('gpt-plus')
-  const [account] = accounts
-  const automaticCount = accounts.filter(p => p.delivery_type === 'stock' || p.delivery_provider === 'muse').length
-  const allAutomatic = automaticCount === accounts.length
-  let accountCaption = '交付方式以所选规格为准'
-  if (allAutomatic) accountCaption = '账号资料在订单里领取'
-  else if (automaticCount === 0) accountCaption = '付款后联系客服人工交付'
-  const accountDelivery = allAutomatic ? '付款后自动交付，' + accountCaption : accountCaption
   one('.tile-wide').hidden = !product('gpt-plus')
-  const from = accounts.some(p => p.price_cents !== account.price_cents) ? ' 起' : ''
-  one('.tile-wide .fine').textContent = account ? money(account.price_cents) + from + '，含 1 个月 Plus，' + accountDelivery + '。' : '暂停售卖'
-  one('.art-acc em').textContent = account ? '1 个月 · ' + accountCaption : '暂停售卖'
-  const credits = product('codex-credits'), sms = available('codex-sms')[0]
+  one('[data-account-price]').textContent = money(GPT_ACCOUNT_PRICE_CENTS)
+  const credits = product('codex-credits'), sms = product('codex-sms')
   const [creditTile, smsTile] = all('.codex-item')
   creditTile.hidden = !credits
-  smsTile.hidden = !product('codex-sms')
+  smsTile.hidden = !sms
+  one('#term').hidden = !credits
+  one('#codex .sub').textContent = credits && sms ? '点数直充到账，接码可前往外站购买。'
+    : credits ? '一次性点数包，充到你自己的账号。' : '本站接码缺货，可前往外站购买。'
+  one('.chiclet[data-jump=codex] small').textContent = credits && sms ? '点数 · 接码' : credits ? '点数' : '接码'
   const rows = creditTile.querySelector('.rows')!
   const creditRows = document.createDocumentFragment()
   for (const plan of credits?.offers ?? []) {
@@ -312,7 +306,6 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     li.append(label, amount); creditRows.append(li)
   }
   rows.replaceChildren(creditRows)
-  smsTile.querySelector('.rows b')!.textContent = sms ? money(sms.price_cents) : '暂停售卖'
   const muse = available('muse')
   one('#muse .fine').textContent = muse.length ? money(muse[0].price_cents) + ' 起。' + muse.map(p => p.name.replace(/^Muse\s*/i,'').split(' · ')[0] + ' ' + money(p.price_cents)).join('，') + '。' : '暂停售卖'
   if (props.partner) {
@@ -323,10 +316,6 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
       const status = subscriptionSaleStatus(props.checkoutEnabled, Boolean(offer.enabled))
       one('#gemini .fine').textContent = money(offer.price_cents) + (status ? ' · ' + status : '')
     }
-    one('#term').hidden = !credits
-    one('#codex .sub').textContent = credits && product('codex-sms') ? '点数直充到账，接码按次购买。'
-      : credits ? '一次性点数包，充到你自己的账号。' : '接码按次购买，付款后发放 CDK。'
-    one('.chiclet[data-jump=codex] small').textContent = credits && product('codex-sms') ? '点数 · 接码' : credits ? '点数' : '接码'
     partnerTiles(root, products, props)
   }
 }
@@ -334,12 +323,6 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
 export function StorefrontDesign(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const active = useRef<ReturnType<typeof startEffects> | null>(null)
-  const [examples] = useState(() => {
-    const slot = document.createElement('div')
-    slot.id = 'examples'
-    slot.tabIndex = -1
-    return slot
-  })
   const [activitySlot] = useState(() => {
     const slot = document.createElement('div')
     slot.className = 'wrap order-activity-slot'
@@ -353,7 +336,7 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss, useCasesCss].join('\n')
+    style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss].join('\n')
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'
     // Only the checked-in template is parsed as markup. Store values are bound as text.
@@ -367,13 +350,12 @@ export function StorefrontDesign(props: Props) {
     }
     surface.append(template.content)
     root.replaceChildren(style, surface)
-    surface.querySelector('#chatgpt .home-hero-links')!.before(examples)
     surface.querySelector('#home .chiclets')!.after(activitySlot)
     bindLinks(root, latest.current.props)
     renderData(root, latest.current.props, latest.current.state)
     active.current = startEffects(root, () => latest.current.state)
     return () => { active.current?.dispose(); active.current = null; root.replaceChildren() }
-  }, [activitySlot, examples])
+  }, [activitySlot])
   useLayoutEffect(() => {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
@@ -387,6 +369,5 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => { active.current?.present() }, [props.detail])
   return <><div ref={host} id="storefront-design" />
     {!props.detail && createPortal(props.homeActivity, activitySlot)}
-    {!props.detail && subscriptions.length > 0 && createPortal(<UseCases />, examples)}
   </>
 }

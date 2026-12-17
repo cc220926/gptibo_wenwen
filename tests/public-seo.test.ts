@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { customerFixture } from './customer-fixture.ts'
 import type { Env } from '../worker/platform.ts'
 import { publicArticles, supportedRegionsSource } from '../shared/public-help.ts'
+import { storefrontHeadMarkup } from '../shared/public-seo-tags.ts'
+import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 
 // Resolve the configured production entry rather than testing an unused helper.
 const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'))
@@ -118,6 +120,8 @@ test('partner help uses the shared guides with scoped search, product, and order
       assert.ok(html.includes(`href="${base}/help/" aria-current="location"`))
       assert.ok(html.includes(`href="${base}/help/#help-${guide.category}"`))
       assert.doesNotMatch(html, /href="\/(?:orders|product\/|help\/)|storefront-public-catalog|rel="canonical"/)
+      assert.ok(!html.includes(SMS_PURCHASE_URL))
+      assert.doesNotMatch(html, /90 元|\/product\/(gpt-plus|codex-sms)/)
       if (guide.related === '/product/chatgpt') assert.ok(html.includes(`href="${base}/product/chatgpt">查看商品与教程`))
       else assert.doesNotMatch(html, /查看商品与教程/)
       assert.ok(indexHtml.includes(`href="${base}/help/${guide.slug}"`))
@@ -382,17 +386,95 @@ test('structured data cannot be closed by catalog text', async t => {
   assert.equal(jsonLd(html)[0].name, 'A</script><b>x')
 })
 
-test('digital product quotes identify the shop as seller and follow its enabled price', async t => {
-  const s = await fixture(); t.after(() => s.db.close())
-  s.db.prepare("UPDATE catalog_plans SET price_cents=865, enabled=1 WHERE id='codex-sms-once'").run()
-  const url = origin + '/product/codex-sms'
-  const product = jsonLd(await (await s.get('/product/codex-sms')).text()).find(item => item['@type'] === 'Product')
+test('other digital product quotes identify the shop as seller and follow the enabled price', () => {
+  const path = '/product/custom-aaa'
+  const url = origin + path
+  const markup = storefrontHeadMarkup(origin, '商店', '数字商品', '站内商品', {
+    id: 'custom-aaa', name: '数字商品', path, description: '站内商品',
+    offers: [{ id: 'custom-abc', product_id: 'custom-aaa', name: '单次使用', price_cents: 865, enabled: 1 }],
+  }, true)
+  const product = jsonLd(markup).find(item => item['@type'] === 'Product')
   assert.equal(product.url, url)
   assert.equal(product.brand, undefined)
-  const offer = product.offers.find((entry: { name: string }) => entry.name === '单次接码')
+  const offer = product.offers.find((entry: { name: string }) => entry.name === '单次使用')
   assert.equal(offer.price, '8.65')
   assert.equal(offer.priceCurrency, 'CNY')
   assert.equal(offer.seller['@id'], origin + '/#organization')
+})
+
+test('public account and SMS pages describe the new purchase channels without old offers', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.exec(`
+    UPDATE catalog_plans SET price_cents=865, enabled=1 WHERE id='codex-sms-once';
+    INSERT INTO service_products(id,name,category) VALUES ('custom-a11','ChatGPT Plus 成品号','账号');
+    INSERT INTO catalog_plans(id,product_id,name,price_cents,delivery_type,updated_at)
+      VALUES ('custom-a12','custom-a11','旧自动发货规格',8534,'stock',0);
+  `)
+  for (const [path, description] of [
+    ['/product/gpt-plus', /90 元.*联系客服.*人工发货/],
+    ['/product/codex-sms', /本站缺货.*外站/],
+  ] as const) {
+    const html = await (await s.get(path)).text()
+    const product = jsonLd(html).find(item => item['@type'] === 'Product')
+    assert.equal(product.url, origin + path)
+    assert.equal(product.offers, undefined)
+    assert.match(product.description, description)
+    assert.doesNotMatch(html, /InStock|¥8\.65|¥85\.34|Codex 接码 CDK/)
+  }
+  for (const path of ['/pricing', '/llms.txt']) {
+    const text = await (await s.get(path)).text()
+    assert.match(text, /90 元.*联系客服.*人工发货/)
+    assert.match(text, /本站缺货.*外站/)
+    assert.doesNotMatch(text, /旧自动发货规格|¥8\.65|¥85\.34|InStock/)
+    if (path === '/pricing') {
+      assert.ok(text.includes(`href="${SMS_PURCHASE_URL}" target="_blank" rel="noopener noreferrer"`))
+      assert.doesNotMatch(text, /href="\/product\/(?:codex-sms|gpt-plus)">查看详情与购买/)
+    }
+  }
+  const help = async (slug: string) => articleCopy(await (await s.get('/help/' + slug)).text())
+  assert.match(await help('recharge-or-account'), /人工发货.*联系客服购买/)
+  assert.match(await help('codex-credits'), /本站缺货.*外站/)
+  assert.match(await help('after-payment'), /历史订单.*接码 CDK.*原订单.*外站/)
+})
+
+test('old custom product IDs redirect only to visible local pages and strip the query', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  for (const [id, code, slug] of [
+    ['a11', 'gpt-plus-account', 'gpt-plus'], ['b22', 'codex-sms-once', 'codex-sms'], ['c33', 'muse-basic', 'muse'],
+  ]) {
+    s.db.prepare('INSERT INTO service_products(id,name,category) VALUES(?,?,?)').run('custom-' + id, slug, '服务')
+    s.db.prepare('INSERT INTO catalog_plans(id,product_id,name,price_cents,delivery_type,updated_at) VALUES(?,?,?,1000,?,0)').run('custom-' + id, 'custom-' + id, '旧规格', 'stock')
+    s.db.prepare('INSERT INTO muse_plans(plan,product_code,max_cost_cents) VALUES(?,?,1000)').run('custom-' + id, code)
+  }
+  for (const [id, canonical] of [['a11', '/product/gpt-plus'], ['b22', '/product/codex-sms']]) {
+    for (const method of ['GET', 'HEAD']) {
+      const res = await s.get('/product/custom-' + id + '/?source=discard', method)
+      assert.equal(res.status, 302)
+      assert.equal(res.headers.get('Location'), canonical)
+      assert.match(res.headers.get('Cache-Control')!, /no-store/)
+      assert.match(res.headers.get('X-Robots-Tag')!, /noindex/)
+      assert.equal(res.headers.get('Set-Cookie'), null)
+    }
+  }
+  assert.equal((await s.get('/product/custom-c33')).status, 404)
+  assert.equal((await s.get('/product/custom-unknown')).status, 404)
+  s.db.exec(`
+    UPDATE service_products SET hidden=1 WHERE id='custom-a11';
+    UPDATE platform_product_visibility SET hidden_product_ids='["codex-sms"]' WHERE id=1;
+  `)
+  s.env.INTEREST_DB = { ...s.env.INTEREST_DB }
+  for (const path of ['/api/catalog', '/']) {
+    const text = await (await s.get(path)).text()
+    assert.doesNotMatch(text, /custom-a11|custom-b22|本站缺货/)
+  }
+  for (const slug of ['custom-a11', 'custom-b22', 'gpt-plus', 'codex-sms']) {
+    assert.equal((await s.get('/product/' + slug)).status, 404)
+  }
+  for (const path of ['/pricing', '/llms.txt', '/sitemap.xml']) {
+    const text = await (await s.get(path)).text()
+    assert.ok(!text.includes(SMS_PURCHASE_URL))
+    assert.doesNotMatch(text, /90 元|本站缺货|\/product\/(?:codex-sms|gpt-plus)/)
+  }
 })
 
 test('public buying guidance distinguishes payment, fulfilment, warranty, location and credentials', async t => {
@@ -627,20 +709,20 @@ test('blog links appear only on the main store and only when a valid blog origin
 test('revised buying guides preserve canonical URLs and report their own review dates', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   const guides = [
-    { slug: 'plus-vs-pro', product: 'chatgpt', detail: '先看最近一周的使用量' },
-    { slug: 'codex-credits', product: 'codex-credits', detail: '250 点还是 500 点' },
+    { slug: 'plus-vs-pro', product: 'chatgpt', detail: '先看最近一周的使用量', updated: '2026-12-05' },
+    { slug: 'codex-credits', product: 'codex-credits', detail: '250 点还是 500 点', updated: '2026-12-17' },
   ]
   const sitemap = await (await s.get('/sitemap.xml')).text()
-  for (const { slug, product, detail } of guides) {
+  for (const { slug, product, detail, updated } of guides) {
     const path = '/help/' + slug
     const res = await s.get(path)
     assert.equal(res.status, 200)
     const html = await res.text()
-    assert.match(html, /<time datetime="2026-12-05">2026-12-05<\/time>/)
+    assert.ok(html.includes(`<time datetime="${updated}">${updated}</time>`))
     assert.ok(html.includes('href="' + origin + path + '"'))
     assert.ok(html.includes('href="/product/' + product + '"'))
     assert.ok(html.includes(detail))
-    assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>2026-12-05</lastmod>'))
+    assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>' + updated + '</lastmod>'))
   }
   assert.ok(sitemap.includes('<loc>' + origin + '/help/invoice</loc><lastmod>2026-11-24</lastmod>'))
 })

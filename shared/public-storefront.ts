@@ -1,5 +1,6 @@
 import { STOREFRONT_PRODUCTS } from './product-order.ts'
 import { serviceProductRoute } from './service-presentation.ts'
+import { smsDescription, storefrontOffer } from './storefront-sales.ts'
 
 export type PublicOffer = {
   id: string; product_id: string; name: string; price_cents: number; enabled: number
@@ -15,15 +16,16 @@ export type PublicProduct = { id: string; path: string; name: string; descriptio
 const descriptions: Record<string, string> = {
   chatgpt: '在自己的 ChatGPT 账号上开通或续费 Plus、Pro，需要该账号的完整 Session。付款后在原订单核对账号和充值进度。',
   'codex-credits': 'Codex 点数包一次性补充你账号的 Codex 用量。点数直充需要目标 ChatGPT 账号的完整 Session。',
-  'codex-sms': '付款确认后交付接码 CDK，按订单中的兑换说明获取手机号和验证码。购买接码 CDK 无需提供你的 ChatGPT Session。',
+  'codex-sms': smsDescription,
 }
 export function publicProducts(catalog: PublicCatalog): PublicProduct[] {
   const hidden = new Set(catalog.hiddenProductIds ?? [])
   const groups = new Map<string, PublicProduct>()
   const offers = catalog.plans.filter(p => !hidden.has(p.product_id) && !p.delisted && /^[a-z0-9][a-z0-9_-]{0,95}$/i.test(p.product_id) && Number.isSafeInteger(p.price_cents) && p.price_cents >= 0)
   // Match the storefront's SMS card: mapped supply replaces its legacy spec.
-  const sms = offers.filter(p => p.supply_kind === 'codex-sms').sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
-  for (const offer of offers) {
+  const sms = offers.some(p => p.supply_kind === 'codex-sms')
+  for (const item of offers) {
+    const offer = storefrontOffer(item)
     if (sms && offer.product_id === 'codex-sms' && offer.supply_kind !== 'codex-sms') continue
     const id = offer.supply_kind === 'codex-sms' ? 'codex-sms' : offer.product_id
     if (hidden.has(id)) continue
@@ -32,6 +34,7 @@ export function publicProducts(catalog: PublicCatalog): PublicProduct[] {
     const custom = !known
     if (custom && !['stock', 'manual'].includes(offer.delivery_type ?? '')) continue
     const path = id === 'codex-sms' ? '/product/codex-sms' : custom ? '/' + serviceProductRoute(offer) : '/product/' + id
+    if (hidden.has(path.slice('/product/'.length))) continue
     const name = known?.name ?? offer.product_name ?? '商品'
     const product = groups.get(path) ?? { id, path, name, description: descriptions[id] ?? offer.description ?? '选择规格前，请查看商品详情中的购买须知、交付方式和售后范围。', offers: [] }
     product.offers.push(offer)
@@ -39,11 +42,19 @@ export function publicProducts(catalog: PublicCatalog): PublicProduct[] {
   }
   return [...groups.values()]
 }
+// A real product route wins over a raw supplier alias. A service product can
+// contain a mix of normal options and options sold through another channel.
+export function publicProductForPath(products: PublicProduct[], path: string) {
+  return products.find(product => product.path === path) ?? products.find(product =>
+    (product.path === '/product/gpt-plus' || product.path === '/product/codex-sms') &&
+    product.offers.some(offer => '/product/' + offer.product_id === path))
+}
+
 // Search-facing titles for the main store; the storefront name stays unchanged.
 const productTitles: Record<string, string> = {
   chatgpt: 'ChatGPT Plus / Pro 代充 · 支付宝付款',
   'codex-credits': 'Codex 点数充值 · 250 / 500 点',
-  'codex-sms': 'Codex 接码 CDK',
+  'codex-sms': 'Codex 接码',
 }
 export function publicProductTitle(product: PublicProduct, brand: string) { return (productTitles[product.id] ?? product.name) + ' · ' + brand }
 export function publicPrice(cents: number) { return (cents / 100).toFixed(cents % 100 ? 2 : 0) }

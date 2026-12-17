@@ -7,6 +7,7 @@ import '@/styles/service-product.css'
 import { isGptAccountOffer, isMuseOffer, serviceProductRoute } from '../../shared/service-presentation'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import { normalizeProductOrder } from '../../shared/product-order'
+import { GPT_ACCOUNT_PRICE_CENTS, SMS_PURCHASE_URL, storefrontSalesMode } from '../../shared/storefront-sales'
 import { publicProducts } from '../../shared/public-storefront'
 import { XPremiumScene } from './x-premium'
 import { MembershipScene } from './membership-scene'
@@ -43,7 +44,7 @@ function CatalogSkeleton() {
   </div>
 }
 
-export function ProductCatalog({ polishedLayout = false, searchView = false, onlyCatalogOffers = false, showAppleId = false, onHelp, onOrders, onNavigate, onGeminiContact, onClaudeContact, offers: catalogOffers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { polishedLayout?: boolean; searchView?: boolean; onlyCatalogOffers?: boolean; showAppleId?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onGeminiContact?: () => void; onClaudeContact?: () => void; offers: CatalogPlan[] }) {
+export function ProductCatalog({ polishedLayout = false, searchView = false, onlyCatalogOffers = false, showAppleId = false, onHelp, onOrders, onNavigate, onAccountContact, onGeminiContact, onClaudeContact, offers: catalogOffers, catalogReady, checkoutEnabled, error, productOrder = [], hiddenProductIds = [] }: { polishedLayout?: boolean; searchView?: boolean; onlyCatalogOffers?: boolean; showAppleId?: boolean; catalogReady: boolean; checkoutEnabled: boolean; error?: string; productOrder?: readonly string[]; hiddenProductIds?: readonly string[]; onHelp: () => void; onOrders: () => void; onNavigate: (page: string) => void; onAccountContact: () => void; onGeminiContact?: () => void; onClaudeContact?: () => void; offers: CatalogPlan[] }) {
   const { t } = useStorefrontI18n()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
@@ -51,10 +52,11 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   const [interestOpen, setInterestOpen] = useState(false)
   const catalogOnly = onlyCatalogOffers || searchView
   const showClaudeApiCard = Boolean(onClaudeContact) && !searchView
-  const offers = catalogOnly ? catalogOffers.filter(offer => !offer.delisted && !hiddenProductIds.includes(offer.product_id)) : catalogOffers
+  const offers = catalogOffers.filter(offer => !offer.delisted && !hiddenProductIds.includes(offer.product_id))
   // SMS supply specs surface through the Codex 接码 card instead of a generic product card.
-  const serviceOffers = offers.filter(p => (p.delivery_type === 'stock' || p.delivery_type === 'manual') && p.supply_kind !== 'codex-sms')
-  const smsOffer = offers.filter(p => p.supply_kind === 'codex-sms').sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
+  const serviceOffers = offers.filter(p => (p.delivery_type === 'stock' || p.delivery_type === 'manual') && storefrontSalesMode(p) !== 'external')
+  const serviceCardId = (offer: CatalogPlan) => isGptAccountOffer(offer) ? 'gpt-plus' : offer.product_id
+  const serviceIds = [...new Set(serviceOffers.map(serviceCardId))]
   const serviceCategory = (name: string) => categories.find(c => c.name === name)?.id ?? 'service:' + name
   const categoryOptions = [...categories, ...[...new Set(serviceOffers.map(p => p.category ?? '其他商品'))].filter(name => !categories.some(c => c.name === name)).map(name => ({ id: serviceCategory(name), name, icon: Package }))]
   // Only offer filters that lead somewhere in this store; keep every filter while the catalog loads, and keep the active one.
@@ -79,7 +81,7 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   const xOffers = offers.filter(p => p.product_id === 'x-premium')
   const xAvailable = xOffers.some(p => p.enabled)
   const xOffer = [...xOffers].sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
-  const sms = matches(CARD_GROUP['codex-sms'], 'Codex 接码 SMS verification')
+  const sms = offers.some(offer => storefrontSalesMode(offer) === 'external') && matches(CARD_GROUP['codex-sms'], 'Codex 接码 Codex SMS 美国短信接码 US SMS verification')
   const credits = matches(CARD_GROUP['codex-credits'], 'Codex 点数 credits 250 500')
   const creditOffers = offers.filter(p => p.product_id === 'codex-credits')
   const creditPrice = [...creditOffers].sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
@@ -96,22 +98,41 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
     { id: "x-premium", node: xgift && <article className="store-product membership-product x-product"><div className="store-product-heading"><h3>X Premium</h3><span>{t(offers.length > 0 && !xAvailable ? '暂停售卖' : '会员订阅')}</span></div><p className="store-spec">{t('3 / 6 个月 · 你的账号，继续精彩')}</p>{!searchView && <XPremiumScene />}<div className="store-product-bottom"><span className="store-starting-price">{xOffer ? <>¥{formatCatalogPrice(xOffer.price_cents / 100)}<small>{t(' 起')}</small></> : <small>{t('价格加载中')}</small>}</span><a className="store-action" href={storefrontHref('product/x-premium')} onClick={e => navigate(e, 'product/x-premium')}>{t(xAvailable ? '选择套餐' : '查看详情')}</a></div></article> },
     { id: "gmail", node: gmail && <article className="store-product"><div className="store-product-heading"><h3>{t('Gmail 账号')}</h3><span>{t('美国个人白号')}</span></div><p className="store-spec">{t('带 2FA · 账号资料自动邮件交付')}</p><div className="store-mail-art" aria-hidden="true"><div className="store-envelope" /><span className="store-envelope-label"><Mail size={16} />Gmail</span></div><div className="store-product-bottom"><span className="store-starting-price">{offers.find(p => p.id === 'gmail-account') ? <>¥{formatCatalogPrice(offers.find(p => p.id === 'gmail-account')!.price_cents / 100)}<small>{t(' / 个')}</small></> : <small>{t('价格加载中')}</small>}</span><a className="store-action" href={storefrontHref('product/gmail')} onClick={e => navigate(e, 'product/gmail')}>{t(offers.some(p => p.id === 'gmail-account' && p.enabled) ? '查看商品' : '查看详情')}</a></div></article> },
     ...upcoming.map(product => ({ id: product.id, compact: true, node: <Button key={product.id} variant="ghost" className="store-compact" onClick={() => { setInterest(product); setInterestOpen(true) }}><ProductMark small productId={product.id} /><span><strong>{product.name}</strong><small>{t('待上架')}</small></span><ChevronRight size={16} /></Button> })),
-    { id: 'codex-sms', node: sms && <article className="store-product"><div className="store-product-heading"><h3>Codex 接码</h3><span>{t(smsOffer?.enabled ? '自动交付' : '暂停售卖')}</span></div><p className="store-spec">{t('单次接码 · CDK 兑换')}</p><div className="store-sms-art" aria-hidden="true"><div className="store-sms-card"><div className="store-sms-head"><span className="store-sms-icon"><MessageSquare size={13} /></span><strong>SMS</strong><small>now</small></div><p>Codex verification code</p><div className="store-sms-code">{['3', '8', '6', '2', '9', '4'].map((digit, index) => <span key={index} style={{ animationDelay: `${index * 120}ms` }}>{digit}</span>)}</div></div></div><div className="store-product-bottom"><span className="store-starting-price">{smsOffer ? <>¥{formatCatalogPrice(smsOffer.price_cents / 100)}<small>{t(' / 次')}</small></> : <small>{t(offers.length ? '暂未开放' : '价格加载中')}</small>}</span><a className="store-action" href={storefrontHref('product/codex-sms')} onClick={e => navigate(e, 'product/codex-sms')}>{t('查看商品')}</a></div></article> },
+    { id: 'codex-sms', node: sms && <article className="store-product">
+      <div className="store-product-heading"><h3>{t('Codex 接码')}</h3><span>{t('本站缺货')}</span></div>
+      <p className="store-spec">{t('美国短信接码 · 由外站提供')}</p>
+      <div className="store-sms-art" aria-hidden="true"><div className="store-sms-card"><div className="store-sms-head"><span className="store-sms-icon"><MessageSquare size={13} /></span><strong>SMS</strong><small>now</small></div><p>Codex verification code</p><div className="store-sms-code">{['3', '8', '6', '2', '9', '4'].map((digit, index) => <span key={index} style={{ animationDelay: `${index * 120}ms` }}>{digit}</span>)}</div></div></div>
+      <div className="store-product-bottom"><a className="store-action" data-sms-shortcut href={SMS_PURCHASE_URL} target="_blank" rel="noopener noreferrer">{t('前往外站购买')}</a></div>
+    </article> },
   ]
-  for (const id of [...new Set(serviceOffers.map(p => p.product_id))]) {
-    const variants = serviceOffers.filter(p => p.product_id === id)
+  for (const id of serviceIds) {
+    const variants = serviceOffers.filter(p => serviceCardId(p) === id)
     const first = variants[0]
-    const searchableText = searchView
-      ? variants.flatMap(variant => [variant.product_name, variant.name, variant.description]).join(' ')
-      : [first.product_name, first.description].join(' ')
-    if (!matches(serviceCategory(first.category ?? '其他商品'), searchableText)) continue
+    const account = isGptAccountOffer(first)
+    const searchTerms = searchView
+      ? variants.flatMap(variant => [variant.product_name, variant.name, account ? '' : variant.description])
+      : [first.product_name, first.description]
+    if (account) searchTerms.push('ChatGPT Plus 成品号', 'ChatGPT Plus account', t('含 1 个月 Plus · 联系客服人工发货'))
+    if (!matches(serviceCategory(first.category ?? '其他商品'), searchTerms.join(' '))) continue
+    if (account) {
+      cards.push({ id, node: <article className="store-product">
+        <div className="store-product-heading"><h3>{t('ChatGPT Plus 成品号')}</h3></div>
+        <p className="store-spec">{t('含 1 个月 Plus · 联系客服人工发货')}</p>
+        {!searchView && <GptAccountScene />}
+        <div className="store-product-bottom">
+          <span className="store-starting-price">¥{GPT_ACCOUNT_PRICE_CENTS / 100}</span>
+          <button type="button" className="store-action" data-action="account-support" aria-haspopup="dialog" onClick={onAccountContact}>{t('联系客服')}</button>
+        </div>
+      </article> })
+      continue
+    }
     const route = serviceProductRoute(first)
-    const artwork = isGptAccountOffer(first) ? <GptAccountScene /> : isMuseOffer(first) ? <MusePromo lazy /> : <div className="service-catalog-visual" aria-hidden="true"><Package size={76} strokeWidth={1} /></div>
+    const artwork = isMuseOffer(first) ? <MusePromo lazy /> : <div className="service-catalog-visual" aria-hidden="true"><Package size={76} strokeWidth={1} /></div>
     const available = variants.filter(p => p.enabled)
     const minimum = Math.min(...(available.length ? available : variants).map(p => p.price_cents))
     cards.push({ id, node: <article className="store-product"><div className="store-product-heading"><h3>{first.product_name}</h3>{!available.length && <span>暂不可购买</span>}</div><p className="store-spec">{first.category} · {variants.some(p => p.delivery_type === 'stock' || p.delivery_provider === 'muse') ? '自动交付' : '联系客服交付'}</p>{!searchView && artwork}<div className="store-product-bottom"><span className="store-starting-price">¥{(minimum / 100).toFixed(2)}<small> 起</small></span><a className="store-detail-link" href={storefrontHref(route)} onClick={e => navigate(e, route)}>查看商品<ChevronRight size={15} /></a></div></article> })
   }
-  const ordered = [...orderedIds, ...new Set(serviceOffers.map(p => p.product_id))].flatMap(id => {
+  const ordered = [...orderedIds, ...serviceIds].flatMap(id => {
     const card = cards.find(item => item.id === id)
     return card?.node && !hiddenProductIds.includes(id) ? [card] : []
   })

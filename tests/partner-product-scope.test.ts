@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { historicalOrder } from './historical-order-fixture.ts'
 import { customerFixture } from './customer-fixture.ts'
 import { provisionPartner } from '../worker/partner-provision.ts'
 import { DEFAULT_PRODUCT_ORDER } from '../shared/product-order.ts'
@@ -37,8 +38,14 @@ test('partner scope rejects old SMS links and forged new orders but preserves ex
   s.db.prepare("INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES (?,'codex-sms-once',400,1000)").run(p.id)
   const slug=s.db.prepare('SELECT slug FROM partners WHERE id=?').get(p.id)!.slug
   const buyer=(await s.request('/api/orders/client',{})).headers.get('set-cookie')!.split(';')[0]
-  const payload={partner:slug,plan:'codex-sms-once',expectedPrice:1000,email:'buyer@example.test',key:crypto.randomUUID()}
-  const old=(await check(await s.request('/api/orders',payload,buyer),201)).order
+  const old = await historicalOrder(s.db, buyer, 'codex-sms-once', 'demo')
+  s.db.prepare("UPDATE orders SET partner_id=?,partner_name='old',cost_cents=400 WHERE id=?").run(p.id, old.id)
+  const payload={partner:slug,plan:'codex-sms-once',expectedPrice:1000,email:'buyer@example.test',key:old.key}
+  const catalog = await check(await s.request('/api/catalog?partner=' + slug))
+  assert.equal(catalog.plans.find((p: { id: string }) => p.id === payload.plan).enabled, 0)
+  const rejected = await s.request('/api/orders', { ...payload, key: crypto.randomUUID() }, buyer)
+  assert.equal(rejected.status, 409)
+  assert.match(await rejected.text(), /接码.*缺货/)
   const snapshot=s.db.prepare('SELECT * FROM orders WHERE id=?').get(old.id)
   const prices=s.db.prepare('SELECT * FROM partner_prices').all()
   Object.assign(s.env,{PARTNER_PRODUCT_IDS:scope})
@@ -47,7 +54,8 @@ test('partner scope rejects old SMS links and forged new orders but preserves ex
   await check(await s.request('/api/orders/'+old.id,undefined,buyer))
   assert.deepEqual(s.db.prepare('SELECT * FROM orders WHERE id=?').get(old.id),snapshot)
   assert.deepEqual(s.db.prepare('SELECT * FROM partner_prices').all(),prices)
-  await check(await s.request('/api/orders',{...payload,partner:undefined,key:crypto.randomUUID()},buyer),201)
+  await check(await s.request('/api/orders',{...payload,partner:undefined,key:crypto.randomUUID()},buyer),409)
+  await check(await s.request('/api/orders',{...payload,partner:undefined,plan:'plus',expectedPrice:13900,key:crypto.randomUUID()},buyer),201)
 })
 
 test('scoped storefront orders every subscription and credit pack at the partner price', async t => {

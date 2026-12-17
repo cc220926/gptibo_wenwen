@@ -6,6 +6,7 @@ import path from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const html = await readFile(path.join(dist, 'index.html'), 'utf8')
@@ -25,10 +26,10 @@ const tiers = [
 const credits = [offer('codex-credits-250', '250 点', 9850), offer('codex-credits-500', '500 点', 18600)]
 const notice = { enabled: true, placement: 'home', version: 1, title: 'Test shop update', content: 'Local announcement.' }
 
-function check(name, { locale = 'zh-CN', partner = true, plans = tiers, announcement, platformBranding, route = '' }, verify) {
+function check(name, { locale = 'zh-CN', partner = true, plans = tiers, announcement, platformBranding, route = '', hiddenProductIds = [], supportContacts = {} }, verify) {
   test(name, async t => {
     const catalog = {
-      plans: structuredClone(plans), checkoutEnabled: true, announcement, platformBranding, supportContacts: {},
+      plans: structuredClone(plans), checkoutEnabled: true, announcement, platformBranding, hiddenProductIds, supportContacts,
       partner: partner ? { slug: 'demo', name: 'Demo' } : undefined,
     }
     const context = await browser.newContext({
@@ -223,7 +224,12 @@ check('Main shop keeps the merchant intro above the product navigation across ca
     }
   })
 
-check('Mobile shop exposes all live prices, interactive examples and a way back to the plans',
+async function assertNoExamples(page) {
+  assert.equal(await page.locator('#examples, .use-cases, [data-jump="examples"]').count(), 0)
+  assert.equal(await page.getByText(/看看 ChatGPT 能做什么|看使用示例/).count(), 0)
+}
+
+check('Mobile shop shows all four live prices and plan comparison without the examples section',
   { partner: false, announcement: notice, platformBranding: branding }, async page => {
     await page.setViewportSize({ width: 390, height: 844 })
     const plans = page.locator('#home-plans')
@@ -231,55 +237,34 @@ check('Mobile shop exposes all live prices, interactive examples and a way back 
     assert.deepEqual(await plans.locator('em').allTextContents(), ['¥128.5/月', '¥623/月', '¥1,234/月', '¥3,200/月'])
     const bounds = await plans.boundingBox()
     assert.ok(bounds.y > 0 && bounds.y + bounds.height <= 844)
-    await page.locator('.hero [data-jump=examples]').click()
-    assert.ok(await page.locator('#examples').evaluate(node => node.matches(':focus')))
-    assert.deepEqual(await page.locator('.case-chart b').allTextContents(), ['18', '24', '21', '25', '32'])
-    const output = page.locator('.case-output')
-    assert.match(await output.innerText(), /120 条工单[\s\S]*20%/)
-    for (const [label, result] of [['写作', '周四上午 10 点'], ['学习', '96 元'], ['编程', '[3, 1, 2]']]) {
-      await page.getByRole('button', { name: label, exact: true }).click()
-      assert.equal(await page.locator('.case-switch button[aria-pressed=true]').innerText(), label)
-      assert.ok((await output.innerText()).includes(result))
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    }
-    // Keep the test off the user's real clipboard.
-    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: async value => { window.copied = value } },
-    }))
-    await page.locator('.case-copy').click()
-    await page.getByText('已复制', { exact: true }).waitFor()
-    assert.match(await page.evaluate(() => window.copied), /^用 Python 给列表去重。[\s\S]*\[3, 1, 3, 2, 1\]/)
+    await assertNoExamples(page)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.locator('.home-hero-links [data-jump=home-plans]').click()
     assert.ok(await plans.evaluate(node => node.matches(':focus')))
   })
 
-check('Manual copy survives partner price refresh and examples disappear when ChatGPT leaves the catalog',
+check('Partner price refresh keeps focus and relisting ChatGPT does not restore examples',
   { plans: [...tiers, ...credits] }, async (page, catalog, refresh) => {
-    await page.locator('#examples').waitFor()
+    const plus = page.locator('#home-plans a[href$="#plan-plus"]')
+    await plus.waitFor()
+    await assertNoExamples(page)
     assert.ok(await page.locator('[data-store-contact]').isVisible())
     assert.equal(await page.locator('#home h1').textContent(), 'Demo')
-    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: async () => { throw new Error('denied') } },
-    }))
-    await page.locator('.case-copy').click()
-    const manual = page.getByRole('textbox', { name: '完整提示词' })
-    await manual.waitFor()
-    const selected = () => manual.evaluate(node =>
-      node.matches(':focus') && node.selectionStart === 0 && node.selectionEnd === node.value.length)
-    assert.ok(await selected())
+    await plus.focus()
+    assert.ok(await plus.evaluate(node => node.matches(':focus')))
     catalog.plans[0].price_cents = 14100
     await refresh()
     await page.locator('#home-plans').getByText('¥141/月', { exact: true }).waitFor()
-    assert.ok(await selected())
+    assert.ok(await plus.evaluate(node => node.matches(':focus')))
     catalog.plans = credits
     await refresh()
     await page.locator('#chatgpt').waitFor({ state: 'hidden' })
-    assert.equal(await page.locator('.use-cases').count(), 0)
     assert.ok(await page.locator('.store-head [data-store-contact]').isVisible())
     assert.ok(await page.locator('#codex').isVisible())
     catalog.plans = [tiers[1], ...credits]
     await refresh()
-    await page.locator('#examples').waitFor()
+    await page.locator('#home-plans').waitFor()
+    await assertNoExamples(page)
     assert.equal(await page.locator('#home-plans a:visible').count(), 1)
     await assertFront(page.locator('.plan-stage .card[data-plan="pro-5x"]'))
   })
@@ -340,3 +325,141 @@ check('A new plan fragment updates the selection on the same English detail page
     await page.locator('.plan-option.is-selected #plan-pro-5x').waitFor()
     assert.ok((await page.locator('.summary-total .total-price').innerText()).includes('623'))
   })
+
+// Deliberately emulate a stale catalog. None of these old stock prices should
+// revive the former checkout, even on a bookmarked supplier product route.
+const stock = { delivery_type: 'stock', stock_available: 3, description: '付款后自动发货' }
+const account = { ...offer('custom-account', 'Plus 1 个月', 8500), ...stock,
+  product_name: 'ChatGPT Plus 成品号', product_id: 'custom-gpt', supply_kind: 'gpt-account' }
+const sms = { ...offer('custom-sms-once', '单次接码', 800), ...stock,
+  product_name: 'Codex 接码', product_id: 'custom-sms', supply_kind: 'codex-sms' }
+const legacySms = { ...offer('codex-sms-once', 'Codex 接码', 1000), product_id: 'codex-sms' }
+const muse = { ...offer('custom-muse-1', 'Muse 1 亿', 16900), ...stock,
+  product_name: 'MuseAI', product_id: 'custom-muse', delivery_provider: 'muse' }
+const assistedPlans = [...tiers, ...credits, muse, account, sms, legacySms]
+const mainShop = { partner: false, plans: assistedPlans, supportContacts: { email: 'main@example.test' } }
+const partnerShop = { partner: true, plans: assistedPlans, supportContacts: { email: 'partner@example.test' } }
+const contactAction = 'button[data-action="account-support"]'
+const externalAction = 'a[data-sms-shortcut]'
+const oldProductIds = ['gpt-plus', 'custom-gpt', 'codex-sms', 'custom-sms']
+const retiredLinks = oldProductIds.map(id => 'a[href*="/product/' + id + '"]').join(', ')
+
+test('SMS shortcut uses the intended product destination', () => {
+  const target = new URL(SMS_PURCHASE_URL)
+  assert.equal(target.protocol, 'https:')
+  assert.equal(target.host, 'aisvip1688.com')
+  assert.equal(target.pathname, '/products/us-sms-verification')
+  assert.equal(target.search + target.hash, '')
+})
+
+async function checkAccount(page, scope, locale, contacts) {
+  const button = scope.locator(contactAction)
+  await button.waitFor()
+  const copy = await scope.innerText()
+  assert.match(copy, /¥90\b/)
+  assert.match(copy, locale === 'en' ? /manual delivery/i : /人工发货/)
+  assert.doesNotMatch(copy, /¥85\b|自动发货|自动交付|automatic delivery/i)
+  assert.equal(await button.innerText(), locale === 'zh-CN' ? '联系客服' : 'Contact support')
+  assert.equal(await scope.locator(retiredLinks).count(), 0)
+  const before = page.url()
+  await button.click()
+  const dialog = page.locator('.support-contacts-dialog')
+  await dialog.waitFor()
+  assert.match(await dialog.innerText(), /¥90\b/)
+  assert.equal(await dialog.locator('dd').innerText(), contacts.email)
+  assert.equal(page.url(), before)
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+}
+
+async function checkSms(scope, locale) {
+  const link = scope.locator(externalAction)
+  await link.waitFor()
+  assert.equal(await link.getAttribute('href'), SMS_PURCHASE_URL)
+  assert.equal(await link.getAttribute('target'), '_blank')
+  assert.deepEqual((await link.getAttribute('rel')).split(/\s+/).sort(), ['noopener', 'noreferrer'])
+  const copy = await scope.innerText()
+  assert.ok(copy.includes(locale === 'en' ? 'Out of stock here' : '本站缺货'), copy)
+  assert.doesNotMatch(copy, /¥(?:8|10)\b|自动发货|自动交付|automatic delivery/i)
+}
+
+async function openSearch(page) {
+  await page.locator('.header-search').click()
+  const search = page.locator('.design-catalog-dialog')
+  await search.locator('.store-search input').waitFor()
+  return search
+}
+
+for (const [shop, locale, width] of [[mainShop, 'zh-CN', 1200], [mainShop, 'en', 390], [partnerShop, 'zh-CN', 390]]) {
+  check('Account support and external SMS on home and search ' + locale + ' ' + width,
+    { ...shop, locale }, async page => {
+      await page.setViewportSize({ width, height: 844 })
+      const chinese = locale === 'zh-CN'
+      const home = page.locator(chinese ? '#home' : 'main .store-home')
+      const accountCard = chinese ? '.tile-wide' : '.store-product:has(' + contactAction + ')'
+      const smsCard = (chinese ? '.codex-item' : '.store-product') + ':has(' + externalAction + ')'
+      await checkAccount(page, home.locator(accountCard), locale, shop.supportContacts)
+      await checkSms(home.locator(smsCard), locale)
+      assert.equal(await home.locator(retiredLinks).count(), 0)
+      for (const id of ['codex-credits', 'muse']) {
+        assert.ok(await home.locator('a[href*="/product/' + id + '"]').first().isVisible(), id)
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      const search = await openSearch(page)
+      const query = search.locator('.store-search input')
+      await query.fill(chinese ? '美国短信接码' : 'US SMS verification')
+      await checkSms(search.locator('.store-product:has(' + externalAction + ')'), locale)
+      assert.equal(await search.locator(retiredLinks).count(), 0)
+      await query.fill(chinese ? 'ChatGPT Plus 成品号' : 'ChatGPT Plus account')
+      await checkAccount(page, search.locator('.store-product:has(' + contactAction + ')'), locale, shop.supportContacts)
+      await search.waitFor({ state: 'hidden' })
+    })
+}
+
+for (const [id, locale] of [['gpt-plus', 'zh-CN'], ['custom-gpt', 'en'], ['codex-sms', 'en'], ['custom-sms', 'zh-CN']]) {
+  check('Old bookmark cannot reopen local checkout ' + id, { ...mainShop, locale, route: '/product/' + id }, async page => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const detail = page.locator('main#main-content')
+    if (id.includes('sms')) await checkSms(detail, locale)
+    else await checkAccount(page, detail, locale, mainShop.supportContacts)
+    assert.equal(await page.locator('.purchase-workspace, .summary-cta, .service-summary-buy, .mobile-purchase-bar').count(), 0)
+    assert.equal(await detail.locator(retiredLinks).count(), 0)
+  })
+}
+
+for (const [scope, options] of [
+  ['hidden main-store products', { ...mainShop, hiddenProductIds: ['custom-gpt', 'codex-sms'] }],
+  ['unlisted partner products', { ...partnerShop, plans: [...tiers, ...credits, muse] }],
+]) {
+  check('No assisted purchase shortcuts for ' + scope, options, async page => {
+    await page.locator('#home #codex').waitFor()
+    assert.equal(await page.locator('.tile-wide:visible, #codex .codex-item:has([data-sms-shortcut]):visible').count(), 0)
+    assert.ok(await page.locator('#codex a[data-action="product/codex-credits"]').isVisible())
+    const search = await openSearch(page)
+    await search.locator('a[href*="/product/codex-credits"]').waitFor()
+    assert.equal(await search.locator([contactAction, externalAction, retiredLinks].join(', ')).count(), 0)
+    for (const id of oldProductIds) {
+      await page.goto(origin + (options.partner ? '/s/demo' : '') + '/product/' + id)
+      await page.locator('.empty-orders h1').filter({ hasText: '已下架' }).waitFor()
+      assert.equal(await page.locator([contactAction, externalAction, '.mobile-purchase-bar'].join(', ')).count(), 0)
+    }
+  })
+}
+
+for (const isolated of [sms, account]) {
+  const regular = { ...stock, ...offer('custom-normal', '普通规格', 1800), product_name: '普通服务', product_id: 'custom-mixed' }
+  const mapped = { ...isolated, product_id: regular.product_id, product_name: regular.product_name }
+  check('Mixed service keeps independent checkout alongside ' + isolated.supply_kind,
+    { ...mainShop, plans: [mapped, regular], locale: 'en' }, async page => {
+      const home = page.locator('main .store-home')
+      await home.locator(isolated === sms ? externalAction : contactAction).waitFor()
+      await home.locator('a[href="/product/custom-mixed"]').click()
+      const options = page.locator('.service-product-options')
+      await options.waitFor()
+      assert.equal(await options.locator('.service-specs button').count(), 1)
+      assert.match(await options.innerText(), /普通规格/)
+      assert.match(await options.innerText(), /¥18/)
+      assert.ok(await options.locator('.primary-action').isEnabled())
+      assert.equal(await options.locator([contactAction, externalAction].join(', ')).count(), 0)
+    })
+}

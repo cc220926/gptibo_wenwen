@@ -27,7 +27,7 @@ export const supportedRegionsSource = {
   href: 'https://help.openai.com/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories',
 }
 const rechargeRequirement = '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或充值 Codex 点数，都需要该账号的完整 Session。'
-const separateDelivery = '购买 ChatGPT Plus 成品号、Muse 成品号或 Codex 接码，无需提供你已有账号的 Session。'
+const separateDelivery = '购买成品账号或接码服务，无需提供你已有账号的 Session。'
 // The subscription warranty on its own (no references to other products), for
 // places that must only mention listed services; the full text appends them.
 export const subscriptionWarranty = '标明支持质保的自有账号 ChatGPT Plus / Pro 充值套餐，从原订单显示充值成功时起享有 30 天订阅质保。期间因非用户原因导致订阅中断，可从原订单联系支持。封号、多人共享、反向代理、违规使用和主动拒付不在保障范围内。'
@@ -35,27 +35,28 @@ export const purchaseGuidance = {
   progress: '原订单显示「连接你的账号」时，自有账号充值还需要该账号的完整 Session。显示「正在充值」时请等待处理，无需再次提交或付款。显示「充值已完成」后，到同一账号核对订阅或点数。',
   credentials: rechargeRequirement + '付款确认后，在原订单的「连接你的账号」提交。' + separateDelivery,
   region: '本站的付款方式不会改变 ChatGPT 的地区限制。中国大陆目前未列入 OpenAI 的支持地区，购买前请核对官方最新名单。',
-  warranty: subscriptionWarranty + '成品号、Codex 点数和接码的售后范围见各自商品的购买须知。',
+  warranty: subscriptionWarranty + '其他商品按购买时约定的售后规则处理。外站订单请联系对应网站。',
 }
 export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'recharge-or-account', category: 'buying', title: 'ChatGPT 充值和成品账号有什么区别？',
-    updated: '2026-12-05',
-    answer: '给自己的账号充 ChatGPT Plus 或 Pro，需要该账号的完整 Session。购买 ChatGPT Plus 成品号会收到另一个账号的登录资料，无需提供原账号的 Session。',
+    updated: '2026-12-17',
+    answer: '充值会在你自己的 ChatGPT 账号上开通或续费订阅。ChatGPT Plus 成品号是另一个账号，由客服人工发货，原账号的聊天记录不会转入新账号。',
     sections: [
       { title: '继续使用自己的账号', paragraphs: ['选择 ChatGPT 订阅并确认套餐。付款确认后，原订单会显示「连接你的账号」。充值完成后可在同一账号查看订阅。'] },
-      { title: '购买成品账号', paragraphs: ['成品账号的交付内容、使用条件和售后范围以对应商品的购买须知为准，不能套用自有账号充值流程。账号内原有数据也不会因此迁移。'] },
+      { title: '购买成品账号', paragraphs: ['如果商店展示了 ChatGPT Plus 成品号，请先查看商品页报价，再联系客服购买。付款前请与客服确认交付时间、账号使用条件和售后范围。'] },
       { title: '下单前核对', paragraphs: ['核对商品、规格、最终金额以及售后范围。本站提供独立服务，品牌名称用于识别商品，不表示获得品牌方授权或背书。'] },
     ], related: '/product/chatgpt',
   },
   {
     slug: 'codex-credits', category: 'buying', title: 'Codex 点数、订阅和接码有什么区别？',
-    updated: '2026-12-05',
+    updated: '2026-12-17',
     keywords: 'Codex 点数 250 500 额度 用量 价格 一次性 订阅 接码 任务次数',
-    answer: '已有 ChatGPT 套餐，平时的 Codex 用量用完了，可以考虑一次性点数包。想获得每个计费周期的套餐权益，先看 ChatGPT 订阅。接码服务交付接码 CDK，用于获取手机号和验证码。',
+    answer: '已有 ChatGPT 套餐，用完 Codex 用量后可选择一次性点数包。每个计费周期的用量取决于订阅套餐。短信接码是单独的服务，不会增加 Codex 点数。',
     sections: [
       { title: '250 点还是 500 点', paragraphs: ['先到 Codex 查看最近的点数消耗。偶尔有一个项目需要补充用量，可以从 250 点开始。经常运行长任务或多轮修改，可以根据近期的消耗考虑 500 点。两档的人民币价格和可售状态在商品页更新。'] },
       { title: '一个任务会用多少点', paragraphs: ['点数消耗会随模型、任务和使用方式变化，同一项目的不同操作也可能消耗不同。可以用自己的近期用量估算，点数包没有固定的任务次数。'] },
+      { title: '接码服务如何购买', paragraphs: ['如果接码商品页提示本站缺货，可按页面提示前往外站。价格、交付和售后以外站为准。已有的站内接码订单仍可在「我的订单」查看。'] },
       { title: '下单前核对什么', paragraphs: ['在平时使用 Codex 的账号里核对当前套餐和余额，再到商品页确认账号适用条件、规格和售后范围。点数直充需要这个账号的完整 Session。付款后从原订单查看进度，到账后回到同一账号核对余额。'] },
     ],
     sources: [{ title: 'OpenAI 帮助中心 · 个人套餐如何使用点数', href: 'https://help.openai.com/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans' }],
@@ -63,12 +64,12 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'after-payment', category: 'order', title: '付款后还需要完成哪些步骤？',
-    updated: '2026-12-05',
+    updated: '2026-12-17',
     keywords: '已付钱 已付款 没到账 付款后没开通 等待充值 处理中',
-    answer: '付款确认后，回到「我的订单」打开这笔订单。给自己的 ChatGPT 账号充 Plus、Pro 或 Codex 点数，需要在「连接你的账号」核对账号并提交完整 Session。购买成品号或接码 CDK，可在原订单或下单邮箱领取。',
+    answer: '站内付款确认后，回到「我的订单」打开这笔订单。给自己的 ChatGPT 账号充 Plus、Pro 或 Codex 点数，需要在「连接你的账号」核对账号并提交完整 Session。人工发货的商品请与客服确认交付进度。',
     sections: [
       { title: '查看原订单', paragraphs: ['进入“我的订单”，找到对应订单并查看最新状态。若页面暂未更新，先刷新订单进度；请求超时本身不能证明付款或交付失败。'] },
-      { title: '查看交付资料', paragraphs: [separateDelivery, '成品号交付账号资料，接码商品交付兑换码。若所选规格标明由人工交付，请按购买须知联系支持。'] },
+      { title: '查看交付资料', paragraphs: ['通过客服购买的 ChatGPT Plus 成品号由客服人工发货。历史订单中的成品号或接码 CDK，仍可按原订单说明在「我的订单」或下单邮箱查看。', '在外站购买接码服务后，请到对应网站查询订单或申请售后。'] },
       { title: '不要重复提交', paragraphs: ['遇到处理中或网络超时，先核对原订单，再按订单提供的操作继续。不要因为页面没有立即更新就重复购买。'] },
     ],
   },
@@ -150,12 +151,12 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'account-credentials', category: 'account', title: '给自己的 ChatGPT 账号充值，为什么需要 Session？',
-    updated: '2026-12-05',
+    updated: '2026-12-17',
     answer: '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或者充值 Codex 点数，都需要这个账号的完整 Session。Session 是 ChatGPT 的登录凭据，充值服务用它访问你指定的账号并办理充值。你不用把登录密码发给客服。',
     keywords: '自有账号 直充 Session 登录凭据 密码 邮箱 客服 充值账号 成品号 接码',
     sections: [
       { title: '怎么确认充到哪个账号？', paragraphs: ['付款确认后，打开原订单的「连接你的账号」。确认充值前，请核对「充值目标账号」显示的邮箱。下单时填写的收件邮箱用来接收订单通知，两者可以不同。'] },
-      { title: '买成品号或接码也需要 Session 吗？', paragraphs: ['不用。ChatGPT Plus 成品号和 Muse 成品号交付的是另一个账号，Codex 接码交付的是兑换码。这几种商品都无需提供你现有账号的 Session。'] },
+      { title: '买成品号或接码也需要 Session 吗？', paragraphs: [separateDelivery, '请勿向客服或外站发送登录凭据。'] },
     ],
   },
   {

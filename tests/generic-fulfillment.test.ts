@@ -35,6 +35,43 @@ async function setup(t: Context, kind = 'stock', codes = ['PRIVATE-CODE-1', 'PRI
   return { ...s, plan, productId, spec, buyer, create, order, pay, read, stockPath, importCodes }
 }
 
+for (const kind of ['manual', 'stock']) {
+  test('contact-only account offers reject both original and displayed prices without reserving ' + kind, async t => {
+    const s = await setup(t, kind)
+    s.db.prepare('UPDATE service_products SET name=? WHERE id=?').run('ChatGPT Plus 成品账号', s.productId)
+    const catalog = await (await s.request('/api/catalog')).json()
+    const offer = catalog.plans.find((p: { id: string }) => p.id === s.plan)
+    assert.equal(offer.enabled, 0)
+    assert.equal(offer.price_cents, 9000)
+    assert.equal(offer.delivery_type, 'manual')
+    assert.match(offer.description, /联系客服.*人工发货/)
+    for (const expectedPrice of [s.spec.priceCents, offer.price_cents]) {
+      const result = await s.request('/api/orders', { plan: s.plan, key: crypto.randomUUID(), expectedPrice, email: 'buyer@example.test' }, s.buyer)
+      assert.equal(result.status, 409)
+      assert.match(await result.text(), /联系客服/)
+    }
+    const original = s.db.prepare('SELECT price_cents,delivery_type FROM catalog_plans WHERE id=?').get(s.plan)!
+    assert.equal(original.price_cents, s.spec.priceCents)
+    assert.equal(original.delivery_type, kind)
+    assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
+    assert.equal(s.db.prepare('SELECT COUNT(*) n FROM fulfillment_tasks').get()!.n, 0)
+    assert.equal(s.db.prepare("SELECT COUNT(*) n FROM cdk_stock WHERE state='reserved'").get()!.n, 0)
+  })
+}
+
+test('a service renamed to a contact-only item during checkout cannot commit an order', async t => {
+  const s = await setup(t, 'manual')
+  const batch = s.env.INTEREST_DB.batch
+  s.env.INTEREST_DB.batch = async statements => {
+    s.db.prepare('UPDATE service_products SET name=? WHERE id=?').run('ChatGPT Plus 成品号', s.productId)
+    return batch(statements)
+  }
+  const result = await s.create()
+  assert.equal(result.status, 409)
+  assert.match(await result.text(), /商品已更新/)
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
+})
+
 test('catalog is database driven and stock import is encrypted, atomic, deduplicated and admin-only', async t => {
   const s = await setup(t)
   const catalog = await (await s.request('/api/catalog')).json()

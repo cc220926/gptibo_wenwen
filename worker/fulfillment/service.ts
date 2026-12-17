@@ -6,6 +6,7 @@ import { deliveryMailReady } from '../email-delivery.ts'
 import { servicePaymentConfigured } from '../payments/providers.ts'
 import { emailPayload, mailBrand, sendFrozenEmail } from '../email.ts'
 import { isServicePlan, type DeliveryKind, type ServiceTask } from '../../shared/fulfillment.ts'
+import { storefrontSalesMode } from '../../shared/storefront-sales.ts'
 import { CODEX_SMS_REDEEM_URL, updateCodexSmsRedeemAddress } from '../../shared/codex-sms-redemption.ts'
 import { seal, unseal, vaultReady } from './vault.ts'
 
@@ -33,14 +34,22 @@ const pendingReservations = `SELECT COUNT(*) total FROM orders o JOIN fulfillmen
   WHERE o.plan=? AND (o.owner_hash=? OR o.customer_email=?) AND o.payment_status='unpaid' AND t.state='reserved'`
 const reservationLimitMessage = '该商品已有 3 笔待付款订单，请到“我的订单”继续支付，或等待未付款订单关闭后重试。'
 
+// Only new orders use the current sales channel. Retries and fulfillment use the saved order.
+export function requireStorefrontCheckout(offer: Parameters<typeof storefrontSalesMode>[0]) {
+  const mode = storefrontSalesMode(offer)
+  if (mode === 'contact') throw new ApiError('该商品请联系客服购买，由客服人工发货。', 409)
+  if (mode === 'external') throw new ApiError('本站接码暂时缺货，请返回商品页查看外站购买入口。', 409)
+}
+
 /** Order + immutable delivery snapshot + reservation commit in one transaction. */
 export async function createServiceOrder(env: Env, ownerHash: string, email: string, data: Record<string, unknown>) {
   if (data.partner) throw new ApiError('该商品暂仅支持平台直营购买。', 409)
   if (env.SERVICE_CHECKOUT_ENABLED !== 'true') throw new ApiError('自有商品暂未开放购买。', 409)
-  await expireReservations(env)
   const plan = await env.INTEREST_DB.prepare(`SELECT c.*,p.name product_name FROM catalog_plans c JOIN service_products p ON p.id=c.product_id WHERE c.id=? AND c.enabled=1 AND c.delisted=0 AND p.hidden=0 AND c.delivery_type IN ('stock','manual')`).bind(String(data.plan)).first<{ id: string; product_id: string; product_name: string; name: string; price_cents: number; version: number; delivery_type: DeliveryKind; purchase_note: string; delivery_instructions: string }>()
   if (!plan) throw new ApiError('该商品已暂停销售。', 409)
   const mapping = await museMapping(env, plan.id)
+  requireStorefrontCheckout({ ...plan, supply_kind: supplyKind(mapping?.product_code ?? null) })
+  await expireReservations(env)
   if (!await serviceCheckoutEnabled(env, Boolean(mapping && isMuseCode(mapping.product_code)))) throw new ApiError('该商品的支付服务暂未配置，请联系商家。', 409)
   if (data.expectedPrice !== plan.price_cents) throw new ApiError('价格已更新，请刷新后重新确认。', 409)
   const pending = await env.INTEREST_DB.prepare(pendingReservations).bind(plan.id, ownerHash, email).first<{ total: number }>()
@@ -50,9 +59,9 @@ export async function createServiceOrder(env: Env, ownerHash: string, email: str
   const statements: Statement[] = [
     env.INTEREST_DB.prepare(`INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,mode,status,created_at,updated_at,last_event_id,customer_email,purchase_note)
       SELECT ?,?,?,c.id,c.name,c.price_cents,'live','pending',?,?,?,?,c.purchase_note FROM catalog_plans c
-      WHERE c.id=? AND c.version=? AND c.enabled=1 AND c.delisted=0 AND EXISTS(SELECT 1 FROM service_products p WHERE p.id=c.product_id AND p.hidden=0) AND (c.delivery_type='manual' OR EXISTS(SELECT 1 FROM cdk_stock s WHERE s.plan=c.id AND s.state='available'))
+      WHERE c.id=? AND c.version=? AND c.enabled=1 AND c.delisted=0 AND EXISTS(SELECT 1 FROM service_products p WHERE p.id=c.product_id AND p.hidden=0 AND p.name=?) AND (c.delivery_type='manual' OR EXISTS(SELECT 1 FROM cdk_stock s WHERE s.plan=c.id AND s.state='available'))
       AND (${pendingReservations}) < ${MAX_UNPAID_RESERVATIONS}
-      ON CONFLICT(owner_hash,idempotency_key) DO NOTHING`).bind(id, ownerHash, String(data.key), now, now, event, email, plan.id, plan.version, plan.id, ownerHash, email),
+      ON CONFLICT(owner_hash,idempotency_key) DO NOTHING`).bind(id, ownerHash, String(data.key), now, now, event, email, plan.id, plan.version, plan.product_name, plan.id, ownerHash, email),
   ]
   // Bind the first still-available unit while the order transaction owns the write lock.
   statements.push(env.INTEREST_DB.prepare(`INSERT INTO fulfillment_tasks(order_id,kind,state,product_id,product_name,instructions,stock_id,expires_at,updated_at)

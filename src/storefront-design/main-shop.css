@@ -36,7 +36,7 @@
 #home > .wrap { width: min(1140px, calc(100% - 48px)); }
 @media (min-width: 735px) {
   .partner-surface #home .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .partner-surface #home .codex-pair:has(.codex-item[hidden]) { grid-template-columns: minmax(0, 440px); }
+  #home .codex-pair:has(.codex-item[hidden]) { grid-template-columns: minmax(0, 440px); }
 }
 /* Keep the rest of the catalog aligned with the comparison panel. */
 #home .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }

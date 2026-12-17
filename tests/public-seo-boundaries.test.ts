@@ -51,6 +51,11 @@ test('public model matches SMS replacement, service aliases, visibility, removal
   const products = publicProducts({ plans: [offer(), legacy, sms, account, offer({ id: 'gone', product_id: 'custom-gone', delisted: 1, delivery_type: 'stock' })] })
   assert.deepEqual(products.map(p => p.path), ['/product/chatgpt', '/product/codex-sms', '/product/gpt-plus'])
   assert.deepEqual(products[1].offers.map(o => o.price_cents), [800])
+  assert.equal(products[1].offers[0].enabled, 0)
+  assert.match(products[1].description, /本站缺货.*外站/)
+  assert.deepEqual(products[2].offers.map(o => [o.price_cents, o.enabled]), [[9000, 0]])
+  assert.match(products[2].description, /90 元.*联系客服.*人工发货/)
+  assert.equal(account.price_cents, 8500, 'Rendering the public catalog must not mutate the source records')
   assert.equal(publicProducts({ plans: [offer(), sms], hiddenProductIds: ['chatgpt', 'codex-sms'] }).length, 0)
   assert.equal(publicProducts({ plans: [] }).length, 0)
   assert.equal(publicProducts({ plans: [offer({ price_cents: NaN }), offer({ price_cents: -1 }), offer({ product_id: '../orders' })] }).length, 0)
@@ -110,6 +115,10 @@ test('SPA navigation updates owned share tags and quotes, removes them on orders
   assert.ok(share.includes('"@type":"Service"') && !share.includes('"offers"'))
   navigate('product/codex-sms')
   assert.ok(share.includes('"@type":"Product"') && !share.includes('/product/chatgpt'))
+  catalog.checkoutEnabled = true
+  navigate('product/codex-sms')
+  assert.match(share, /本站缺货.*外站/)
+  assert.doesNotMatch(share, /"offers"|InStock|自动交付/)
   catalog.hiddenProductIds = ['codex-sms']
   navigate('product/codex-sms')
   assert.equal(share, '')

@@ -53,6 +53,15 @@ test('guidance retains tutorial and support boundaries when adding user feedback
 })
 
 
+test('manual delivery starts with support and external orders stay with the original seller', () => {
+  const account = searchHomeQuestions('zh-CN', '成品号')[0]
+  assert.equal(account.action, 'support')
+  assert.match(account.answer, /联系客服购买.*确认价格.*人工发货/)
+  assert.match(searchHomeQuestions('en', 'ready-made')[0].answer, /contact support.*before paying/)
+  assert.match(searchHomeQuestions('zh-CN', '接码')[0].answer, /外站订单.*购买网站/)
+  assert.match(searchHomeQuestions('en', 'SMS')[0].answer, /external orders on the site where you paid/)
+})
+
 test('Apple login questions are searchable and route account eligibility to support', () => {
   for (const locale of ['zh-CN', 'en'] as const) {
     for (const term of ['Apple', 'apple id', '苹果', '隐藏邮箱']) {
