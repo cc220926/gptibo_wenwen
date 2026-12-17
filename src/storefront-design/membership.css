@@ -106,9 +106,6 @@
 #home .lineup em { grid-column: 1; font-size: 1rem; color: var(--blue); font-weight: 550; font-variant-numeric: tabular-nums; margin-top: 8px; }
 #home .lineup a[data-unavailable] em { color: var(--ink-2); white-space: pre-line; }
 #home .lineup a::after { content: ""; align-self: end; margin: 0 3px 8px 0; width: 7px; height: 7px; border: solid var(--blue); border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); }
-#home .home-hero-links { gap: 0 20px; margin: 10px 0 20px; }
-#home .home-hero-links a { color: var(--ink-2); font-size: .8125rem; }
-#home .home-hero-links a:hover { color: var(--link); }
 
 @media (min-width: 901px) and (max-height: 850px) {
   #home .hero-copy { padding-block: 42px 26px; }
@@ -158,8 +155,6 @@
   #home .lineup a i { top: 15px; right: 13px; width: 26px; height: 17px; }
   #home .lineup a span { font-size: .75rem; }
   #home .lineup a em { font-size: .9375rem; margin-top: 3px; }
-  #home .home-hero-links { gap: 0 5px; margin-block: 6px 12px; }
-  #home .home-hero-links a { font-size: .75rem; }
 }
 @media (max-width: 375px) {
   #home .lineup { gap: 8px; }
@@ -167,7 +162,6 @@
   #home .lineup a i { right: 10px; }
   #home .lineup b { font-size: 1.0625rem; padding-right: 24px; }
   #home .lineup a::after { margin-right: 0; }
-  #home .home-hero-links a { padding-inline: 4px; }
   #home .hero .fine { font-size: .8125rem; }
 }
 /* Keep the main shop introduction and all four prices in view on phones. */

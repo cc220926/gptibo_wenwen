@@ -183,13 +183,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const activity = one('.order-activity-slot')
   const anchor = one(chat ? '.membership' : '#home .chiclets')
   if (activity.previousElementSibling !== anchor) anchor.after(activity)
-  if (props.partner) {
-    const heading = one('.store-head')
-    heading.hidden = Boolean(chat && !headline && !description)
-    const contact = one('[data-store-contact]')
-    const container = one(heading.hidden ? '.home-hero-links' : '.store-head-side')
-    if (contact.parentElement !== container) container.append(contact)
-  }
+  if (props.partner) one('.store-head').hidden = Boolean(chat && !headline && !description)
   const title = one('[data-headline]')
   title.textContent = headline || ''
   title.hidden = !headline

@@ -101,8 +101,6 @@ svg { display: block; }
 .hero { padding-top: 64px; }
 .hero h2 { font-size: 80px; line-height: 1.05; letter-spacing: -.015em; }
 .hero .sub { font-size: 28px; }
-.home-hero-links { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 6px; margin: 6px auto 0; }
-.home-hero-links a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 8px; font-size: 14px; }
 #choose, #steps, #faq { scroll-margin-top: 52px; }
 .plan-stage { position: relative; height: 380px; margin: 34px auto 0; max-width: 760px; perspective: 1400px; }
 .card { position: absolute; left: 50%; top: 38px; width: 420px; height: 264px; margin-left: -210px; border-radius: 26px; text-align: left; padding: 30px 32px; color: #10231a; box-shadow: 0 30px 60px -24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.7); transform-style: preserve-3d; }

@@ -224,12 +224,13 @@ check('Main shop keeps the merchant intro above the product navigation across ca
     }
   })
 
-async function assertNoExamples(page) {
+async function assertNoExtraSections(page) {
   assert.equal(await page.locator('#examples, .use-cases, [data-jump="examples"]').count(), 0)
   assert.equal(await page.getByText(/看看 ChatGPT 能做什么|看使用示例/).count(), 0)
+  assert.equal(await page.locator('.home-hero-links, #chatgpt nav[aria-label="套餐与售后"], #chatgpt [data-store-contact]').count(), 0)
 }
 
-check('Mobile shop shows all four live prices and plan comparison without the examples section',
+check('Mobile shop keeps all four plan shortcuts without the secondary links',
   { partner: false, announcement: notice, platformBranding: branding }, async page => {
     await page.setViewportSize({ width: 390, height: 844 })
     const plans = page.locator('#home-plans')
@@ -237,18 +238,38 @@ check('Mobile shop shows all four live prices and plan comparison without the ex
     assert.deepEqual(await plans.locator('em').allTextContents(), ['¥128.5/月', '¥623/月', '¥1,234/月', '¥3,200/月'])
     const bounds = await plans.boundingBox()
     assert.ok(bounds.y > 0 && bounds.y + bounds.height <= 844)
-    await assertNoExamples(page)
+    await assertNoExtraSections(page)
+    assert.deepEqual(await plans.locator('a:visible').evaluateAll(links => links.map(link => link.pathname + link.hash)),
+      tiers.map(tier => '/product/chatgpt#plan-' + tier.id))
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    await page.locator('.home-hero-links [data-jump=home-plans]').click()
-    assert.ok(await plans.evaluate(node => node.matches(':focus')))
+    await plans.locator('a[href$="#plan-pro-20x"]').click()
+    const selectedPrice = page.locator('#opts .opt:has(input[value="pro-20x"]:checked) .p')
+    await selectedPrice.waitFor()
+    assert.match(await selectedPrice.innerText(), /¥1,234\s*\/月/)
   })
 
-check('Partner price refresh keeps focus and relisting ChatGPT does not restore examples',
+check('Partner header retains support and order access without the secondary links',
+  { supportContacts: { email: 'partner@example.test' } }, async page => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator('#home-plans').waitFor()
+    assert.equal(await page.locator('#home .store-head').isVisible(), false)
+    await assertNoExtraSections(page)
+    await page.locator('.site-header .support-button').click()
+    const dialog = page.locator('.support-contacts-dialog')
+    assert.equal(await dialog.locator('dd').innerText(), 'partner@example.test')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await page.locator('.site-header').getByRole('button', { name: '我的订单' }).click()
+    await page.locator('.orders-page').waitFor()
+    assert.equal(new URL(page.url()).pathname, '/s/demo/orders')
+  })
+
+check('Partner price refresh keeps focus and relisting ChatGPT does not restore secondary links',
   { plans: [...tiers, ...credits] }, async (page, catalog, refresh) => {
     const plus = page.locator('#home-plans a[href$="#plan-plus"]')
     await plus.waitFor()
-    await assertNoExamples(page)
-    assert.ok(await page.locator('[data-store-contact]').isVisible())
+    await assertNoExtraSections(page)
+    assert.ok(await page.locator('.site-header .support-button').isVisible())
     assert.equal(await page.locator('#home h1').textContent(), 'Demo')
     await plus.focus()
     assert.ok(await plus.evaluate(node => node.matches(':focus')))
@@ -264,7 +285,7 @@ check('Partner price refresh keeps focus and relisting ChatGPT does not restore 
     catalog.plans = [tiers[1], ...credits]
     await refresh()
     await page.locator('#home-plans').waitFor()
-    await assertNoExamples(page)
+    await assertNoExtraSections(page)
     assert.equal(await page.locator('#home-plans a:visible').count(), 1)
     await assertFront(page.locator('.plan-stage .card[data-plan="pro-5x"]'))
   })
