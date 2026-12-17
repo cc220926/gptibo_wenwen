@@ -5,7 +5,6 @@
 }
 
 #home .store-head { align-items: center; padding: 24px 0; }
-#home .tiles .store-head { width: 100%; padding: 6px 0; }
 #home .store-head h2 { font-size: clamp(1.375rem, 3vw, 2.125rem); line-height: 1.24; letter-spacing: -.035em; }
 #home .store-intro p { font-size: .9375rem; line-height: 1.6; text-wrap: pretty; }
 #home .store-head-side { flex: 0 0 auto; align-items: flex-end; flex-direction: column; }
@@ -151,6 +150,14 @@
   #home .trust, #home .section { padding: 38px 0; }
   #home .voices { padding-bottom: 0; }
   #home .help-card { padding: 24px; }
+}
+@media (min-width: 901px) and (max-height: 850px) {
+  .surface:not(.partner-surface) #home .store-head { padding: 16px 0 0; }
+}
+@media (max-width: 734px) {
+  .surface:not(.partner-surface) #home .store-head { padding: 14px 0 0; gap: 0; }
+  .surface:not(.partner-surface) #home .store-intro p { font-size: .8125rem; line-height: 1.45; }
+  .surface:not(.partner-surface) #home .chiclets { padding-block: 0 5px; }
 }
 @media (max-width: 375px) {
   #home .tile-wide h2 { font-size: 1.5rem; }

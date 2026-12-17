@@ -25,10 +25,10 @@ const tiers = [
 const credits = [offer('codex-credits-250', '250 点', 9850), offer('codex-credits-500', '500 点', 18600)]
 const notice = { enabled: true, placement: 'home', version: 1, title: 'Test shop update', content: 'Local announcement.' }
 
-function check(name, { locale = 'zh-CN', partner = true, plans = tiers, announcement, route = '' }, verify) {
+function check(name, { locale = 'zh-CN', partner = true, plans = tiers, announcement, platformBranding, route = '' }, verify) {
   test(name, async t => {
     const catalog = {
-      plans: structuredClone(plans), checkoutEnabled: true, announcement, supportContacts: {},
+      plans: structuredClone(plans), checkoutEnabled: true, announcement, platformBranding, supportContacts: {},
       partner: partner ? { slug: 'demo', name: 'Demo' } : undefined,
     }
     const context = await browser.newContext({
@@ -198,8 +198,33 @@ check('The first available card stays visible and clickable without CSS :has()',
   await assertProDetail(page)
 })
 
+const branding = {
+  headline: 'AI 订阅与数字工具服务',
+  description: '为个人和团队提供 ChatGPT Plus、Pro 及其他数字工具，可随时查看订单进度。',
+}
+check('Main shop keeps the merchant intro above the product navigation across catalog refreshes',
+  { partner: false, platformBranding: branding }, async (page, catalog, refresh) => {
+    const heading = page.locator('#home .store-head')
+    async function checkPosition() {
+      assert.equal(await heading.locator('h2').innerText(), branding.headline)
+      assert.equal(await heading.locator('[data-description]').innerText(), branding.description)
+      const rect = await heading.boundingBox()
+      const nav = await page.locator('#home .chiclets').boundingBox()
+      assert.ok(rect.y + rect.height <= nav.y, 'Merchant intro should precede product navigation')
+    }
+    await checkPosition()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await checkPosition()
+    for (const plans of [credits, tiers]) {
+      catalog.plans = plans
+      await refresh()
+      await page.locator('#chatgpt').waitFor({ state: plans === tiers ? 'visible' : 'hidden' })
+      await checkPosition()
+    }
+  })
+
 check('Mobile shop exposes all live prices, interactive examples and a way back to the plans',
-  { partner: false, announcement: notice }, async page => {
+  { partner: false, announcement: notice, platformBranding: branding }, async page => {
     await page.setViewportSize({ width: 390, height: 844 })
     const plans = page.locator('#home-plans')
     await plans.waitFor()

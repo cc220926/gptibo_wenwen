@@ -183,17 +183,12 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const activity = one('.order-activity-slot')
   const anchor = one(chat ? '.membership' : '#home .chiclets')
   if (activity.previousElementSibling !== anchor) anchor.after(activity)
-  const heading = one('.store-head')
   if (props.partner) {
+    const heading = one('.store-head')
     heading.hidden = Boolean(chat && !headline && !description)
     const contact = one('[data-store-contact]')
     const container = one(heading.hidden ? '.home-hero-links' : '.store-head-side')
     if (contact.parentElement !== container) container.append(contact)
-  } else {
-    // Keep the merchant introduction with the rest of the catalog on the main shop.
-    const feature = one('#chatgpt')
-    if (chat && heading.previousElementSibling !== feature) feature.after(heading)
-    if (!chat && heading.parentElement !== one('#home')) one('#home .chiclets').before(heading)
   }
   const title = one('[data-headline]')
   title.textContent = headline || ''
