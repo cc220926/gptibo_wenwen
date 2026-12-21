@@ -209,7 +209,19 @@ async function refundDebit(env: Env, order: Order & { payout_id: string | null }
 // Existing cases keep their review flow; this path never sends a refund request.
 export async function reconcileExternalRechargeRefunds(env: Env, actor = 'system') {
   const db = env.INTEREST_DB
-  const candidates = (await db.prepare("SELECT o.id FROM orders o JOIN recharge_orders t ON t.order_id=o.id WHERE o.mode='live' AND o.is_test=0 AND o.payment_status='paid' AND o.refund_hold=0 AND t.collection_mode='platform_collect' AND t.remote_id IS NOT NULL AND t.financial_hold=1 AND t.refunded_cents>o.refunded_cents AND t.lease_until<=? AND NOT EXISTS(SELECT 1 FROM refund_cases r WHERE r.order_id=o.id AND r.status IN ('pending','approved')) AND NOT EXISTS(SELECT 1 FROM partner_payouts p WHERE p.id=o.payout_id AND p.status='pending') AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.order_id=o.id) ORDER BY t.updated_at,o.id LIMIT 10").bind(Date.now()).all<{ id: string }>()).results
+  // Skip cooling resources before LIMIT so one deferred batch cannot starve
+  // eligible refunds. The explicit admin action still reports pending counts.
+  const now = Date.now()
+  const due = actor === 'system' ? `AND NOT EXISTS(SELECT 1 FROM recharge_api_reads a
+    WHERE a.account=t.account AND a.resource='/orders/'||t.remote_id AND a.next_allowed_at>?)` : ''
+  const candidates = (await db.prepare(`SELECT o.id FROM orders o JOIN recharge_orders t ON t.order_id=o.id
+    WHERE o.mode='live' AND o.is_test=0 AND o.payment_status='paid' AND o.refund_hold=0
+      AND t.collection_mode='platform_collect' AND t.remote_id IS NOT NULL AND t.financial_hold=1
+      AND t.refunded_cents>0 AND t.refunded_cents>o.refunded_cents AND t.lease_until<=? ${due}
+      AND NOT EXISTS(SELECT 1 FROM refund_cases r WHERE r.order_id=o.id AND r.status IN ('pending','approved'))
+      AND NOT EXISTS(SELECT 1 FROM partner_payouts p WHERE p.id=o.payout_id AND p.status='pending')
+      AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.order_id=o.id)
+    ORDER BY t.updated_at,t.order_id LIMIT 10`).bind(now, ...(due ? [now] : [])).all<{ id: string }>()).results
   let completed = 0; let pending = 0
   for (const candidate of candidates) {
     try {

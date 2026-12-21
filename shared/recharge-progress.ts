@@ -18,3 +18,7 @@ export type RechargeStage = keyof typeof RECHARGE_STAGES
 export function rechargeStage(value: unknown): RechargeStage | null {
   return typeof value === 'string' && Object.hasOwn(RECHARGE_STAGES, value) ? value as RechargeStage : null
 }
+
+export function needsRechargeReview(status?: string | null, stage?: string | null) {
+  return (status === 'running' || status === 'queued') && (stage === 'review' || stage === 'requires_action')
+}

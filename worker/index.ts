@@ -49,18 +49,20 @@ export default {
     await runScheduled('Service delivery queue', () => reconcileServices(env))
     // Cosmetic activity statistics must not interrupt financial reconciliation.
     await runScheduled('Checkout activity cleanup', () => expireCheckoutPresence(env))
-    // Reminders run every minute; preserve the existing five-minute reconciliation cadence.
-    if (event.scheduledTime === undefined || Math.floor(event.scheduledTime / 60_000) % 5 === 0) {
-      // Refund confirmation also needs the original order snapshot. Give both
-      // refund paths its read budget before ordinary polling can consume it.
-      await runScheduled('Recharge refund queue', () => reconcileRechargeRefunds(env))
-      await runScheduled('External recharge refund queue', () => reconcileExternalRechargeRefunds(env))
+    const fullReconciliation = event.scheduledTime === undefined || Math.floor(event.scheduledTime / 60_000) % 5 === 0
+    // Reserve reads for refunds first. Between full sweeps only process due
+    // external refunds and orders flagged by a verified notification.
+    if (fullReconciliation) await runScheduled('Recharge refund queue', () => reconcileRechargeRefunds(env))
+    await runScheduled('External recharge refund queue', () => reconcileExternalRechargeRefunds(env))
+    if (fullReconciliation) {
       await Promise.all([
         runScheduled('Payment reconciliation queue', () => reconcilePayments(env)),
         runScheduled('Recharge reconciliation queue', () => reconcileRecharge(env)),
         runScheduled('Payout notification queue', () => retryPayoutNotifications(env)),
         runScheduled('Invoice payment reconciliation queue', () => reconcileInvoicePayments(env)),
       ])
+    } else {
+      await runScheduled('Recharge reconciliation queue', () => reconcileRecharge(env, true))
     }
     await Promise.all([
       runScheduled('Recharge reminder queue', () => sendDueRechargeReminders(env)),

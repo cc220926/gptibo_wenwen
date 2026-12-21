@@ -12,7 +12,7 @@ import type { SupportContacts } from '../../shared/support-contacts'
 import { AsyncButton, RequestNotice } from './payment-feedback'
 import { checkoutSession } from '@/lib/checkout-session'
 import { SessionAccountCard, type SessionPrecheck } from './session-precheck'
-import { RECHARGE_STAGES, rechargeStage } from '../../shared/recharge-progress'
+import { needsRechargeReview, RECHARGE_STAGES, rechargeStage } from '../../shared/recharge-progress'
 import '@/styles/live-checkout.css'
 
 type SessionFormProps = {
@@ -73,7 +73,14 @@ function RechargeStageLabel({ title }: { title: string }) {
   </div>
 }
 
-export function LiveRechargeProcessing({ progressStage, progressUpdatedAt, rechargeStatus, syncError = false }: { progressStage?: string | null; progressUpdatedAt?: number | null; rechargeStatus?: string | null; syncError?: boolean }) {
+export function LiveRechargeProcessing({ message, progressStage, progressUpdatedAt, rechargeStatus, syncError = false }: { message?: string | null; progressStage?: string | null; progressUpdatedAt?: number | null; rechargeStatus?: string | null; syncError?: boolean }) {
+  if (needsRechargeReview(rechargeStatus, progressStage)) return <div className="result-body live-review" role="status" aria-live="polite">
+    <div className="result-icon warning"><TriangleAlert size={30} aria-hidden="true" /></div>
+    <h3>充值异常，待人工核实</h3>
+    <p>{message || '请联系客服核对原订单，勿重复付款或提交。'}</p>
+    {syncError && <span className="live-progress-help">进度暂未更新，正在核对原任务</span>}
+    {progressUpdatedAt != null && <span className="live-progress-time">更新于 <time dateTime={new Date(progressUpdatedAt).toISOString()}>{new Date(progressUpdatedAt).toLocaleTimeString('zh-CN', { hour12: false })}</time></span>}
+  </div>
   const stage = rechargeStage(progressStage)
   const activeStage = stage && !['completed', 'failed', 'cancelled'].includes(stage) ? stage : null
   const progress = activeStage ? RECHARGE_STAGES[activeStage] : rechargeStatus === 'queued' ? RECHARGE_STAGES.queued : { title: '充值处理中', description: '正在等待充值结果，进度有变化时会自动更新。' }

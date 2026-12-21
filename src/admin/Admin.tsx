@@ -4,7 +4,7 @@ import { ManualDeliveryPage } from './ManualDeliveryPage'
 import { ServiceOrderPanel } from './ServiceOrderPanel'
 import TicketWorkspace from '@/components/ticket-workspace'
 import { TicketAlerts } from './TicketAlerts'
-import { RechargeRecoveryPanel, type RechargeCredential } from './RechargeRecoveryPanel'
+import { RechargeNotice, RechargeRecoveryPanel, type RechargeCredential } from './RechargeRecoveryPanel'
 import SecurityPage from './SecurityPage'
 import { restartAdminAccess } from '@/lib/admin-access'
 import { useAuthVerification } from '@/components/use-auth-verification'
@@ -101,8 +101,8 @@ function OrderDetail({ id, onClose, onUpdated }: { id: string; onClose: () => vo
     if (querying) return
     setQuerying(true); setQueryError(''); setMessage('')
     try {
-      await api(`/api/admin/orders/${id}/platform-status`, {})
-      setMessage('平台付款、充值与退款状态已同步，代理端刷新即可查看。'); setRevision(v => v + 1); onUpdated()
+      const result = await api<{ platformStatus?: { financialHold?: boolean } }>(`/api/admin/orders/${id}/platform-status`, {})
+      setMessage(result.platformStatus?.financialHold ? '退款正在核对，当前显示最近一次核验结果。' : '平台付款、充值与退款状态已同步，代理端刷新即可查看。'); setRevision(v => v + 1); onUpdated()
     } catch (e) { setQueryError(errorMessage(e)) }
     finally { setQuerying(false) }
   }
@@ -115,7 +115,8 @@ function OrderDetail({ id, onClose, onUpdated }: { id: string; onClose: () => vo
         {Boolean(data.order.paymentSummary?.feeCents) && <p className="admin-subtle">商品金额 {money(Math.round(data.order.price * 100))} + 平台手续费 {money(data.order.paymentSummary!.feeCents)}（{data.order.paymentSummary!.feeBps / 100}%）</p>}
         <div className="admin-detail-summary"><div><strong>{data.order.serviceDelivery?.productName ?? productName(data.order.plan)} · {data.order.planName}</strong><span>{time(data.order.createdAt)}</span></div><strong>{money(data.order.paymentSummary?.amountCents ?? Math.round(data.order.price * 100))}</strong></div>
         <div className="admin-detail-flags"><span className={`status-pill status-${data.order.status}`}>{orderLabel(data.order)}</span><span className="admin-mode">{data.order.mode === 'demo' ? '历史测试记录 · 不计入收入' : '正式订单'}</span><SettlementBadge status={data.order.settlementStatus} /></div>
-          <div className="admin-order-source" aria-label="订单来源"><div><span>代理名称</span><strong>{data.order.partnerSource?.name ?? '平台订单'}</strong></div>{data.order.partnerSource ? <><div><span>专属链接标识</span><strong>{data.order.partnerSource.slug}</strong></div><div><span>代理邮箱</span><strong><a href={`mailto:${data.order.partnerSource.email}`}>{data.order.partnerSource.email}</a></strong></div>{data.order.partnerSource.wechat && <div><span>微信</span><strong>{data.order.partnerSource.wechat}</strong></div>}{data.order.partnerSource.qq && <div><span>QQ</span><strong>{data.order.partnerSource.qq}</strong></div>}</> : <div><span>来源类型</span><strong>平台直营</strong></div>}</div>
+        <RechargeNotice order={data.order} />
+        <div className="admin-order-source" aria-label="订单来源"><div><span>代理名称</span><strong>{data.order.partnerSource?.name ?? '平台订单'}</strong></div>{data.order.partnerSource ? <><div><span>专属链接标识</span><strong>{data.order.partnerSource.slug}</strong></div><div><span>代理邮箱</span><strong><a href={`mailto:${data.order.partnerSource.email}`}>{data.order.partnerSource.email}</a></strong></div>{data.order.partnerSource.wechat && <div><span>微信</span><strong>{data.order.partnerSource.wechat}</strong></div>}{data.order.partnerSource.qq && <div><span>QQ</span><strong>{data.order.partnerSource.qq}</strong></div>}</> : <div><span>来源类型</span><strong>平台直营</strong></div>}</div>
         <p className="admin-subtle">客户下单邮箱：{data.order.customerEmail || '旧订单未留邮箱'} · 本站已记账退款 {money(data.order.refundedCents ?? 0)}{data.order.refundHold && ' · 售后处理中，请前往退款与售后处理'}</p>
         {data.order.platformStatus && <section className="admin-platform-status" aria-label="平台付款、充值与退款状态">
           <div className="admin-platform-status-heading"><h3>平台订单状态</h3><Button variant="outline" size="sm" disabled={querying || loading} onClick={() => void queryPlatform()}><RefreshCw size={14} />{querying ? '同步中…' : '同步平台状态'}</Button></div>

@@ -204,3 +204,35 @@ test('scheduled refund reconciliation recovers when order and refund polling win
   assert.equal(s.db.prepare('SELECT status FROM refund_cases WHERE id=?').get(row.id)!.status,'refunded')
   assert.equal(s.calls.filter(c=>c.method==='POST').length,1)
 })
+
+test('external refund redemptions reserve a due read even between five-minute order checks', async t => {
+  const s = await setup(t)
+  s.setPollAfter(300); s.setExternal('10.00', '19.00')
+  await s.sync()
+  s.advance()
+  const before = s.calls.length
+  await s.request('/api/orders/' + s.id + '/fulfillment', { action: 'poll' }, s.buyer)
+  assert.equal(s.calls.length, before)
+  await worker.scheduled({scheduledTime: 60000}, s.env)
+  assert.equal((await getOrder(s.env, s.id)).refunded_cents, 1000)
+  assert.equal(s.calls.length, before + 1)
+  assert.equal(s.calls.some(c => c.method !== 'GET'), false)
+})
+
+test('concurrent polling cannot take the order read needed to book an approved upstream refund', async t => {
+  const s = await setup(t), row = await s.apply()
+  const path = '/api/admin/refunds/' + row.id
+  assert.equal((await s.request(path, { action: 'approve-submit-platform', version: 0, amountCents: 13900, note: '批准原单退款' }, s.admin)).status, 202)
+  s.setPollAfter(300)
+  // The first lookup occurs while the refund is still processing.
+  await s.sync()
+  s.succeedRefund()
+  assert.equal((await reconcileRechargeRefunds(s.env)).pending, 1)
+  s.advance()
+  const before = s.calls.length
+  await s.request('/api/orders/' + s.id + '/fulfillment', { action: 'poll' }, s.buyer)
+  assert.equal(s.calls.length, before)
+  await worker.scheduled({scheduledTime: 0}, s.env)
+  assert.equal((await getOrder(s.env, s.id)).refunded_cents, 13900)
+  assert.equal(s.calls.filter(c => c.method === 'POST').length, 1)
+})

@@ -82,3 +82,50 @@ export const resultStages = {
   pending: 'confirming', plus_paid: 'upgrading', review: 'review',
   completed: 'completed', declined: 'failed', failed_precharge: 'failed', cancelled: 'cancelled',
 } as const
+
+// Keep only a recognized reason, separate from the task status. Never interpolate
+// a match, free text, a URL or an unrecognized error code into a response.
+export const issueMessages = {
+  ios_subscription: '当前账号的 iOS 订阅不支持升级。',
+  active_subscription: '当前账号已有有效订阅。',
+} as const
+export type IssueCode = keyof typeof issueMessages
+
+export function rechargeIssue(message: unknown): IssueCode | null {
+  if (typeof message !== 'string' || message.length > 4000) return null
+  if (/^\s*(?:当前账号的?\s*)?iOS\s*订阅不支持升级(?:[。！.，,\s]|$)/i.test(message)) return 'ios_subscription'
+  if (/\bGPT_PLAN_ALREADY_ACTIVE\b/.test(message)) return 'active_subscription'
+  return null
+}
+
+// A running task does not authorize resubmission or prove a charge failed.
+const reviewReasons: Record<string, string> = {
+  session_invalid: '登录凭据已失效。',
+  full_session_required: '缺少完整的登录资料。',
+  mailbox_login_failed: '邮箱登录失败。',
+  account_has_subscription: issueMessages.active_subscription,
+  subscription_required: '该套餐要求账号已有有效订阅。',
+  precheck_rejected: '账号未通过预检。',
+  account_unavailable: '当前账号暂不可用。',
+  product_unavailable: '该套餐暂不可用。',
+  region_unsupported: '账号地区暂不支持充值。',
+  payment_blocked: '充值付款受限。',
+  payment_declined: '充值付款未通过。',
+  precharge_failed: '充值前校验未通过。',
+  verification_timeout: '充值结果确认超时。',
+  service_unavailable: '充值服务暂不可用。',
+}
+const reviewCategories: Record<string, string> = {
+  account: '账号状态需要核对。', credential: '登录资料需要核对。', payment: '充值付款状态需要核对。',
+  product: '套餐状态需要核对。', resource: '充值资源暂不可用。', service: '充值服务暂不可用。',
+}
+export function reviewMessage(issue: IssueCode | null, failure: string | null, category: string | null) {
+  const detail = issue && Object.hasOwn(issueMessages, issue) ? issueMessages[issue]
+    : failure && Object.hasOwn(reviewReasons, failure) ? reviewReasons[failure]
+    : category && Object.hasOwn(reviewCategories, category) ? reviewCategories[category] : ''
+  return detail + '充值结果和扣款待核实，请联系客服核对原订单。请勿重复付款或提交。'
+}
+
+export function maskedRechargeEmail(value: unknown) {
+  return typeof value === 'string' && value.length <= 254 && /^[a-z0-9._+-]{0,4}\*{1,64}[a-z0-9._+-]{0,4}@[a-z0-9*-]+(?:\.[a-z0-9*-]+)+$/i.test(value) ? value : null
+}

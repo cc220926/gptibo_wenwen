@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { needsRechargeReview } from '../../shared/recharge-progress'
 import { Download, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Feedback } from '@/components/workspace-loading'
@@ -7,15 +8,35 @@ import type { ServerOrder } from '@/lib/use-store'
 
 export type RechargeCredential = { attemptId: string; saved: boolean; mode: 'session' | 'access_token'; savedAt: number }
 
+export function RechargeNotice({ order }: { order: ServerOrder }) {
+  const info = order.fulfillment
+  if (!info) return null
+  const refunded = Boolean(order.refundedCents || order.platformStatus?.refundedCents)
+  const review = !refunded && needsRechargeReview(info.rechargeStatus, info.progressStage)
+  const reason = refunded ? info.issueReason : info.message
+  if (!reason) return null
+  return <section className="admin-recharge-notice" role="status">
+    <strong>{refunded ? '原充值异常原因' : review ? '充值异常，待人工核实 · 暂不可重试' : '充值提示'}</strong>
+    <p>{reason}</p>
+  </section>
+}
+
 export function RechargeRecoveryPanel({ order, upstreamOrderId, credential, onUpdated }: { order: ServerOrder; upstreamOrderId?: string; credential?: RechargeCredential; onUpdated: () => void }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [checked, setChecked] = useState(false)
+  const refundPending = Boolean(order.platformStatus?.financialHold && order.platformStatus.refundedCents)
+  const refunded = (order.refundedCents ?? 0) >= Math.round(order.price * 100)
   const inFlight = useRef(false)
   const updated = useRef(onUpdated)
   useEffect(() => { updated.current = onUpdated }, [onUpdated])
   useEffect(() => {
+    if (refunded) return
+    if (refundPending) {
+      const timer = window.setInterval(() => { if (!document.hidden) updated.current() }, 15000)
+      return () => window.clearInterval(timer)
+    }
     let closed = false
     const controller = new AbortController()
     async function sync() {
@@ -23,15 +44,19 @@ export function RechargeRecoveryPanel({ order, upstreamOrderId, credential, onUp
       inFlight.current = true; setBusy('sync')
       try {
         await api(`/api/admin/orders/${order.id}/platform-status`, {}, controller.signal)
-        if (!closed) { setChecked(true); setError(''); updated.current() }
+        if (!closed) { setChecked(true); setError('') }
       } catch (e) {
         if (!closed) { setChecked(false); setError(`上游同步未完成，当前显示上次记录：${errorMessage(e)}`) }
-      } finally { inFlight.current = false; if (!closed) setBusy('') }
+      } finally {
+        inFlight.current = false
+        // The scheduler can finish a refund even when this upstream read is deferred.
+        if (!closed) { setBusy(''); updated.current() }
+      }
     }
     void sync()
     const timer = window.setInterval(() => void sync(), 15000)
     return () => { closed = true; controller.abort(); window.clearInterval(timer) }
-  }, [order.id])
+  }, [order.id, refundPending, refunded])
   async function act(action: 'credential' | 'retry') {
     if (!credential || inFlight.current) return
     inFlight.current = true; setBusy(action); setError(''); setMessage('')
@@ -58,11 +83,11 @@ export function RechargeRecoveryPanel({ order, upstreamOrderId, credential, onUp
     } catch (e) { setError(errorMessage(e)) }
     finally { inFlight.current = false; setBusy(''); updated.current() }
   }
+  if (refunded || refundPending) return null
   const canRetry = checked && credential?.saved && order.fulfillment?.canSubmit && ['failed', 'cancelled'].includes(order.fulfillment?.rechargeStatus ?? '') && order.status !== 'success'
   return <section className="admin-platform-status" aria-label="充值资料与补发">
     <h3>充值资料与补发</h3>
     {busy === 'sync' && <p className="admin-subtle" role="status">正在同步上游…</p>}
-    {order.fulfillment?.message && <p>{order.fulfillment.message}</p>}
     {order.fulfillment?.accountEmailMasked && <p className="admin-subtle">充值账号：{order.fulfillment.accountEmailMasked}</p>}
     <p className="admin-subtle">{credential?.saved ? `已加密留存 ${credential.mode === 'session' ? 'Session' : 'Access Token'}，仅总后台可导出，文件以上游订单号命名。` : '该次充值未留存资料。历史 Session 无法补回，需要用户在原订单重新提交。'}</p>
     {credential?.saved && !upstreamOrderId && <p className="admin-subtle">暂无上游订单号，暂不可导出。</p>}

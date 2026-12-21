@@ -25,7 +25,7 @@ import { PurchaseWorkspace } from '@/components/purchase-workspace'
 import { DeferredRechargeGuide as RechargeGuide } from '@/components/deferred-recharge-guide'
 import { PRODUCTS, UPCOMING_PRODUCTS, productPlans, productForPlan, readPage } from '@/lib/products'
 import { resolvePurchasePlan, type PlanSelection } from '@/lib/purchase-plan'
-import type { OrderAction, PlanId } from '@/lib/demo-orders'
+import { confirmedOrderRefund, type OrderAction, type PlanId } from '@/lib/demo-orders'
 import { appearanceKey, applyAppearance, readAppearancePreference, saveAppearancePreference } from '@/lib/appearance'
 import { useScrollReveal } from '@/lib/use-scroll-reveal'
 import { useStore } from '@/lib/use-store'
@@ -310,7 +310,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const changeCheckoutOpen = (open: boolean) => { setCheckoutOpen(open) }
   const create = async (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, turnstileToken?: string, couponCode?: string, couponPrice?: number) => { if (acceptedPlan !== purchaseDraft.plan) { setPurchaseNoticeOpen(true); return } const order = await store.create(purchaseDraft.plan, couponPrice ?? purchaseDraft.price, email, username, preflightToken, paymentMethod, expectedFeeBps, turnstileToken, purchaseDraft.supportsWarranty, couponCode); if (order) { setEmailOpen(false); setActiveId(order.id); setCheckoutOpen(true) } }
   const onAction = (id: string, action: OrderAction) => { void store.action(id, action) }
-  const filtered = orders.filter(o => o.id.toLowerCase().includes(query.toLowerCase().trim()) && (filter === 'all' || (filter === 'refund' ? Boolean(o.refundHold || o.refundedCents) : filter === 'active' ? ['pending', 'session', 'processing', 'failed'].includes(o.status) && (o.refundedCents ?? 0) < Math.round(o.price * 100) : o.status === 'success' && (o.refundedCents ?? 0) < Math.round(o.price * 100))))
+  const filtered = orders.filter(o => o.id.toLowerCase().includes(query.toLowerCase().trim()) && (filter === 'all' || (filter === 'refund' ? Boolean(o.refundHold || confirmedOrderRefund(o)) : filter === 'active' ? ['pending', 'session', 'processing', 'failed'].includes(o.status) && confirmedOrderRefund(o) < Math.round(o.price * 100) : o.status === 'success' && confirmedOrderRefund(o) < Math.round(o.price * 100))))
   // Mobile bar: the short "N orders" metric fits under the plan line; the longer live-visitor note keeps its own row.
   const barMetric = platformBrand && !store.testingEnabled ? store.marketingMetric : null
   const barPresence = <CheckoutPresence others={presenceOthers} metric={barMetric} compact />

@@ -224,3 +224,18 @@ test('an expired lease during preparation does not send from a stale worker', as
   await sendDueOrderNotifications(s.env)
   assert.equal(s.db.prepare('SELECT status FROM order_email_notifications').get()!.status,'pending')
 })
+
+test('review is not a failure email and the later refund notice omits the original diagnosis', async t => {
+  const s = await setup(t)
+  const id = s.order('pending-check', 'processing', 'recharge-submit')
+  s.attempt(id, 'running')
+  s.db.prepare("UPDATE recharge_redemptions SET progress_stage='review', error_category='confirmation', issue_code='ios_subscription' WHERE order_id=?").run(id)
+  await sendDueOrderNotifications(s.env)
+  assert.equal(s.mails.length, 0)
+  s.refund(id, 13900)
+  await sendDueOrderNotifications(s.env)
+  await sendDueOrderNotifications(s.env)
+  assert.equal(s.mails.length, 1)
+  assert.match(String(s.mails[0].body.subject), /退款已确认/)
+  assert.doesNotMatch(s.mails[0].raw, /iOS|ios_subscription|PRIVATE|充值未完成|redemption-/i)
+})

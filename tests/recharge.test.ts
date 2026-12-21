@@ -1292,6 +1292,8 @@ test('definitive credential rejection permits a new authorized attempt without c
   assert.equal((await s.submit(order.id, buyer)).status, 503)
   const current = (await (await s.call('/api/orders/' + order.id, undefined, buyer)).json()).order
   assert.equal(current.status, 'failed'); assert.equal(current.fulfillment.canSubmit, true)
+  assert.match(current.fulfillment.message, /登录凭据已失效/)
+  assert.doesNotMatch(JSON.stringify(current), /secret must not be exposed/)
   s.override(undefined); assert.equal((await s.submit(order.id, buyer)).status, 200)
   assert.equal(s.calls.filter(c => c.path === '/v1/orders').length, 1)
 })
@@ -2684,3 +2686,145 @@ for (const paidBefore of [false,true]) {
 })
 
 }
+
+test('review notice reaches buyer and admin without copying supplier text, permitting retry or declaring failure', async t => {
+  const s = setup(t), buyer = await s.buyer(), admin = await s.login(), order = await s.create(buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer); await s.submit(order.id, buyer)
+  let patch: Record<string, unknown> = {
+    status: 'running', progress_stage: 'review', error_category: 'confirmation', progress_version: 3,
+    message: 'iOS 订阅不支持升级。充值结果及扣款待核实。private@example.test https://secret.invalid/ Bearer RAW_DATA <script>',
+    retry_allowed: true, next_action: 'resubmit', account_email_masked: 'RAW_DATA***@secret.invalid/path',
+  }
+  s.override(path => path.startsWith('/v1/redemptions/') ? Response.json({ data: { ...s.redemption(), ...patch } }) : undefined)
+  const read = async () => (await (await s.query(order.id, buyer)).json()).order
+  const checked = await read()
+  const detail = await (await s.call('/api/admin/orders/' + order.id, undefined, admin)).json()
+  const list = await (await s.call('/api/admin/orders', undefined, admin)).json()
+  for (const o of [checked, detail.order, list.orders[0]]) {
+    assert.equal(o.status, 'processing')
+    assert.equal(orderLabel(o), '待人工核实')
+    assert.equal(o.fulfillment.failureCode, null)
+    assert.equal(o.fulfillment.canSubmit, false)
+    assert.match(o.fulfillment.message, /iOS 订阅不支持升级/)
+    assert.match(o.fulfillment.message, /请勿重复/)
+  }
+  assert.doesNotMatch(JSON.stringify([checked, detail, list, s.db.prepare('SELECT * FROM recharge_redemptions').all()]), /RAW_DATA|secret\.invalid|private@example|<script>|Bearer/)
+  assert.equal(s.db.prepare("SELECT count(*) n FROM order_events WHERE to_status='failed'").get()!.n, 0)
+  assert.equal((await s.submit(order.id, buyer)).status, 409)
+  assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
+  patch = { ...patch, message: undefined }
+  assert.match((await read()).fulfillment.message, /iOS/)
+  patch = { status: 'running', progress_stage: 'processing', progress_version: 2 }
+  assert.equal(orderLabel(await read()), '待人工核实')
+  patch.progress_version = 4
+  const resumed = await read()
+  assert.equal(resumed.fulfillment.message, null)
+  assert.equal(orderLabel(resumed), '充值中')
+  patch = { status: 'succeeded', progress_stage: 'completed', progress_version: 5, message: 'iOS 订阅不支持升级。' }
+  const done = await read()
+  assert.equal(orderLabel(done), '已完成')
+  assert.doesNotMatch(JSON.stringify(done), /iOS/)
+})
+
+test('review notice handles unknown causes, paused tasks, structured failures and authorized recovery safely', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer); await s.submit(order.id, buyer)
+  let patch: Record<string, unknown> = { status: 'running', progress_stage: 'review', error_category: 'account', message: session, progress_version: 1 }
+  s.override(path => path.startsWith('/v1/redemptions/') ? Response.json({ data: { ...s.redemption(), ...patch } }) : undefined)
+  const read = async () => (await (await s.query(order.id, buyer)).json()).order
+  const review = await read()
+  assert.match(review.fulfillment.message, /账号/)
+  assert.doesNotMatch(JSON.stringify(review), /PRIVATE-TOKEN/)
+  patch = { status: 'running', paused: true, message: { secret: session }, progress_version: 2 }
+  assert.equal(orderLabel(await read()), '待人工核实')
+  patch = { status: 'running', progress_stage: 'review', error_category: '__proto__', message: 'iOS 订阅不支持升级。' + 'x'.repeat(4000), progress_version: 3 }
+  const generic = await read()
+  assert.match(generic.fulfillment.message, /核实/)
+  assert.doesNotMatch(generic.fulfillment.message, /iOS|xxx/)
+  patch = { status: 'failed', failure_code: 'payment_declined', progress_version: 4, retry_allowed: false }
+  const declined = await read()
+  assert.equal(orderLabel(declined), '充值失败')
+  assert.match(declined.fulfillment.message, /付款未通过/)
+  assert.equal(declined.fulfillment.canSubmit, false)
+  patch = { ...patch, progress_version: 5, retry_allowed: true, next_action: 'resubmit' }
+  assert.equal(orderLabel(await read()), '可重新提交')
+})
+
+test('confirmed refund supersedes review immediately and ordinary reads leave the next upstream read to reconciliation', async t => {
+  const s = setup(t), buyer = await s.buyer(), admin = await s.login(), order = await s.create(buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer); await s.submit(order.id, buyer)
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  let refunded = false
+  const headers = { 'X-Poll-After': '300', 'X-Poll-Stop': 'true' }
+  s.override(path => path.startsWith('/v1/redemptions/') ? Response.json({ data: {
+    ...s.redemption(), status: refunded ? 'cancelled' : 'running', progress_version: 3, progress_stage: 'review',
+    message: refunded ? null : 'iOS 订阅不支持升级。', error_category: refunded ? null : 'confirmation',
+  } }, { headers }) : path === '/v1/orders/ord_test' && refunded ? Response.json({ data: {
+    ...s.remoteOrder(), payment_status: 'refunded', refunded_amount: '139.00', merchant_margin: '0.00',
+  } }, { headers }) : undefined)
+  await s.query(order.id, buyer)
+  now += 301000; refunded = true
+  await s.notice('external-refund')
+  await worker.scheduled({ scheduledTime: 60000 }, s.env)
+  const current = (await (await s.call('/api/orders/' + order.id, undefined, buyer)).json()).order
+  assert.equal(current.refundedCents, 0)
+  assert.equal(current.refundHold, true)
+  assert.equal(current.fulfillment.canSubmit, false)
+  assert.equal(orderLabel(current), '已退款')
+  assert.match(current.fulfillment.issueReason, /iOS/)
+  const active = (await (await s.call('/api/admin/orders?status=processing', undefined, admin)).json()).orders
+  assert.equal(active.some((o: { id: string }) => o.id === order.id), false)
+  const overview = await (await s.call('/api/admin/overview', undefined, admin)).json()
+  assert.equal(overview.stats.active, 0)
+  assert.doesNotMatch(JSON.stringify(current), /ord_test|ful_test/)
+  const reads = () => s.calls.filter(c => c.path === '/v1/orders/ord_test').length
+  const before = reads()
+  now += 299999
+  await worker.scheduled({ scheduledTime: 360000 }, s.env)
+  assert.equal(reads(), before)
+  assert.equal((await getOrder(s.env, order.id)).refunded_cents, 0)
+  now += 2000
+  await s.call('/api/orders', undefined, buyer)
+  await s.query(order.id, buyer)
+  await s.call('/api/admin/orders/' + order.id + '/platform-status', {}, admin)
+  await reconcileRecharge(s.env)
+  assert.equal(reads(), before)
+  await worker.scheduled({ scheduledTime: 420000 }, s.env)
+  assert.equal(reads(), before + 1)
+  assert.equal((await getOrder(s.env, order.id)).refunded_cents, 13900)
+  await worker.scheduled({ scheduledTime: 480000 }, s.env)
+  assert.equal(s.db.prepare("SELECT count(*) n FROM refund_events WHERE status='refunded'").get()!.n, 1)
+  assert.equal(s.db.prepare('SELECT financial_hold FROM recharge_orders').get()!.financial_hold, 0)
+  assert.equal(s.calls.some(c => c.path.includes('/refunds')), false)
+})
+
+test('review notice preserves structured reasons without suggesting a retry on a running task', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer); await s.submit(order.id, buyer)
+  s.override(path => path.startsWith('/v1/redemptions/') ? Response.json({ data: {
+    ...s.redemption(), status: 'running', progress_stage: 'requires_action', failure_code: 'session_invalid',
+    message: session, error_category: 'credential', progress_version: 1,
+  } }) : undefined)
+  const current = (await (await s.query(order.id, buyer)).json()).order
+  assert.match(current.fulfillment.message, /登录凭据已失效/)
+  assert.doesNotMatch(current.fulfillment.message, /重新提交|重试|PRIVATE/)
+  assert.equal(current.fulfillment.canSubmit, false)
+})
+
+test('review migration preserves legacy attempts and rejects arbitrary supplier strings', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    const dir = new URL('../migrations/', import.meta.url)
+    for (const name of readdirSync(dir).filter(f => f.endsWith('.sql') && f < '0069_').sort()) db.exec(readFileSync(new URL(name, dir), 'utf8'))
+    db.exec("INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,status,mode,payment_status,created_at,updated_at,last_event_id) VALUES ('legacy','owner','key','plus','Plus',13900,'processing','live','paid',1,1,'event')")
+    db.exec("INSERT INTO recharge_orders(order_id,account,product_code,collection_mode,create_body,remote_id,updated_at) VALUES ('legacy','account','plus','platform_collect','{}','ord_old',1)")
+    db.exec("INSERT INTO recharge_redemptions(id,order_id,attempt_no,request_hash,credential_mode,status,progress_stage,created_at) VALUES ('attempt','legacy',1,'hash','session','running','review',1)")
+    const before = db.prepare('SELECT * FROM recharge_redemptions').get()
+    db.exec(readFileSync(new URL('0069_recharge_review.sql', dir), 'utf8'))
+    assert.deepEqual({ ...db.prepare('SELECT * FROM recharge_redemptions').get() }, { ...before, issue_code: null })
+    assert.throws(() => db.prepare('UPDATE recharge_redemptions SET issue_code=?').run('untrusted supplier message'), /CHECK constraint/)
+    assert.equal(db.prepare('PRAGMA integrity_check').get()!.integrity_check, 'ok')
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
+  } finally { db.close() }
+})

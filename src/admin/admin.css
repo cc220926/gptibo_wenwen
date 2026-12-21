@@ -99,6 +99,8 @@
 .admin-detail-flags { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
 .admin-settlement-badge { display:flex; width:max-content; margin-top:7px; font-size:11px; }
 .admin-settlement-badge[data-state=paid] { color:var(--success); background:var(--success-bg); border-color:transparent; }
+.admin-recharge-notice { border:1px solid color-mix(in srgb,#d18b24 45%,var(--border)); background:color-mix(in srgb,#d18b24 8%,var(--card)); padding:13px 16px; border-radius:12px; font-size:13px; line-height:1.65; overflow-wrap:anywhere; }
+.admin-recharge-notice p { margin:4px 0 0; }
 .admin-detail-flags .admin-settlement-badge { margin-top:0; }
 .admin-order-source { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:13px 14px; border:1px solid var(--border); border-radius:10px; background:var(--secondary); }
 .admin-order-source div { display:grid; gap:5px; min-width:0; }

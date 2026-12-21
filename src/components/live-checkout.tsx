@@ -17,6 +17,7 @@ import { checkoutSession } from '@/lib/checkout-session'
 import type { SessionPrecheck } from './session-precheck'
 import type { ServerOrder } from '@/lib/use-store'
 import { productForPlan } from '@/lib/products'
+import { needsRechargeReview } from '../../shared/recharge-progress'
 import { paymentDeadline } from '../../shared/payment-window'
 import { RECHARGE_RETENTION_UNAVAILABLE } from '../../shared/recharge-credential'
 import { publicAlipayQr } from '../../shared/public-payment'
@@ -54,12 +55,13 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
     : undefined
   const paused = (order.redemptionBlocked && order.status !== 'success') || order.refundHold || (order.refundedCents ?? 0) >= Math.round(order.price * 100)
   const input = checkoutSession(session, info.retryMode)
+  const review = needsRechargeReview(info.rechargeStatus, info.progressStage)
   const unknown = info.rechargeStatus === 'unknown'
   const canSubmit = info.canSubmit && order.paymentStatus === 'paid' && !paused && !info.financialHold
   const retentionAvailable = canSubmit && Boolean(info.canRetainCredential) && !unknown && !info.retryKey
   const saved = canSubmit && info.canRetainCredential ? info.savedCredential : null
   const failed = order.status === 'failed' || info.rechargeStatus === 'rejected'
-  const failureTitle = info.failureCode === 'account_has_subscription' ? '当前订阅尚未到期' : info.message?.includes('登录凭据已失效') ? 'Session 已失效' : '充值未完成'
+  const failureTitle = info.failureCode === 'account_has_subscription' ? '当前订阅尚未到期' : info.message?.includes('登录凭据已失效') ? 'Session 已失效' : '充值失败'
   const deadline = paymentDeadline(order.createdAt, info.expiresAt)
   const expired = order.paymentStatus === 'unpaid' && (info.paymentExpired || deadline <= clock)
   const qr = open && !paused && !expired && order.status === 'pending' && order.paymentStatus === 'unpaid' ? publicAlipayQr(info.paymentQr) : null
@@ -177,7 +179,13 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
   // Place the original refresh control in the footer while sharing the submit lock and errors.
   const refresh = <Button variant="ghost" className="flow-refresh-action" disabled={Boolean(busy) || refreshDisabled} onClick={() => void run()}><RefreshCw className={busy === 'query' ? 'processing-spinner' : undefined} size={13} />{busy === 'query' ? '正在核对…' : expired ? '核对付款结果' : '刷新进度'}</Button>
   return <div className="checkout-body live-checkout" aria-busy={Boolean(busy)}>
-    {paused ? <div className="order-service-paused">{order.redemptionBlocked ? '本订单已由客服处理，无法再次兑换。如有疑问，请联系支持。' : info.financialHold ? info.message : order.refundHold ? '售后申请正在处理中，服务暂时暂停。' : '本订单已全额退款。'}{!order.redemptionBlocked && <><br />可在下方查看售后进度。</>}</div> : <>
+    {paused ? <div className="order-service-paused">
+      {order.redemptionBlocked ? '本订单已由客服处理，无法再次兑换。如有疑问，请联系支持。'
+        : info.financialHold ? info.message
+        : order.refundHold ? '售后申请正在处理中，服务暂时暂停。' : '本订单已全额退款。'}
+      {!order.redemptionBlocked && info.issueReason && <p>原充值异常原因：{info.issueReason}</p>}
+      {!order.redemptionBlocked && <span>可在下方查看售后进度。</span>}
+    </div> : <>
       {order.status === 'pending' && <div className="live-payment">
         {expired ? <PaymentMessage state="expired" title="订单已过期">付款有效期已结束，请重新下单。若已付款，请先核对付款结果，勿重复支付。</PaymentMessage> : qr ? <PaymentCard qr={qr} image={image} imageError={Boolean(imageError)} remaining={remaining} price={order.price} quantity={product.quantity} /> : <PaymentMessage state="loading" title="正在生成支付二维码">订单已保存，准备好后自动显示。长时间未显示，请刷新进度或联系客服。</PaymentMessage>}
       </div>}
@@ -210,12 +218,12 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
           onConfirmChange={setConfirmed} onTouch={() => setTouched(true)} onSubmit={() => void run('submit')} />}
       </>}
 
-      {stage === 'processing' && <LiveRechargeProcessing progressStage={info.progressStage} progressUpdatedAt={info.progressUpdatedAt} rechargeStatus={info.rechargeStatus} syncError={Boolean(info.syncError || failure || error)} />}
+      {stage === 'processing' && <LiveRechargeProcessing message={info.message} progressStage={info.progressStage} progressUpdatedAt={info.progressUpdatedAt} rechargeStatus={info.rechargeStatus} syncError={Boolean(info.syncError || failure || error)} />}
       </>}</CheckoutStageTransition>
       {order.status === 'success' && <LiveRechargeSuccess credits={isCodexCreditsPlan(order.plan)} accountEmailMasked={info.accountEmailMasked} finishedAt={info.finishedAt} supportContacts={order.supportContacts} partnerName={order.partnerName} platformWechat={platformWechat} supportsWarranty={order.supportsWarranty} onOrders={onOrders} />}
       {order.status === 'cancelled' && (info.paymentExpired ? <PaymentMessage state="expired" title="订单已过期">付款有效期已结束，请重新下单。若已付款，请先核对付款结果，勿重复支付。</PaymentMessage> : <PaymentMessage state="closed" title="订单已关闭">此订单不再接受付款。</PaymentMessage>)}
       {order.status === 'failed' && !info.canSubmit && <div className="result-body"><div className="result-icon warning"><TriangleAlert size={30} /></div><h3>{failureTitle}</h3><p>{info.message ?? '请联系客服核对。'}</p></div>}
-      {!info.canSubmit && info.message && !['failed', 'success'].includes(order.status) && <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertDescription>{info.message}</AlertDescription></Alert>}
+      {!info.canSubmit && !review && info.message && !['failed', 'success'].includes(order.status) && <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertDescription>{info.message}</AlertDescription></Alert>}
     </>}
     {((!unknown && submitFailure) || failure || error) && <div className="live-request-error" role="alert"><p>{(!unknown && submitFailure) || failure || error}</p></div>}
     {order.status !== 'success' && (order.status !== 'cancelled' || info.paymentExpired) && (refreshTarget ? createPortal(refresh, refreshTarget) : <div className="live-sync">{refresh}</div>)}
