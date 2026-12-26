@@ -4,9 +4,10 @@ import './search-report.css'
 
 type Row = { source: string; visits: number; products: number; orders: number; paid: number; buyers: number; gross: number; refunds: number }
 type Report = {
+  generatedAt: number
   rows: Row[]
   pages: { landing: string; visits: number }[]
-  feeds: { site: string; pending: number; last_status: number | null; checked: number; last_sent: number | null; attempts: number }[]
+  feeds: { site: string; pending: number; retry_at: number; last_status: number | null; checked: number; last_sent: number | null; attempts: number }[]
 }
 const money = (cents: number) => (cents / 100).toLocaleString('zh-CN', { style: 'currency', currency: 'CNY' })
 const date = (time: number) => new Date(time).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
@@ -50,7 +51,10 @@ export function SearchReport({ days, revision }: { days: number; revision: numbe
       {!data.feeds.length && <p>等待首次扫描。</p>}
       {data.feeds.map(feed => <div className="search-feed" key={feed.site}>
         <strong>{new URL(feed.site).hostname}</strong>
-        <span>{feed.pending ? `待推送 ${feed.pending} 条 · 重试计数 ${feed.attempts}` : '无待推送网址'}</span>
+        <span>{feed.pending ? `待推送 ${feed.pending} 条 · 连续失败 ${feed.attempts} 次` : '无待推送网址'}</span>
+        {feed.retry_at > data.generatedAt && <small>
+          {feed.last_status === 429 ? 'IndexNow 限流' : '等待重试'}，暂停推送至 {date(feed.retry_at)}（北京时间）。期间继续检查更新。
+        </small>}
         <small>上次检查 {date(feed.checked)}（北京时间）{feed.last_sent ? ` · 上次推送 ${date(feed.last_sent)} · ${feed.last_status ? 'HTTP ' + feed.last_status : '网络异常'}` : ''}</small>
       </div>)}
     </>}

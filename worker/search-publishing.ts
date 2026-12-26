@@ -3,7 +3,10 @@ import { publicArticles } from '../shared/public-help.ts'
 import { publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
 
 type Snapshot = Record<string, string>
-type Feed = { snapshot: string; pending: string; attempts: number; retry_at: number; checked: number }
+type Feed = {
+  snapshot: string; accepted_snapshot: string | null; pending: string; checked: number
+  attempts: number; retry_at: number; last_status: number | null; lease_until: number
+}
 const publishMinuteMs = 60000
 const keyPattern = /^[a-zA-Z0-9-]{8,128}$/
 const validOrigin = (s?: string) => s && /^https:\/\/[a-z0-9.-]+$/.test(s) && new URL(s).origin === s
@@ -54,24 +57,59 @@ export async function blogSnapshot(origin: string, fetcher = fetch) {
   return snapshot
 }
 
-export async function publishChanges(db: Database, origin: string, key: string, next: Snapshot, now: number, fetcher = fetch) {
+// Legacy queues tracked observations even when a POST failed. Keep a null
+// fingerprint for every unresolved URL, including already removed pages.
+function deliveredSnapshot(row: Feed | null): Record<string, string | null> {
+  if (!row) return {}
+  if (row.accepted_snapshot !== null) return JSON.parse(row.accepted_snapshot)
+  const known = JSON.parse(row.snapshot)
+  for (const path of JSON.parse(row.pending)) known[path] = null
+  return known
+}
+
+function indexNowRetryAt(status: number, header: string | null, previous: number | null, attempts: number, at: number) {
+  const value = header?.trim() ?? ''
+  let requested = 0
+  if (/^\d+$/.test(value)) {
+    const target = at + Number(value) * 1000
+    if (Number.isSafeInteger(target) && target <= 8.64e15) requested = target
+  } else if (/^[A-Za-z]{3}, \d\d [A-Za-z]{3} \d{4} \d\d:\d\d:\d\d GMT$/.test(value)) {
+    const target = Date.parse(value)
+    if (target > at) requested = target
+  }
+  if (status === 429) {
+    if (previous === 429) return Math.max(requested, at + 24 * 60 * publishMinuteMs)
+    return requested || at + 60 * publishMinuteMs
+  }
+  if (requested) return requested
+  return at + Math.min(1440, 10 * 2 ** Math.min(10, attempts - 1)) * publishMinuteMs
+}
+
+export async function publishChanges(db: Database, origin: string, key: string, next: Snapshot, now: number, fetcher = fetch, receivedAt = () => now) {
   if (!validOrigin(origin) || !keyPattern.test(key)) return
   const row = await db.prepare('SELECT * FROM search_publications WHERE site=?').bind(origin).first<Feed>()
-  if (row && row.checked >= now) return
-  const old: Snapshot = row ? JSON.parse(row.snapshot) : {}
-  const changes = Object.keys({ ...old, ...next }).filter(path => old[path] !== next[path])
-  const pending = [...new Set<string>([...(row ? JSON.parse(row.pending) : []), ...changes])]
-  if (pending.some(p => !/^\/[a-zA-Z0-9_\/-]*$/.test(p) || p.includes('//'))) throw new Error('Invalid path')
-  const due = pending.length && (!row || row.retry_at <= now)
-  const snapshot = JSON.stringify(next)
-  // Atomically claim this scan; a crashed sender leaves a retryable queue.
-  const claim = await db.prepare(`INSERT INTO search_publications(site,snapshot,pending,attempts,retry_at,checked) VALUES(?,?,?,0,?,?)
-    ON CONFLICT(site) DO UPDATE SET snapshot=excluded.snapshot,pending=excluded.pending,retry_at=excluded.retry_at,checked=excluded.checked
-    WHERE search_publications.checked=? RETURNING checked`)
-    .bind(origin, snapshot, JSON.stringify(pending), due ? now + 5 * publishMinuteMs : row?.retry_at ?? 0, now, row?.checked ?? -1).first()
+  // Scheduled events may be delayed behind reconciliation. Lease from the
+  // actual claim, but still reject older scheduled ticks by their event time.
+  const claimTime = Math.max(now, receivedAt())
+  if (row && (row.checked >= now || row.lease_until > claimTime)) return
+  const delivered = deliveredSnapshot(row)
+  // Recompute even while paused. Reverted edits drop out, repeated edits
+  // collapse to their latest version and removed URLs stay in the diff.
+  const pending = Object.keys({ ...delivered, ...next }).filter(path => delivered[path] !== next[path])
+  if (pending.some(p => !/^\/[a-zA-Z0-9_/-]*$/.test(p) || p.includes('//'))) throw new Error('Invalid path')
+  const due = pending.length > 0 && (!row || row.retry_at <= claimTime)
+  const lease = due ? claimTime + publishMinuteMs : 0
+  // Compare both fields: a prior sender may have completed between read and claim.
+  const claim = await db.prepare(`INSERT INTO search_publications(site,snapshot,pending,attempts,retry_at,checked,accepted_snapshot,lease_until)
+    VALUES(?,?,?,0,0,?,?,?)
+    ON CONFLICT(site) DO UPDATE SET snapshot=excluded.snapshot,pending=excluded.pending,checked=excluded.checked,
+      accepted_snapshot=excluded.accepted_snapshot,lease_until=excluded.lease_until
+    WHERE search_publications.checked=? AND search_publications.lease_until=? RETURNING checked`)
+    .bind(origin, JSON.stringify(next), JSON.stringify(pending), now, JSON.stringify(delivered), lease, row?.checked ?? -1, row?.lease_until ?? 0).first()
   if (!claim || !due) return
   let status = 0
-  const batch = pending.slice(0, 1000)
+  let retryAfter: string | null = null
+  const batch = pending.slice(0, 50)
   try {
     const result = await fetcher('https://api.indexnow.org/indexnow', {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000),
@@ -79,13 +117,22 @@ export async function publishChanges(db: Database, origin: string, key: string, 
       body: JSON.stringify({ host: new URL(origin).host, key, keyLocation: origin + '/' + key + '.txt', urlList: batch.map(p => origin + p) }),
     })
     status = result.status
+    retryAfter = result.headers.get('Retry-After')
     await result.body?.cancel()
   } catch { /* Transport failures keep the same URLs queued. */ }
+  const at = Math.max(claimTime, receivedAt())
   const accepted = status === 200 || status === 202
   const attempts = accepted ? 0 : (row?.attempts ?? 0) + 1
-  const delay = accepted ? 0 : Math.min(1440, (status === 429 ? 60 : 10) * 2 ** Math.min(10, attempts - 1))
-  await db.prepare(`UPDATE search_publications SET pending=?,attempts=?,retry_at=?,last_status=?,last_sent=? WHERE site=? AND checked=?`)
-    .bind(JSON.stringify(accepted ? pending.slice(batch.length) : pending), attempts, now + delay * publishMinuteMs, status, now, origin, now).run()
+  const retryAt = accepted ? 0 : indexNowRetryAt(status, retryAfter, row?.last_status ?? null, attempts, at)
+  if (accepted) {
+    for (const path of batch) {
+      if (next[path] === undefined) delete delivered[path]
+      else delivered[path] = next[path]
+    }
+  }
+  await db.prepare(`UPDATE search_publications SET accepted_snapshot=?,pending=?,attempts=?,retry_at=?,last_status=?,last_sent=?,lease_until=0
+    WHERE site=? AND checked=? AND lease_until=?`)
+    .bind(JSON.stringify(delivered), JSON.stringify(accepted ? pending.slice(batch.length) : pending), attempts, retryAt, status, at, origin, now, lease).run()
 }
 
 export async function syncShop(env: Env, now: number, getCatalog: (request: Request, env: Env) => Promise<Response>) {
@@ -96,11 +143,11 @@ export async function syncShop(env: Env, now: number, getCatalog: (request: Requ
   const catalog = await res.json() as PublicCatalog
   if (!Array.isArray(catalog.plans) || !catalog.platformBranding) throw new Error('Incomplete catalog')
   if (catalog.checkoutEnabled) await recordPrices(env.INTEREST_DB, publicProducts(catalog), now)
-  if (env.INDEXNOW_KEY) await publishChanges(env.INTEREST_DB, origin, env.INDEXNOW_KEY, await shopSnapshot(catalog), now)
+  if (env.INDEXNOW_KEY) await publishChanges(env.INTEREST_DB, origin, env.INDEXNOW_KEY, await shopSnapshot(catalog), now, fetch, Date.now)
 }
 
 export async function syncBlog(env: Env, now: number) {
   const origin = env.STOREFRONT_BLOG_ORIGIN
   if (origin && validOrigin(origin) && env.BLOG_INDEXNOW_KEY)
-    await publishChanges(env.INTEREST_DB, origin, env.BLOG_INDEXNOW_KEY, await blogSnapshot(origin), now)
+    await publishChanges(env.INTEREST_DB, origin, env.BLOG_INDEXNOW_KEY, await blogSnapshot(origin), now, fetch, Date.now)
 }

@@ -82,3 +82,13 @@ test('blog submission expands local child maps without submitting XML files', as
   const result = await pushIndexing({ origin, indexNowKey: key, fetch, dryRun: true, log: quiet })
   assert.deepEqual(result.urls, [origin + '/posts/intro', origin + '/'])
 })
+
+test('operator CLI refuses an accidental full IndexNow submission before reading the sitemap', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const run = spawnSync(process.execPath, ['scripts/seo/push-indexing.mjs', '--origin', origin],
+    { encoding: 'utf8', env: { INDEXNOW_KEY: key } })
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /--standalone-indexnow/)
+  assert.ok(!run.stderr.includes(key))
+  assert.equal(run.stdout, '')
+})

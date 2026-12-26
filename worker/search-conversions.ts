@@ -51,6 +51,6 @@ export async function searchReport(env: Env, url: URL) {
     LEFT JOIN recharge_orders r ON r.order_id=o.id WHERE v.started>=?
     GROUP BY v.source ORDER BY paid DESC, visits DESC`).bind(since).all()
   const pages = await db.prepare('SELECT landing,count(*) visits FROM search_visits WHERE started>=? GROUP BY landing ORDER BY visits DESC LIMIT 5').bind(since).all()
-  const feeds = await db.prepare('SELECT site,checked,last_status,last_sent,attempts,json_array_length(pending) pending FROM search_publications').all()
-  return { rows: rows.results, pages: pages.results, feeds: feeds.results }
+  const feeds = await db.prepare('SELECT site,checked,last_status,last_sent,attempts,retry_at,json_array_length(pending) pending FROM search_publications').all()
+  return { generatedAt: Date.now(), rows: rows.results, pages: pages.results, feeds: feeds.results }
 }
