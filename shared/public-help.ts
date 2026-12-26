@@ -40,17 +40,19 @@ export const purchaseGuidance = {
 export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'recharge-or-account', category: 'buying', title: 'ChatGPT 充值和成品账号有什么区别？',
-    updated: '2026-12-17',
+    updated: '2026-12-27',
     answer: '充值会在你自己的 ChatGPT 账号上开通或续费订阅。ChatGPT Plus 成品号是另一个账号，由客服人工发货，原账号的聊天记录不会转入新账号。',
+    sources: [{ title: 'OpenAI 帮助中心 · 个人账号与多设备使用', href: 'https://help.openai.com/en/articles/10471989-openai-account-sharing-policy' }],
     sections: [
       { title: '继续使用自己的账号', paragraphs: ['选择 ChatGPT 订阅并确认套餐。付款确认后，原订单会显示「连接你的账号」。充值完成后可在同一账号查看订阅。'] },
       { title: '购买成品账号', paragraphs: ['如果商店展示了 ChatGPT Plus 成品号，请先查看商品页报价，再联系客服购买。付款前请与客服确认交付时间、账号使用条件和售后范围。'] },
       { title: '下单前核对', paragraphs: ['核对商品、规格、最终金额以及售后范围。本站提供独立服务，品牌名称用于识别商品，不表示获得品牌方授权或背书。'] },
+      { title: '换手机或换电脑，需要再买一份吗', paragraphs: ['先在能看到会员的设备上查看 ChatGPT 账号，再用同一个账号登录新设备。本人可以跨设备使用，个人账号仅限创建者本人使用。若两台设备登录了不同账号，会员不会随设备切换而转移。'] },
     ], related: '/product/chatgpt',
   },
   {
     slug: 'codex-credits', category: 'buying', title: 'Codex 点数、订阅和接码有什么区别？',
-    updated: '2026-12-17',
+    updated: '2026-12-27',
     keywords: 'Codex 点数 250 500 额度 用量 价格 一次性 订阅 接码 任务次数',
     answer: '已有 ChatGPT 套餐，用完 Codex 用量后可选择一次性点数包。每个计费周期的用量取决于订阅套餐。短信接码是单独的服务，不会增加 Codex 点数。',
     sections: [
@@ -58,6 +60,7 @@ export const publicArticles: readonly PublicArticle[] = [
       { title: '一个任务会用多少点', paragraphs: ['点数消耗会随模型、任务和使用方式变化，同一项目的不同操作也可能消耗不同。可以用自己的近期用量估算，点数包没有固定的任务次数。'] },
       { title: '接码服务如何购买', paragraphs: ['如果接码商品页提示本站缺货，可按页面提示前往外站。价格、交付和售后以外站为准。已有的站内接码订单仍可在「我的订单」查看。'] },
       { title: '下单前核对什么', paragraphs: ['在平时使用 Codex 的账号里核对当前套餐和余额，再到商品页确认账号适用条件、规格和售后范围。点数直充需要这个账号的完整 Session。付款后从原订单查看进度，到账后回到同一账号核对余额。'] },
+      { title: '按一周记录估算能用几天', paragraphs: ['记下周初余额，加上本周新增点数，再减周末余额。比如期初 80 点，中途加了 250 点，期末剩 205 点，共消耗 125 点。接下来一周工作量相近时，250 点约够两周。若有点数到期、其他功能扣点或余额调整，请按用量明细分开统计。'] },
     ],
     sources: [{ title: 'OpenAI 帮助中心 · 个人套餐如何使用点数', href: 'https://help.openai.com/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans' }],
     related: '/product/codex-credits',
@@ -106,13 +109,14 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'plus-vs-pro', category: 'buying', title: 'ChatGPT Plus 和 Pro 有什么区别，该怎么选？',
-    updated: '2026-12-05',
+    updated: '2026-12-27',
     answer: '日常写作、学习和偶尔写代码，通常可以从 Plus 开始。如果 Codex、深度研究或长任务频繁碰到用量上限，再按需要比较 Pro 档位。',
     keywords: 'Plus Pro 区别 Pro 100 Pro 200 Pro 500 5x 10x 20x 25x 额度 价格 选套餐',
     sections: [
       { title: '先看最近一周的使用量', paragraphs: ['如果常用功能足够完成手头的任务，Plus 通常够用。如果每周多次因为额度而中断工作，记下碰到上限的功能，再看对应的 Pro 档位能否满足需求。'] },
       { title: 'Pro 档位怎么选', paragraphs: ['OpenAI 将 Pro 分为 Pro 100、Pro 200 和 Pro 500。Pro 200 的用量高于 Pro 100，Pro 500 的包含用量在三档中最高。本站商品页标注为 Pro 5×、Pro 10×、Pro 25×，下单前请核对具体规格。档位名称不能换算成固定的消息数或任务数。'] },
       { title: '下单前看价格和当前订阅', paragraphs: ['本站人民币价格、可售状态和适用条件以商品页显示为准。已有订阅时，先在自己的账号里查看当前套餐和到期时间，再核对所选规格是否支持新开或续费。'] },
+      { title: '从低一档换到高一档，怎样算差价', paragraphs: ['选择相同的订阅周期，拿新档报价减去原档报价。再按最近一周的记录，算出每月有几小时确实因为额度耗尽无法工作。用月差价除以预计能省下的小时数，就能判断每节省一小时要多付多少钱。实际升级扣款请另查结账明细。'] },
     ],
     sources: [
       { title: 'OpenAI 帮助中心 · ChatGPT Plus', href: 'https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus' },
@@ -142,11 +146,14 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'renewal-before-expiry', category: 'buying', title: '现在的会员还没到期，可以续费吗？',
+    updated: '2026-12-27',
     answer: '先查看 ChatGPT 当前套餐和到期时间，再核对所选规格的续费条件。不同规格的限制可能不同。',
     keywords: '已有订阅 会员没到期 有效订阅 叠加 续费限制 account_has_subscription',
+    sources: [{ title: 'OpenAI 帮助中心 · Plus 订阅周期', href: 'https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus' }],
     sections: [
       { title: '购买前确认规格', paragraphs: ['在 ChatGPT 核对订阅状态，再看本站商品说明中的新开或续费条件。如果不确定该规格能否用于当前账号，从原商店联系支持确认。'] },
       { title: '已付款，原订单提示订阅仍有效', paragraphs: ['先查看原订单显示的原因和可用操作。若订单允许重试，到满足条件时再回原订单继续。'] },
+      { title: '续订日和到期日怎么区分', paragraphs: ['回到上次付款的平台查看订阅详情。写着下次续订日期时，先确认原渠道是否还会扣款。已取消并显示到期日时，查看当期结束时间。官方个人 Plus 目前不支持一次预付多个月，不能直接把新订单的时长加到原到期日上。'] },
     ], related: '/product/chatgpt',
   },
   {
@@ -214,13 +221,16 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'completed-still-free', category: 'activation', title: '订单已完成，为什么 ChatGPT 还是免费版？',
+    updated: '2026-12-27',
     answer: '先确认原订单的充值结果，再核对 ChatGPT 账号并重新登录。如果订单确认完成，这个账号仍显示免费版，请从原订单联系客服核查。',
     keywords: '显示 Free 仍显示 Free 未生效 会员没显示 已完成没到账 没看到 Plus 充值成功',
+    sources: [{ title: 'OpenAI 帮助中心 · 找回原订阅账号', href: 'https://help.openai.com/en/articles/20001056-troubleshooting-chatgpt-subscription-access-and-account-changes' }],
     sections: [
       { title: '1. 查看原订单的充值状态', paragraphs: ['在「我的订单」打开对应订单，核对商品和规格。若页面还要求连接账号，就先按订单指引提交。若显示「正在充值」，稍后回原订单刷新进度。处理时间以所购套餐的商品说明和原订单状态为准。'] },
       { title: '2. 核对账号并刷新订阅状态', paragraphs: ['确认充值完成后，到 ChatGPT 的账户设置核对当前账号。用订单显示的账号线索核对，有多个账号时尤其要注意。然后刷新网页或完全关闭并重开 App。仍显示免费版时，退出并用原来的方式重新登录同一个账号，再查看订阅。'] },
       { title: '3. 根据原订单提示决定是否重试', paragraphs: ['如果原订单提示「充值未完成」并提供重试入口，可在同一笔订单按提示选「使用原资料重试」或「更换 Session 后重试」，无需再次付款。若提示「提交待确认」，先刷新进度，再按提示核对原提交。订单已确认完成时，直接请客服核查。'] },
       { title: '4. 确认已完成仍显示免费版，请联系客服', paragraphs: ['核对账号并重新登录后仍显示免费版，或订单提示未完成却没有重试入口时，从原订单点「联系客服」。提供订单号和订阅页截图，发送前遮住邮箱等个人信息。核查期间请保留这笔订单，避免重复下单。'] },
+      { title: '如果只有手机商店的收据', paragraphs: ['苹果或 Google Play 内购请去相应商店查当期购买记录，再回到购买时登录的 ChatGPT 账号。手机上能看到 Plus 时，先查看那台设备的账号和登录方式。接收商店收据的邮箱可能与 ChatGPT 账号不同。'] },
     ],
   },
   {
@@ -230,6 +240,102 @@ export const publicArticles: readonly PublicArticle[] = [
     sections: [
       { title: '仍可使用上次的资料', paragraphs: ['如果显示「使用原资料重试」，核对账号后再操作。若显示「核对原提交」，就按提示查询这一次提交的结果。'] },
       { title: '订单提示换资料或联系支持', paragraphs: ['如果原资料已失效且页面允许重新提交，按指引提供新的 Session。如果订单处于售后处理、退款或关闭状态，按页面提示查看进度或带订单号联系支持。'] },
+    ],
+  },
+  {
+    slug: 'codex-reset', category: 'activation', title: 'Codex 额度什么时候重置？为什么还有余额却不能用？',
+    updated: '2026-12-27',
+    keywords: 'Codex 限额 5 小时 五小时 周限额 周额度 重置时间 恢复 倒计时',
+    answer: '在 ChatGPT 设置的「用量」里找到已经耗尽的项目，查看同一行的重置时间。额外点数余额和套餐剩余额度要分开看。',
+    sections: [
+      { title: '先核对使用身份', paragraphs: ['确认是当前使用 Codex 的账号和工作区。若通过 API 计费，改查对应项目的用量和预算。'] },
+      { title: '同时出现两行时间', paragraphs: ['如果 Plus 的 5 小时额度已用完，周额度还剩 30%，先看 5 小时额度何时恢复。如果两项都耗尽，只有其中一项重置时仍可能受限。Pro 的 ChatGPT 和 Codex 共享周额度没有这项 5 小时限制。'] },
+      { title: '已到时间仍无法继续', paragraphs: ['刷新后查看最新提示。若是模型权限或工作区预算问题，请向管理员确认。若仍是原限额，记录时区、预计重置时刻、实际重试时刻和提示原文，向官方支持反馈。'] },
+    ],
+    sources: [
+      { title: 'OpenAI 帮助中心 · 套餐用量与点数', href: 'https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business' },
+      { title: 'OpenAI 帮助中心 · Pro 周额度', href: 'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers' },
+    ],
+  },
+  {
+    slug: 'codex-top-up-or-upgrade', category: 'buying', title: 'Codex 额度用完了，应该等恢复、买点数还是升 Pro？',
+    updated: '2026-12-27',
+    keywords: 'Codex Credits 加购 补点 升级 Pro 额度不够用',
+    answer: '先比较重置时间和交付时间。偶尔赶工时估算本次还缺多少点，连续几周都用完时再比较整月支出。',
+    sections: [
+      { title: '能等到重置', paragraphs: ['先保存当前进度，记下还没通过的检查。留出重新运行和验收的时间，如果重置后仍来得及，可以暂缓购买。'] },
+      { title: '只缺这一次', paragraphs: ['查看当前功能是否允许使用额外点数，再按同类任务的历史消耗估算总用量，减去已有余额。例如两个任务各需约 80 点，还剩 40 点，预计缺口为 120 点。'] },
+      { title: '每月都要额外买点数', paragraphs: ['分别计算现套餐月费加补点费、新套餐月费加预计仍要补的点数费。先确认新档位能改善你遇到的限制。没有依据时，别直接把新档位的补点费填成零。'] },
+    ],
+    sources: [{ title: 'OpenAI 开发者文档 · Codex 套餐和用量', href: 'https://developers.openai.com/codex/pricing/' }],
+    related: '/product/codex-credits',
+  },
+  {
+    slug: 'seller-check', category: 'buying', title: '选择 ChatGPT 代充服务前，要向商家确认哪些信息？',
+    updated: '2026-12-27',
+    keywords: '代充 靠谱 选平台 商家 报价单 凭证 收款方',
+    answer: '先核对所在地是否受支持。再请商家写清交付到哪个账号、总价和周期、谁收款、能提供什么凭证，以及出现问题去哪里处理。',
+    sections: [
+      { title: '核对使用条件', paragraphs: ['查阅官方支持地区。若所在地区不受支持，请先暂停购买。付款方式可用并不能确认账号具备使用资格。'] },
+      { title: '核对交付内容', paragraphs: ['把当前账号的套餐、到期日和原渠道的续订安排记下来。询问报价对应原账号还是另一账号，已有订阅时何时可以办理，是否会有后续扣款。'] },
+      { title: '核对收据和处理入口', paragraphs: ['问清收款方和可开具的凭证。需要报销时先向经办人确认。付款前试着在商家网站找到查单与售后入口，留存适用规格的说明和答复。'] },
+    ],
+    sources: [supportedRegionsSource],
+  },
+  {
+    slug: 'plus-rmb-price', category: 'buying', title: 'ChatGPT Plus 每月实际花了多少人民币？',
+    updated: '2026-12-27',
+    keywords: 'Plus 价格 人民币 汇率 多少钱 月费 美元 手续费',
+    answer: '官方 Plus 美元标价为每月 20 美元。实际人民币支出按原付款渠道的最终账单核对，本站报价以所选规格和结算时的应付金额为准。',
+    sections: [
+      { title: '网页刷卡', paragraphs: ['看结账页的币种和含税合计。银行卡以人民币结算时，等银行入账后再核对。若另列一笔对应的手续费才加上去，已包含在总额内的费用只算一次。'] },
+      { title: '手机内购', paragraphs: ['在苹果或 Google Play 查本期收据。收据和银行卡记录可能对应同一笔钱，先按日期、金额和收款方核对。下期价格另看商店的续订详情。'] },
+      { title: '在本站比价', paragraphs: ['选择相同周期、相同账号类型和相同档位，对照订单总额。若原渠道仍有自动续费安排，先核实下次扣款日期，避免同时买两期。'] },
+    ],
+    sources: [
+      { title: 'OpenAI 帮助中心 · Plus 定价', href: 'https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus' },
+      { title: 'OpenAI 帮助中心 · 多币种计费', href: 'https://help.openai.com/en/articles/10421635-multicurrency-billing' },
+    ],
+    related: '/product/chatgpt',
+  },
+  {
+    slug: 'payment-declined', category: 'order', title: 'ChatGPT 网页付款被拒，银行卡有记录还要再付吗？',
+    updated: '2026-12-27',
+    keywords: '银行卡 信用卡 支付失败 付款被拒 拒付 3D Secure 验证 未入账',
+    answer: '有待处理或已入账的交易时，先核对订阅和账单，查清原交易状态后再决定是否重试。本站订单、官方网页和手机商店请分开处理。',
+    sections: [
+      { title: '银行明确拒绝交易', paragraphs: ['确认所在地和发卡地区均受支持，再核对有效期、可用额度、账单地址和邮编。用交易时间、币种和金额向银行查询拒绝原因，并确认是否允许线上定期扣款。'] },
+      { title: '页面要求 3D 验证', paragraphs: ['按银行提示完成验证，返回原结账页查看结果。验证窗口未出现时检查浏览器弹窗设置。银行已扣款但页面仍未支付时，保留提示并联系收款平台核查。'] },
+      { title: '商店或本站已经收款', paragraphs: ['苹果和 Google Play 内购请查原商店订单。本站已付的订单请回「我的订单」查看进度，不要再去网页另付一笔。'] },
+    ],
+    sources: [{ title: 'OpenAI 帮助中心 · 信用卡被拒', href: 'https://help.openai.com/en/articles/7232916-why-was-my-credit-card-declined' }, supportedRegionsSource],
+  },
+  {
+    slug: 'plus-to-pro', category: 'order', title: 'Plus 升级 Pro，剩余天数能抵多少钱？',
+    updated: '2026-12-27',
+    keywords: 'Plus 升 Pro 差价 补差 抵扣 退款 剩余天数 扣款日',
+    answer: '看原计费平台确认页列出的抵扣和本次应付金额。两档整月标价的差额不能直接当作今天的升级费用。',
+    sections: [
+      { title: '查原订阅', paragraphs: ['打开原渠道的订阅详情，记下套餐、续订日或到期日。手机内购请回相应商店核对。'] },
+      { title: '查变更明细', paragraphs: ['查看新套餐生效日、当次合计以及下次扣款日期和金额。若页面没列旧套餐抵扣，请向原平台确认，不要按剩余天数自行扣减或预设之后会退款。'] },
+      { title: '准备另下新单', paragraphs: ['核对原订阅是否仍会续费，再看新订单是否适用于已有订阅的账号。另一家商店的整月订单无法说明原平台将如何处理你的旧账单。'] },
+    ],
+    sources: [{ title: 'OpenAI 帮助中心 · Pro 套餐变更', href: 'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers' }],
+    related: '/product/chatgpt',
+  },
+  {
+    slug: 'duplicate-subscription', category: 'order', title: '苹果内购改网页续费，怎么避免 ChatGPT 重复扣款？',
+    updated: '2026-12-27',
+    keywords: '苹果 Apple App Store iOS 网页 重复订阅 扣了两次 自动续费',
+    answer: '只想换设备使用时，直接登录原 ChatGPT 账号。要换付款渠道时，先在苹果取消续订，等当期结束再核对网页订阅状态。',
+    sections: [
+      { title: '先确认苹果是否仍会续费', paragraphs: ['在 iPhone「设置」里点自己的名字，进入「订阅」找到 ChatGPT，确认状态和日期。卸载应用不会取消订阅。苹果扣款失败后仍可能重试，网页显示 Free 时也要查原订阅。'] },
+      { title: '确认网页端的状态', paragraphs: ['用购买时的 ChatGPT 账号登录，查看账单和套餐。如果网页已经有有效订阅，先核对它的起止日期，不必再次开通。'] },
+      { title: '已经出现两笔扣款', paragraphs: ['对照两张收据的收款方、商品和服务期，确认是否确有两份订阅。在不再保留的一方关闭续订。已扣费用另向对应收款方申请核查，退款结果以其审核为准。'] },
+    ],
+    sources: [
+      { title: 'OpenAI 帮助中心 · 避免跨平台重复扣费', href: 'https://help.openai.com/en/articles/20001043-how-do-i-avoid-being-charged-twice-if-i-subscribe-to-chatgpt-on-ios-android-and-the-web' },
+      { title: 'Apple 支持 · 取消订阅', href: 'https://support.apple.com/zh-cn/118428' },
     ],
   },
 ]

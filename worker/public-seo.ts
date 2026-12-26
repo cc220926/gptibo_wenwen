@@ -638,7 +638,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   if (path === '/sitemap.xml') {
     const entries = [
       { path: '/' }, { path: pricingPath }, { path: '/about' }, { path: '/price-history' }, ...products.map(product => ({ path: product.path })),
-      { path: '/help/', updated: publicHelpUpdated },
+      { path: '/help/', updated: publicArticles.reduce((latest, article) => article.updated && article.updated > latest ? article.updated : latest, publicHelpUpdated) },
       ...publicArticles.map(article => ({ path: '/help/' + article.slug, updated: article.updated ?? publicHelpUpdated })),
     ]
     const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries.map(({ path, updated }) => {

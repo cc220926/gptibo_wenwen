@@ -151,8 +151,8 @@ test('related questions reuse help-center rows and only link to other articles i
   const html = await (await s.get('/help/recharge-or-account')).text()
   const related = html.match(/<section class="help-topic" aria-labelledby="related-help-title"[^>]*>([^]*?)<\/section>/)?.[1]
   assert.ok(related)
-  assert.deepEqual([...related.matchAll(/<a href="([^"]+)">/g)].map(match => match[1]), ['/help/codex-credits', '/help/open-plus-in-china', '/help/plus-vs-pro', '/help/renewal-before-expiry'])
-  assert.equal((related.match(/aria-hidden="true">›<\/span>/g) ?? []).length, 4)
+  assert.deepEqual([...related.matchAll(/<a href="([^"]+)">/g)].map(match => match[1]), ['/help/codex-credits', '/help/open-plus-in-china', '/help/plus-vs-pro', '/help/renewal-before-expiry', '/help/codex-top-up-or-upgrade', '/help/seller-check', '/help/plus-rmb-price'])
+  assert.equal((related.match(/aria-hidden="true">›<\/span>/g) ?? []).length, 7)
 })
 
 test('every help article has category navigation, reading time and existing order support', async t => {
@@ -709,8 +709,8 @@ test('blog links appear only on the main store and only when a valid blog origin
 test('revised buying guides preserve canonical URLs and report their own review dates', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   const guides = [
-    { slug: 'plus-vs-pro', product: 'chatgpt', detail: '先看最近一周的使用量', updated: '2026-12-05' },
-    { slug: 'codex-credits', product: 'codex-credits', detail: '250 点还是 500 点', updated: '2026-12-17' },
+    { slug: 'plus-vs-pro', product: 'chatgpt', detail: '先看最近一周的使用量', updated: '2026-12-27' },
+    { slug: 'codex-credits', product: 'codex-credits', detail: '250 点还是 500 点', updated: '2026-12-27' },
   ]
   const sitemap = await (await s.get('/sitemap.xml')).text()
   for (const { slug, product, detail, updated } of guides) {
@@ -725,6 +725,26 @@ test('revised buying guides preserve canonical URLs and report their own review 
     assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>' + updated + '</lastmod>'))
   }
   assert.ok(sitemap.includes('<loc>' + origin + '/help/invoice</loc><lastmod>2026-11-24</lastmod>'))
+})
+
+test('subscription help has distinct canonical pages, official sources and current sitemap dates', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const sitemap = await (await s.get('/sitemap.xml')).text()
+  const index = await (await s.get('/help/')).text()
+  const guides = [
+    'recharge-or-account', 'codex-credits', 'plus-vs-pro', 'renewal-before-expiry', 'completed-still-free',
+    'codex-reset', 'codex-top-up-or-upgrade', 'seller-check', 'payment-declined', 'plus-to-pro',
+    'duplicate-subscription', 'plus-rmb-price',
+  ]
+  assert.ok(sitemap.includes('<loc>' + origin + '/help/</loc><lastmod>2026-12-27</lastmod>'))
+  for (const slug of guides) {
+    const path = '/help/' + slug
+    assert.ok(index.includes('href="' + path + '"'), slug)
+    const html = await (await s.get(path)).text()
+    assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), slug)
+    assert.match(html, /id="help-article-sources"/, slug)
+    assert.equal(sitemap.split('<loc>' + origin + path + '</loc><lastmod>2026-12-27</lastmod>').length, 2, slug)
+  }
 })
 
 test('robots.txt allows search and answer crawlers on public pages and opts out of model training', async t => {

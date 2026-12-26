@@ -147,15 +147,24 @@ def scan(root, files):
                     and parsed_url.path == '/products/us-sms-verification'
                     and text[match.end():].startswith("'")
                 )
-                # Only these official documentation links in the public buying guides.
+                # Allow only the exact official documentation URLs cited in help articles.
                 help_reference = (
-                    parsed_url.scheme == 'https' and parsed_url.netloc == 'help.openai.com'
-                    and name == 'shared/public-help.ts' and parsed_url.path in {
-                        '/en/articles/6950777-what-is-chatgpt-plus',
-                        '/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories',
-                        '/en/articles/9793128-about-chatgpt-pro-tiers',
-                        '/en/articles/10562188-openai-account-warnings-safety-suspensions-and-closures',
-                        '/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans',
+                    name == 'shared/public-help.ts' and parsed_url.scheme == 'https'
+                    and not parsed_url.query and not parsed_url.fragment
+                    and (parsed_url.netloc, parsed_url.path) in {
+                        ('developers.openai.com', '/codex/pricing/'),
+                        ('help.openai.com', '/en/articles/10421635-multicurrency-billing'),
+                        ('help.openai.com', '/en/articles/10471989-openai-account-sharing-policy'),
+                        ('help.openai.com', '/en/articles/10562188-openai-account-warnings-safety-suspensions-and-closures'),
+                        ('help.openai.com', '/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business'),
+                        ('help.openai.com', '/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans'),
+                        ('help.openai.com', '/en/articles/20001043-how-do-i-avoid-being-charged-twice-if-i-subscribe-to-chatgpt-on-ios-android-and-the-web'),
+                        ('help.openai.com', '/en/articles/20001056-troubleshooting-chatgpt-subscription-access-and-account-changes'),
+                        ('help.openai.com', '/en/articles/6950777-what-is-chatgpt-plus'),
+                        ('help.openai.com', '/en/articles/7232916-why-was-my-credit-card-declined'),
+                        ('help.openai.com', '/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories'),
+                        ('help.openai.com', '/en/articles/9793128-about-chatgpt-pro-tiers'),
+                        ('support.apple.com', '/zh-cn/118428'),
                     }
                 )
                 if not (allowed_host(host) or documented_storefront or codex_redemption or sms_storefront or help_reference):
