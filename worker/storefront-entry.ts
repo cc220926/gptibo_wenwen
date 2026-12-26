@@ -1,3 +1,4 @@
+import { trackSearch, type SearchMetrics } from './search-traffic.ts'
 import commerceWorker from './index.ts'
 import { secureResponse } from './security.ts'
 import { publicStorefront, noindexNavigationShell, invalidatePublicCatalog, type SeoEnv } from './public-seo.ts'
@@ -7,7 +8,7 @@ import { publicStorefront, noindexNavigationShell, invalidatePublicCatalog, type
 export function withPublicStorefront(worker: typeof commerceWorker) {
   return {
     scheduled: worker.scheduled,
-    async fetch(request: Request, env: SeoEnv): Promise<Response> {
+    async fetch(request: Request, env: SeoEnv & { SEARCH_METRICS?: SearchMetrics }): Promise<Response> {
       const path = new URL(request.url).pathname
       if (path.startsWith('/api/')) {
         const response = await worker.fetch(request, env)
@@ -18,7 +19,13 @@ export function withPublicStorefront(worker: typeof commerceWorker) {
       }
       try {
         const publicResponse = await publicStorefront(request, env)
-        if (publicResponse) return publicResponse
+        if (publicResponse) {
+          if (publicResponse.status === 200 && publicResponse.headers.get('Content-Type')?.startsWith('text/html') &&
+              !publicResponse.headers.get('X-Robots-Tag')?.includes('noindex') && /^\/(?:pricing|product\/[a-z0-9_-]+|help\/[a-z0-9-]*)?$/.test(path)) {
+            trackSearch(request, env.SEARCH_METRICS, 'shop')
+          }
+          return publicResponse
+        }
         return await noindexNavigationShell(request, env, await worker.fetch(request, env))
       } catch {
         // SEO must fail closed for indexing, without blocking the original app.

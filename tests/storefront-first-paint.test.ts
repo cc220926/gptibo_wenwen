@@ -63,13 +63,14 @@ for (const { path, title, guide, offer, summary } of pages) {
       assert.equal(response.status, 200)
       const html = await response.text()
       const root = initialRoot(html)
-      assert.doesNotMatch(root, /<table\b|public-seo-fallback|<th\b|¥|>可选购<|>暂停售卖</, 'A visible product table before the application loads is a regression')
+      assert.doesNotMatch(root, /<table\b|public-seo-fallback|<th\b|>可选购<|>暂停售卖</, 'A visible product table before the application loads is a regression')
       assert.match(root, /data-storefront-startup/)
       assert.match(root, /role="status"/)
       if (title) {
         assert.deepEqual([...root.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map(match => match[1]), [title])
         assert.ok(root.includes('href="/help/' + guide + '"'))
-        if (offer) assert.ok(root.includes('<li>' + offer + '</li>'))
+        if (offer) assert.ok(root.includes('<li>' + offer + ' · ¥'))
+        else assert.doesNotMatch(root, /¥/)
         if (summary) assert.match(root, summary)
         if (path === '/product/muse') {
           assert.match(root, /暂不可购/)
@@ -110,7 +111,7 @@ test('first paint only names enabled specs and escapes catalog text', async t =>
   const env = storefrontEnv(s.env)
   const html = await (await worker.fetch(new Request(origin + '/product/codex-credits'), env)).text()
   const root = initialRoot(html)
-  assert.ok(root.includes('<li>250 &lt;img onerror=&quot;bad&quot;&gt; 点</li>'))
+  assert.ok(root.includes('<li>250 &lt;img onerror=&quot;bad&quot;&gt; 点 · ¥'))
   assert.doesNotMatch(root, /<img\b|未开放的测试规格/)
 })
 

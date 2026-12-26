@@ -72,3 +72,13 @@ test('Baidu push sends newline-separated URLs and surfaces quota errors', async 
   const over = mockFetch({ [origin + '/sitemap.xml']: () => new Response(sitemap), 'http://data.zz.baidu.com/urls': () => Response.json({ error: 400, message: 'over quota' }, { status: 400 }) })
   await assert.rejects(pushIndexing({ origin, baiduToken: 'secret-token', fetch: over.fetch, log: quiet }), /over quota/)
 })
+
+test('blog submission expands local child maps without submitting XML files', async () => {
+  const { fetch } = mockFetch({
+    [origin + '/sitemap.xml']: () => new Response(`<sitemapindex><loc>${origin}/sitemap-posts.xml</loc><loc>https://other.example/sitemap-pages.xml</loc></sitemapindex>`),
+    [origin + '/sitemap-posts.xml']: () => new Response(`<urlset><loc>${origin}/posts/intro</loc><loc>${origin}/</loc></urlset>`),
+    [`${origin}/${key}.txt`]: () => new Response(key),
+  })
+  const result = await pushIndexing({ origin, indexNowKey: key, fetch, dryRun: true, log: quiet })
+  assert.deepEqual(result.urls, [origin + '/posts/intro', origin + '/'])
+})

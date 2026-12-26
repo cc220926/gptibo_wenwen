@@ -101,6 +101,31 @@ export const pricingPath = '/pricing'
 // without a valid value the route does not exist. Submissions are sent by
 // scripts/seo/push-indexing.mjs, never by the Worker.
 export const indexNowKey = (value?: string) => value && /^[A-Za-z0-9-]{8,128}$/.test(value) ? value : null
+// Compare like-for-like quantities using enabled offers in this catalog snapshot.
+function priceComparison(product: PublicProduct, offers: PublicProduct['offers']) {
+  if (product.path === '/product/codex-credits') {
+    const small = offers.find(offer => offer.id === 'codex-credits-250')
+    const large = offers.find(offer => offer.id === 'codex-credits-500')
+    if (!small || !large) return ''
+    const difference = large.price_cents - 2 * small.price_cents
+    const comparison = difference === 0 ? '与两份 250 点同价' : `比两份 250 点${difference > 0 ? '贵' : '便宜'} ¥${publicPrice(Math.abs(difference))}`
+    return `<h3>Codex 250 点和 500 点，哪档更划算？</h3>
+      <p>按上表单价计算，两份 250 点合计 ¥${publicPrice(2 * small.price_cents)}。一份 500 点${comparison}。如果只缺 250 点以内，先比较一份小包的支出即可。</p>
+      <p><a href="/help/codex-credits">怎样根据最近的用量估算点数</a></p>`
+  }
+  if (product.path !== '/product/chatgpt') return ''
+  const plus = offers.find(offer => offer.id === 'plus')
+  if (!plus) return ''
+  const differences = offers.filter(offer => officialTier(offer.id) && offer !== plus).map(offer => {
+    const delta = offer.price_cents - plus.price_cents
+    return `<li>${escape(offer.name)}${delta === 0 ? '与 Plus 同价' : `比 Plus ${delta > 0 ? '多' : '少'} ¥${publicPrice(Math.abs(delta))}`}</li>`
+  })
+  if (!differences.length) return ''
+  return `<h3>ChatGPT Pro 各档和 Plus 相差多少钱？</h3>
+    <ul>${differences.join('')}</ul><p>差价按上表人民币标价计算，不能用作现有订阅的升级补款报价。</p>
+    <p><a href="/help/plus-vs-pro">按使用场景选套餐</a> · <a href="/help/renewal-before-expiry">续费前核对到期时间</a></p>`
+}
+
 export function pricingPage(origin: string, catalog: PublicCatalog, products: PublicProduct[], blogHome?: string) {
   const brand = catalog.platformBranding?.name || '商店'
   const purchasable = (catalog as { checkoutEnabled?: boolean }).checkoutEnabled !== false
@@ -117,6 +142,7 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
       <h2 id="pricing-${escape(product.id)}">${escape(product.name)}<a href="${escape(product.path)}">查看详情与购买 ›</a></h2>
       <p>${escape(product.description)}</p>
       <div class="pricing-table-wrap"><table class="pricing-table"><thead><tr><th scope="col">规格</th>${tier ? '<th scope="col">对应档位</th>' : ''}<th scope="col">价格（人民币）</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${purchasable ? priceComparison(product, offers) : ''}
     </section>`
   }).join('')
   const body = `<div class="help-article pricing-page">
@@ -357,9 +383,9 @@ const productStartupCopy: Record<string, { title?: string; summary?: string; gui
 function productStartupShell(brand: string, product: PublicProduct, checkoutEnabled: boolean) {
   const copy = productStartupCopy[product.path]
   if (!copy) return startupShell(brand)
-  const names = checkoutEnabled ? [...new Set(product.offers.filter(offer => offer.enabled).map(offer => offerSearchName(offer)))] : []
+  const offers = checkoutEnabled ? product.offers.filter(offer => offer.enabled) : []
   const options = purchaseNote(product) ? smsLink(product)
-    : names.length ? `<ul class="storefront-startup-offers" aria-label="可选规格">${names.map(name => `<li>${escape(name)}</li>`).join('')}</ul>` : '<p>此商品当前暂不可购买。</p>'
+    : offers.length ? `<ul class="storefront-startup-offers" aria-label="可选规格">${offers.map(offer => `<li>${escape(offerSearchName(offer))} · ¥${publicPrice(offer.price_cents)}</li>`).join('')}</ul>` : '<p>此商品当前暂不可购买。</p>'
   return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
     <p class="storefront-startup-brand">${escape(brand)}</p>
     <h1 class="storefront-startup-title" id="storefront-startup-title">${escape(copy.title ?? product.name)}</h1>
@@ -401,6 +427,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
         <p class="help-article-answer">${escape(article.answer)}</p>
       </header>
       <div class="help-article-body">${sections}
+        ${!base && article.category === 'buying' ? '<p><a href="/pricing">比较 ChatGPT 套餐差价和 Codex 点数价格</a></p>' : ''}
         ${article.sources?.length ? `<section aria-labelledby="help-article-sources"><h2 id="help-article-sources">官方参考</h2><ul>${article.sources.map(source => `<li><a href="${escape(source.href)}">${escape(source.title)}</a></li>`).join('')}</ul></section>` : ''}
       </div>
       ${previous || next ? `<nav class="help-article-pagination" aria-label="同分类文章翻页">

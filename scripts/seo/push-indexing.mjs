@@ -17,18 +17,35 @@ export function sitemapUrls(xml, origin) {
   const host = new URL(origin).host
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1].trim()
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"))
-  return [...new Set(urls)].filter(url => { try { const u = new URL(url); return u.protocol === 'https:' && u.host === host } catch { return false } })
+  return [...new Set(urls)].filter(url => { try { const u = new URL(url); return u.protocol === 'https:' && u.host === host && !u.username && !u.password && !u.hash } catch { return false } })
 }
 
 export async function pushIndexing({ origin, indexNowKey, baiduToken, dryRun = false, fetch = globalThis.fetch, log = console.log }) {
   const base = new URL(origin)
-  if (base.protocol !== 'https:' || base.pathname !== '/' || base.search) throw new Error('--origin must be the https main-store root, the same value as STOREFRONT_SEO_ORIGIN')
+  if (base.protocol !== 'https:' || base.pathname !== '/' || base.search || base.hash || base.username || base.password) throw new Error('--origin must be the https main-store root, the same value as STOREFRONT_SEO_ORIGIN')
   if (!indexNowKey && !baiduToken) throw new Error('Set INDEXNOW_KEY and/or BAIDU_PUSH_TOKEN')
   if (indexNowKey && !/^[A-Za-z0-9-]{8,128}$/.test(indexNowKey)) throw new Error('INDEXNOW_KEY must be 8-128 characters of a-z, A-Z, 0-9 or -')
   const site = base.origin
-  const sitemap = await fetch(site + '/sitemap.xml')
-  if (!sitemap.ok) throw new Error(`sitemap.xml returned ${sitemap.status}; retry later`)
-  const urls = sitemapUrls(await sitemap.text(), site)
+  async function readMap(url) {
+    const response = await fetch(url, { redirect: 'error' })
+    if (!response.ok) throw new Error(`sitemap.xml returned ${response.status}; retry later`)
+    return response.text()
+  }
+  const xml = await readMap(site + '/sitemap.xml')
+  const entries = sitemapUrls(xml, site)
+  const pages = []
+  if (/<sitemapindex[\s>]/i.test(xml)) {
+    for (const child of entries) {
+      if (!/^\/sitemap-[a-z0-9-]+\.xml$/i.test(new URL(child).pathname)) throw new Error('Unexpected child sitemap path')
+      const content = await readMap(child)
+      if (!/<urlset[\s>]/i.test(content)) throw new Error('Expected a URL set in child sitemap')
+      pages.push(...sitemapUrls(content, site))
+    }
+    if (!pages.length) throw new Error('Empty sitemap index')
+    // EmDash lists CMS entries only. Include the public homepage too.
+    pages.push(site + '/')
+  } else pages.push(...entries)
+  const urls = [...new Set(pages)]
   if (!urls.length) throw new Error('sitemap.xml contains no URLs for ' + base.host)
   log(`sitemap: ${urls.length} URLs`)
   const results = {}

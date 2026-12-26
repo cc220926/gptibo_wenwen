@@ -790,7 +790,7 @@ test('main help index shows the shop name with a cold or expired catalog', async
   assert.match(await expired.text(), /<title>ChatGPT 代充帮助中心：付款、Session、到账与售后 · 更新后的商店<\/title>/)
 })
 
-test('startup HTML names official Pro tiers and states purchase facts, without prices', async t => {
+test('home startup keeps purchase facts and product startup lists live prices', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   s.db.prepare("UPDATE catalog_plans SET price_cents=135000, enabled=1 WHERE id='pro-20x'").run()
   const home = await (await s.get('/')).text()
@@ -807,7 +807,7 @@ test('startup HTML names official Pro tiers and states purchase facts, without p
   // The loading status stays above the added facts.
   assert.ok(startup.indexOf('正在加载商店') < startup.indexOf('购买须知'))
   const product = await (await s.get('/product/chatgpt')).text()
-  assert.match(product, /<li>[^<¥]*（官方 Pro 200）<\/li>/)
+  assert.match(product, /<li>[^<¥]*（官方 Pro 200） · ¥1350<\/li>/)
   assert.match(await (await s.get('/llms.txt')).text(), /（官方 Pro 200）：¥1350/)
 })
 
@@ -839,4 +839,33 @@ test('price list and search names share one official tier source', async t => {
   const llms = await (await s.get('/llms.txt')).text()
   assert.match(llms, /（官方 Pro 200）：¥/)
   assert.doesNotMatch(llms, /Plus（官方 Plus）/, 'a spec already named after its official plan is not repeated')
+})
+
+test('prices and comparisons use current enabled offers, including fractional prices', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.exec(`UPDATE catalog_plans SET enabled=1, price_cents=CASE id
+    WHEN 'codex-credits-250' THEN 9900 WHEN 'codex-credits-500' THEN 19750
+    WHEN 'plus' THEN 12345 WHEN 'pro-20x' THEN 120000 END
+    WHERE id IN ('codex-credits-250','codex-credits-500','plus','pro-20x')`)
+  const pricing = await (await s.get('/pricing')).text()
+  assert.match(pricing, /两份 250 点合计 ¥198。一份 500 点比两份 250 点便宜 ¥0\.50/)
+  assert.match(pricing, /比 Plus 多 ¥1076\.55/)
+  assert.match(await (await s.get('/product/chatgpt')).text(), /<li>Plus · ¥123\.45<\/li>/)
+})
+
+test('search reporting keeps only source and canonical public path and fails open', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const events: unknown[] = []
+  const env = { ...s.env, SEARCH_METRICS: { writeDataPoint(point: unknown) { events.push(point); throw new Error('unavailable') } } }
+  const visit = (path: string, referer: string) => worker.fetch(new Request(origin + path, { headers: { referer } }), env)
+  assert.equal((await visit('/pricing?email=private','https://chatgpt.com/c/private')).status, 200)
+  await visit('/help/?q=private','https://chatgpt.com/')
+  await visit('/orders','https://chatgpt.com/')
+  await visit('/','https://fakegoogle.invalid/')
+  await visit('/','https://chatgpt.com.example.com/')
+  await visit('/help/invoice?utm_source=chatgpt.com','')
+  assert.deepEqual(events, [
+    { indexes: ['shop'], blobs: ['chatgpt.com','/pricing'] },
+    { indexes: ['shop'], blobs: ['chatgpt-utm','/help/invoice'] },
+  ])
 })
