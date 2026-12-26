@@ -5,6 +5,7 @@ import { publicStorefront, noindexNavigationShell, invalidatePublicCatalog, type
 import { publicProducts, type PublicCatalog } from '../shared/public-storefront.ts'
 import { recordPrices } from './search-publishing.ts'
 import { commerce } from './commerce.ts'
+import { scheduleSecurityEvent } from './security-events.ts'
 import { attributeLanding, attributeOrder } from './search-conversions.ts'
 
 // API requests and scheduled work retain the original handler and Env identity.
@@ -24,6 +25,9 @@ export function withPublicStorefront(worker: typeof commerceWorker) {
       const path = new URL(request.url).pathname
       if (path.startsWith('/api/')) {
         const response = await worker.fetch(request, env)
+        if (path.startsWith('/api/admin/') || path.startsWith('/api/partner/auth/')) {
+          scheduleSecurityEvent(request, response, env, context)
+        }
         if (context && path === '/api/orders' && request.method === 'POST' && response.status === 201 && new URL(request.url).origin === env.STOREFRONT_SEO_ORIGIN) {
           context.waitUntil(attributeOrder(request, response, env).catch(() => undefined))
         }

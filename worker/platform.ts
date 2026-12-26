@@ -59,6 +59,7 @@ export interface Env {
   /** Operator push alerts for paid orders and refund requests (worker/ops-notifications.ts). */
   OPS_NOTIFICATIONS_SINCE?: string
   OPS_NOTIFY_EMAIL?: string
+  SECURITY_ALERT_EMAIL_ENABLED?: string
   FEISHU_WEBHOOK_URL?: string
   FEISHU_WEBHOOK_SECRET?: string
   FEISHU_ORDER_RECIPIENT?: string

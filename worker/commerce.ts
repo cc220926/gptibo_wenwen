@@ -42,6 +42,7 @@ import { platformProductHidden, platformProductVisibility, platformProductVisibi
 import { backfillPartnerPrices } from './partner-price-backfill.ts'
 import { partnerProductAllowed, partnerProductIds } from './partner-product-policy.ts'
 import { platformMarketingMetric, platformMarketingMetricRoute } from './platform-marketing-metric.ts'
+import { securityReport } from './security-report.ts'
 import { searchReport } from './search-conversions.ts'
 
 type Plan = { delivery_instructions: string; partner_enabled: number; id: string; product_id: string; name: string; price_cents: number; enabled: number; renewal_only: number; version: number }
@@ -105,6 +106,7 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
       if (path === '/api/admin/invoices' || path.startsWith('/api/admin/invoices/')) return await invoiceRoutes(request, env, url, true)
       if (path.startsWith('/api/admin/customers')) return await customerRoutes(request,env,url,true)
       if (path.startsWith('/api/admin/accounting')) return await accountingRoutes(request, env, url)
+      if (path === '/api/admin/security' && method === 'GET') return json(await securityReport(env, url))
       if (path === '/api/admin/search-report' && method === 'GET') return json(await searchReport(env, url))
       if (path === '/api/admin/visitors' && method === 'GET') return json(await adminVisitorSummary(env, url))
       if (path === '/api/admin/support-contacts') return await supportContactsRoute(request, env)

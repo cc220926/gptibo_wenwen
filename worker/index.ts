@@ -24,6 +24,7 @@ import { checkoutPresence, expireCheckoutPresence } from './checkout-presence.ts
 import { customerHistory } from './customer-history.ts'
 import { orderActivity } from './order-activity.ts'
 import { chatgptSales } from './platform-marketing-metric.ts'
+import { runSecurityAlerts } from './security-alerts.ts'
 import { syncBlog, syncShop } from './search-publishing.ts'
 const json = (value: unknown, status = 200) => Response.json(value, {
   status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(status === 429 ? { 'Retry-After': '60' } : {}) },
@@ -75,6 +76,10 @@ export default {
     // never delay payment, procurement or delivery work in this invocation.
     await runScheduled('Operator alert queue', () => sendDueOpsNotifications(env))
     const time = event.scheduledTime
+    // After reconciliation, in a separate slot from the two indexing tasks.
+    if (time && Math.floor(time / 60000) % 5 === 1) {
+      await runScheduled('Security audit notifications', () => runSecurityAlerts(env, time))
+    }
     if (time && env.STOREFRONT_SEO_ORIGIN) {
       const slot = Math.floor(time / 60000)
       if (slot % 5 === 2) await runScheduled('Shop index updates', () => syncShop(env, time, commerce))
