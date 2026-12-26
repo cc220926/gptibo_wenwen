@@ -404,6 +404,14 @@ function helpParagraph(paragraph: HelpParagraph) {
   const spans = typeof paragraph === 'string' ? [paragraph] : paragraph
   return spans.map(span => typeof span === 'string' ? escape(span) : `<code>${escape(span.code)}</code>`).join('')
 }
+function helpChecklist(section: PublicArticle['sections'][number]) {
+  const list = section.checklist
+  if (!list) return ''
+  return `<table class="help-checklist" aria-label="${escape(section.title)}">
+    <thead><tr>${list.columns.map(label => `<th scope="col">${escape(label)}</th>`).join('')}</tr></thead>
+    <tbody>${list.rows.map(([label, action]) => `<tr><th scope="row">${escape(label)}</th><td>${escape(action)}</td></tr>`).join('')}</tbody>
+  </table>`
+}
 function helpArticle(article: PublicArticle, base: string, productHref?: string, guide?: BlogGuide) {
   const category = publicHelpCategories.find(group => group.id === article.category)!
   const updated = article.updated ?? publicHelpUpdated
@@ -412,11 +420,13 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
   const related = categoryArticles.filter(item => item !== article)
   const previous = categoryArticles[position - 1]
   const next = categoryArticles[position + 1]
+  const nextHelp = article.nextHelp && publicArticles.find(item => item.slug === article.nextHelp)
   const characterCount = article.answer.length + article.sections.reduce((total, section) =>
-    total + section.paragraphs.reduce((sum, paragraph) => sum + helpParagraph(paragraph).length, 0), 0)
+    total + section.paragraphs.reduce((sum, paragraph) => sum + helpParagraph(paragraph).length, 0)
+    + (section.checklist?.rows.flat().join('').length ?? 0), 0)
   const readingMinutes = Math.ceil(characterCount / 350)
   const sections = article.sections.map(section =>
-    `<section><h2>${escape(section.title)}</h2>${section.paragraphs.map(paragraph => `<p>${helpParagraph(paragraph)}</p>`).join('')}</section>`,
+    `<section><h2>${escape(section.title)}</h2>${section.paragraphs.map(paragraph => `<p>${helpParagraph(paragraph)}</p>`).join('')}${helpChecklist(section)}</section>`,
   ).join('')
   return `<div class="help-article-layout">
     <article class="help-article" aria-labelledby="help-article-title">
@@ -430,6 +440,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
         <p class="help-article-answer">${escape(article.answer)}</p>
       </header>
       <div class="help-article-body">${sections}
+        ${nextHelp ? `<p><a href="${base}/help/${nextHelp.slug}">${escape(nextHelp.title)}</a></p>` : ''}
         ${!base && article.category === 'buying' ? '<p><a href="/pricing">比较 ChatGPT 套餐差价和 Codex 点数价格</a></p>' : ''}
         ${article.sources?.length ? `<section aria-labelledby="help-article-sources"><h2 id="help-article-sources">官方参考</h2><ul>${article.sources.map(source => `<li><a href="${escape(source.href)}">${escape(source.title)}</a></li>`).join('')}</ul></section>` : ''}
       </div>

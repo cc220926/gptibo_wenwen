@@ -14,7 +14,12 @@ export type PublicArticle = {
   title: string
   answer: string
   keywords?: string
-  sections: { title: string; paragraphs: HelpParagraph[] }[]
+  sections: {
+    title: string
+    paragraphs: HelpParagraph[]
+    checklist?: { columns: [string, string]; rows: [string, string][] }
+  }[]
+  nextHelp?: string
   related?: string
   updated?: string
   sources?: readonly { title: string; href: string }[]
@@ -54,13 +59,26 @@ export const publicArticles: readonly PublicArticle[] = [
     slug: 'codex-credits', category: 'buying', title: 'Codex 点数、订阅和接码有什么区别？',
     updated: '2026-12-27',
     keywords: 'Codex 点数 250 500 额度 用量 价格 一次性 订阅 接码 任务次数',
-    answer: '已有 ChatGPT 套餐，用完 Codex 用量后可选择一次性点数包。每个计费周期的用量取决于订阅套餐。短信接码是单独的服务，不会增加 Codex 点数。',
+    answer: '订阅提供套餐内用量，点数包补充符合条件的额外用量，短信接码不增加额度。选 250 点还是 500 点，要先扣掉已有余额，再看重置前还有多少工作。建议先查用量，再决定是否购买。',
+    nextHelp: 'codex-reset',
     sections: [
-      { title: '250 点还是 500 点', paragraphs: ['先到 Codex 查看最近的点数消耗。偶尔有一个项目需要补充用量，可以从 250 点开始。经常运行长任务或多轮修改，可以根据近期的消耗考虑 500 点。两档的人民币价格和可售状态在商品页更新。'] },
-      { title: '一个任务会用多少点', paragraphs: ['点数消耗会随模型、任务和使用方式变化，同一项目的不同操作也可能消耗不同。可以用自己的近期用量估算，点数包没有固定的任务次数。'] },
+      { title: '先在当前账号查三项数字', paragraphs: ['打开 ChatGPT「设置」里的「用量」，分别看套餐剩余额度、重置时间和额外点数。套餐百分比不能直接折算成点数。若要查以往的消耗，打开 Codex 桌面端的「设置 → 用量与账单 → 分析」，查看点数历史。'] },
+      {
+        title: '250 点还是 500 点',
+        paragraphs: ['只算重置前必须完成、确实会扣点的任务。用相似任务的历史消耗估算总点数，再减去当前可用余额。'],
+        checklist: {
+          columns: ['预计缺口', '接下来怎么做'],
+          rows: [
+            ['没有缺口', '先用现有余额。任务能等到重置时，可以暂缓购买。'],
+            ['1 至 250 点', '确认当前功能可使用额外点数，再核对一份 250 点的价格。'],
+            ['251 至 500 点', '比较一份 500 点和两份 250 点的总价。分次补充前先核对购买条件。'],
+            ['超过 500 点', '区分临时赶工和每周固定用量，再比较整月补点支出与升级费用。'],
+          ],
+        },
+      },
+      { title: '没有消耗记录时', paragraphs: ['先完成一项有代表性的任务，记下前后余额和使用的模型。如果余额没变，可能还在用套餐内额度。等有实际扣点记录再估算，避免用消息条数推算天数。'] },
       { title: '接码服务如何购买', paragraphs: ['如果接码商品页提示本站缺货，可按页面提示前往外站。价格、交付和售后以外站为准。已有的站内接码订单仍可在「我的订单」查看。'] },
       { title: '下单前核对什么', paragraphs: ['在平时使用 Codex 的账号里核对当前套餐和余额，再到商品页确认账号适用条件、规格和售后范围。点数直充需要这个账号的完整 Session。付款后从原订单查看进度，到账后回到同一账号核对余额。'] },
-      { title: '按一周记录估算能用几天', paragraphs: ['记下周初余额，加上本周新增点数，再减周末余额。比如期初 80 点，中途加了 250 点，期末剩 205 点，共消耗 125 点。接下来一周工作量相近时，250 点约够两周。若有点数到期、其他功能扣点或余额调整，请按用量明细分开统计。'] },
     ],
     sources: [{ title: 'OpenAI 帮助中心 · 个人套餐如何使用点数', href: 'https://help.openai.com/en/articles/12642688-using-credits-for-flexible-usage-in-chatgpt-personal-plans' }],
     related: '/product/codex-credits',
@@ -261,11 +279,24 @@ export const publicArticles: readonly PublicArticle[] = [
     slug: 'codex-top-up-or-upgrade', category: 'buying', title: 'Codex 额度用完了，应该等恢复、买点数还是升 Pro？',
     updated: '2026-12-27',
     keywords: 'Codex Credits 加购 补点 升级 Pro 额度不够用',
-    answer: '先比较重置时间和交付时间。偶尔赶工时估算本次还缺多少点，连续几周都用完时再比较整月支出。',
+    answer: '先查被限制的功能和重置时间。能等就等，临时缺额度再查能否用点数。考虑升级时，需要一起比较两种方案下仍要额外购买的点数。',
+    nextHelp: 'codex-credits',
     sections: [
-      { title: '能等到重置', paragraphs: ['先保存当前进度，记下还没通过的检查。留出重新运行和验收的时间，如果重置后仍来得及，可以暂缓购买。'] },
-      { title: '只缺这一次', paragraphs: ['查看当前功能是否允许使用额外点数，再按同类任务的历史消耗估算总用量，减去已有余额。例如两个任务各需约 80 点，还剩 40 点，预计缺口为 120 点。'] },
-      { title: '每月都要额外买点数', paragraphs: ['分别计算现套餐月费加补点费、新套餐月费加预计仍要补的点数费。先确认新档位能改善你遇到的限制。没有依据时，别直接把新档位的补点费填成零。'] },
+      {
+        title: '先看提示里写了什么',
+        paragraphs: ['在触发限制的账号和工作区里打开「用量」。同时看到多个限制时，逐项核对。'],
+        checklist: {
+          columns: ['你看到的提示', '先做这一步'],
+          rows: [
+            ['短时额度耗尽', '看短时重置时间和周剩余额度。来得及验收就先等。'],
+            ['本周用量已满', '查周额度恢复日期。仅短时额度恢复，任务仍可能无法继续。'],
+            ['可以使用额外点数', '查余额和扣点记录，按剩余工作估算缺口。'],
+            ['工作区限制或无权使用模型', '先找管理员核对权限和预算，补个人点数未必能解决。'],
+          ],
+        },
+      },
+      { title: '再按同一周期算两笔钱', paragraphs: ['留在原套餐的费用等于原月费加本月补点支出。换档的费用等于新月费加换档后预计仍要补的点数费。若无法估计后一项，至少分别算一次不用补、一次仍需补一包。'] },
+      { title: '已经补过点数还不能用', paragraphs: ['回到原订单查看处理进度，再确认使用中的账号、余额和最新错误提示。若余额已经增加却仍无法使用，先核对限制类型，避免连续下单。'] },
     ],
     sources: [{ title: 'OpenAI 开发者文档 · Codex 套餐和用量', href: 'https://developers.openai.com/codex/pricing/' }],
     related: '/product/codex-credits',
@@ -274,23 +305,52 @@ export const publicArticles: readonly PublicArticle[] = [
     slug: 'seller-check', category: 'buying', title: '选择 ChatGPT 代充服务前，要向商家确认哪些信息？',
     updated: '2026-12-27',
     keywords: '代充 靠谱 选平台 商家 报价单 凭证 收款方',
-    answer: '先核对所在地是否受支持。再请商家写清交付到哪个账号、总价和周期、谁收款、能提供什么凭证，以及出现问题去哪里处理。',
+    answer: '先核实服务支持地区和交付账号，再查收款方、计费周期、凭证与售后入口。只要无法确认会员会开在哪个账号，先暂停付款。',
+    nextHelp: 'order-recovery',
     sections: [
-      { title: '核对使用条件', paragraphs: ['查阅官方支持地区。若所在地区不受支持，请先暂停购买。付款方式可用并不能确认账号具备使用资格。'] },
-      { title: '核对交付内容', paragraphs: ['把当前账号的套餐、到期日和原渠道的续订安排记下来。询问报价对应原账号还是另一账号，已有订阅时何时可以办理，是否会有后续扣款。'] },
-      { title: '核对收据和处理入口', paragraphs: ['问清收款方和可开具的凭证。需要报销时先向经办人确认。付款前试着在商家网站找到查单与售后入口，留存适用规格的说明和答复。'] },
+      { title: '先核实资格和账号', paragraphs: ['按下方官方列表核对实际使用地点。所在地不受支持时请暂停购买。若要在原来的对话里继续工作，核实交付的就是当前账号，不能把另一账号的会员当作原账号续费。'] },
+      {
+        title: '把这四个问题发给商家',
+        paragraphs: ['将答复和商品页放在一起对照。两边说法不同，请对方在下单前澄清。'],
+        checklist: {
+          columns: ['核对项目', '可以直接问'],
+          rows: [
+            ['账号和期限', '权益开在我的原账号吗？起止日期在哪里确认？'],
+            ['付款和续订', '本次合计付多少？下期还会自动扣费吗？由谁收款？'],
+            ['凭证和报销', '谁开具凭证？能写什么抬头和商品名称？在哪里下载？'],
+            ['未到账处理', '订单已完成但仍显示 Free，从哪里提请核查和查看结果？'],
+          ],
+        },
+      },
+      { title: '在付款前试一次查单入口', paragraphs: ['在本站帮助中心搜索「找回」，打开「关闭页面后如何找回订单？」了解查单方式。若是其他商家的订单，先确认能在原商家找到相应入口。需要报销时，提前把凭证要求交给经办人确认。'] },
     ],
-    sources: [supportedRegionsSource],
+    sources: [
+      supportedRegionsSource,
+      { title: 'OpenAI 帮助中心 · 订阅与账号归属', href: 'https://help.openai.com/en/articles/20001056-troubleshooting-chatgpt-subscription-access-and-account-changes' },
+    ],
   },
   {
     slug: 'plus-rmb-price', category: 'buying', title: 'ChatGPT Plus 每月实际花了多少人民币？',
     updated: '2026-12-27',
     keywords: 'Plus 价格 人民币 汇率 多少钱 月费 美元 手续费',
-    answer: '官方 Plus 美元标价为每月 20 美元。实际人民币支出按原付款渠道的最终账单核对，本站报价以所选规格和结算时的应付金额为准。',
+    answer: 'ChatGPT Plus 官方美元标价为每月 20 美元。查实际花费时，按同一期订单的人民币入账额加上单独收取的费用。本站报价可直接查当前规格，最终以订单应付金额为准。',
+    nextHelp: 'duplicate-subscription',
     sections: [
-      { title: '网页刷卡', paragraphs: ['看结账页的币种和含税合计。银行卡以人民币结算时，等银行入账后再核对。若另列一笔对应的手续费才加上去，已包含在总额内的费用只算一次。'] },
-      { title: '手机内购', paragraphs: ['在苹果或 Google Play 查本期收据。收据和银行卡记录可能对应同一笔钱，先按日期、金额和收款方核对。下期价格另看商店的续订详情。'] },
-      { title: '在本站比价', paragraphs: ['选择相同周期、相同账号类型和相同档位，对照订单总额。若原渠道仍有自动续费安排，先核实下次扣款日期，避免同时买两期。'] },
+      {
+        title: '从付款记录找到这一期的金额',
+        paragraphs: ['先查收款方和服务周期，再打开相应的账单。'],
+        checklist: {
+          columns: ['购买渠道', '核对入口和金额'],
+          rows: [
+            ['ChatGPT 网页', '在设置的账单页确认币种和含税合计。外币交易再看银行最终入账。'],
+            ['iPhone 内购', '用付款的 Apple 账户查购买记录。本期看收据，下期看订阅详情。'],
+            ['Google Play', '切到购买时的 Google 账号，在「付款和订阅」里查订单及续订。'],
+            ['本站', '打开「我的订单」核对商品、规格和实付。历史报价不能代替订单凭证。'],
+          ],
+        },
+      },
+      { title: '两条记录要不要相加', paragraphs: ['收据与银行卡记录对应同一笔付款时，只计一次。手续费已含在银行入账额内时，不再另加。只有同一交易还单列了一笔实际收取的费用，才把它加进总额。'] },
+      { title: '同一月份出现两笔已入账付款', paragraphs: ['按账号、收款方、服务起止日期逐笔对照。若两张收据购买的是重叠时段，先查原订阅是否还在自动续费，再决定是否换渠道。'] },
     ],
     sources: [
       { title: 'OpenAI 帮助中心 · Plus 定价', href: 'https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus' },
@@ -314,11 +374,24 @@ export const publicArticles: readonly PublicArticle[] = [
     slug: 'plus-to-pro', category: 'order', title: 'Plus 升级 Pro，剩余天数能抵多少钱？',
     updated: '2026-12-27',
     keywords: 'Plus 升 Pro 差价 补差 抵扣 退款 剩余天数 扣款日',
-    answer: '看原计费平台确认页列出的抵扣和本次应付金额。两档整月标价的差额不能直接当作今天的升级费用。',
+    answer: 'Plus 剩余天数能抵多少钱，以原计费平台确认页为准。核对当次应付、变更生效日和下一笔扣款，再确认升级。整月价格相减只能估算以后每月的预算变化。',
+    nextHelp: 'renewal-before-expiry',
     sections: [
-      { title: '查原订阅', paragraphs: ['打开原渠道的订阅详情，记下套餐、续订日或到期日。手机内购请回相应商店核对。'] },
-      { title: '查变更明细', paragraphs: ['查看新套餐生效日、当次合计以及下次扣款日期和金额。若页面没列旧套餐抵扣，请向原平台确认，不要按剩余天数自行扣减或预设之后会退款。'] },
-      { title: '准备另下新单', paragraphs: ['核对原订阅是否仍会续费，再看新订单是否适用于已有订阅的账号。另一家商店的整月订单无法说明原平台将如何处理你的旧账单。'] },
+      { title: '先找原订阅', paragraphs: ['用订阅中的账号进入 ChatGPT 设置，打开「我的套餐」。通过 Apple 或 Google Play 订阅的，再回原商店查看订阅状态和扣款安排。'] },
+      {
+        title: '确认付款前逐行核对',
+        paragraphs: ['先保留原套餐的续订日，再对照变更确认页。不同平台显示的项目可能不同。'],
+        checklist: {
+          columns: ['页面字段', '如何判断'],
+          rows: [
+            ['生效时间', '看写的是立即生效还是下期生效。旧套餐续订日不一定是新套餐开始日。'],
+            ['旧套餐抵扣', '只记录明确列出的抵扣金额。没有显示时，向原平台确认。'],
+            ['本次应付', '以含税合计为准。合计已经扣过抵扣款时，不要再减一次。'],
+            ['下次续费', '记下日期、币种和金额，看近期是否还有另一笔自动扣款。'],
+          ],
+        },
+      },
+      { title: '只看到新套餐月价怎么办', paragraphs: ['如果还没看到本次合计，先别确认。若是在另一家商店新下单，另查旧订阅是否仍会续费，确认账号符合新订单的条件后再操作。'] },
     ],
     sources: [{ title: 'OpenAI 帮助中心 · Pro 套餐变更', href: 'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers' }],
     related: '/product/chatgpt',

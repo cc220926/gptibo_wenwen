@@ -747,6 +747,35 @@ test('subscription help has distinct canonical pages, official sources and curre
   }
 })
 
+test('five buying and billing checklists render as accessible tables and keep the current shop', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const partner = await s.agent('Guides')
+  s.db.prepare("UPDATE partners SET slug='ABC123' WHERE id=?").run(partner.id)
+  const checklists = [
+    ['codex-credits', 'codex-reset', '251 至 500 点'],
+    ['codex-top-up-or-upgrade', 'codex-credits', '周额度恢复日期'],
+    ['plus-rmb-price', 'duplicate-subscription', '银行最终入账'],
+    ['plus-to-pro', 'renewal-before-expiry', '旧套餐抵扣'],
+    ['seller-check', 'order-recovery', '凭证和报销'],
+  ]
+  for (const [slug, next, detail] of checklists) {
+    const target = publicArticles.find(item => item.slug === next)!
+    for (const base of ['', '/r/ABC123', '/s/ABC123']) {
+      const response = await s.get(base + '/help/' + slug)
+      assert.equal(response.status, 200)
+      const html = await response.text()
+      const table = html.match(/<table class="help-checklist" aria-label="[^"]+">([^]*?)<\/table>/)?.[1]
+      assert.ok(table && table.includes(detail), slug)
+      assert.equal(table.match(/<th scope="col">/g)?.length, 2)
+      assert.equal(table.match(/<th scope="row">/g)?.length, 4)
+      assert.ok(html.includes(`href="${base}/help/${next}">${target.title}</a>`), slug)
+      if (base) assert.doesNotMatch(html, /href="\/(pricing|help\/|product\/)/)
+      else assert.equal(jsonLd(html).find(data => data['@type'] === 'FAQPage').mainEntity[0].acceptedAnswer.text,
+        publicArticles.find(item => item.slug === slug)!.answer)
+    }
+  }
+})
+
 test('robots.txt allows search and answer crawlers on public pages and opts out of model training', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   const text = await (await s.get('/robots.txt')).text()

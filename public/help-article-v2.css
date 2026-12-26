@@ -14,7 +14,18 @@
 .public-document .help-article-body p { margin:0; line-height:1.8; overflow-wrap:anywhere; text-wrap:pretty; }
 .public-document .help-article-body p+p { margin-top:12px; }
 .public-document .help-article-body > section + p { margin-top:12px; }
-.help-article-body > section + p a { display:inline-block; padding-block:5px; font-weight:500; font-size:.9375rem; }
+.help-article-body > section + p a, .help-article-body > p + p a { display:inline-block; padding-block:5px; font-weight:500; font-size:.9375rem; }
+.public-document .help-article-body > section + p + p { margin-top:2px; }
+.help-checklist { width:100%; margin-top:14px; table-layout:fixed; border-collapse:separate; border-spacing:0; border:1px solid var(--help-border); border-radius:12px; background:var(--help-card); font-size:.9375rem; line-height:1.65; }
+.help-checklist :is(th,td) { padding:12px 14px; text-align:start; vertical-align:top; overflow-wrap:anywhere; }
+.help-checklist th { font-weight:600; }
+.help-checklist thead th { background:var(--store-tint); }
+.help-checklist thead th:first-child { width:30%; border-top-left-radius:11px; }
+.help-checklist thead th:last-child { border-top-right-radius:11px; }
+.help-checklist tbody :is(th,td) { border-top:1px solid var(--help-border); }
+@media (max-width:540px) {
+  .help-checklist :is(th,td) { padding:10px; font-size:.875rem; }
+}
 .help-article-body a { text-decoration-thickness:1px; text-decoration-color:color-mix(in srgb,currentColor 40%,transparent); }
 .help-article-body a:hover { text-decoration-color:currentColor; }
 .help-article-body > section[aria-labelledby="help-article-sources"] { margin-top:24px; padding-top:20px; border-top:1px solid var(--help-border); }
