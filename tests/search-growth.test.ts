@@ -78,6 +78,7 @@ test('IndexNow queues changes, removals and new products, with retries and idemp
   const s = await customerFixture(); t.after(() => s.db.close())
   const sent:string[][] = []
   const send = async (now:number, next:Record<string,string>,status:number) => publishChanges(s.env.INTEREST_DB,origin,key,next,now,async (_,init) => {
+    assert.equal(init?.redirect, 'manual')
     sent.push(JSON.parse(String(init?.body)).urlList)
     return new Response('',{ status })
   })
@@ -97,12 +98,14 @@ test('IndexNow queues changes, removals and new products, with retries and idemp
   assert.equal(s.db.prepare('SELECT pending FROM search_publications').get()!.pending,'[]')
 })
 test('blog maps reject foreign or incomplete snapshots and include article edits', async () => {
-  const read = (host:string,stamp:string) => blogSnapshot(origin,async url => {
+  const read = (host:string,stamp:string) => blogSnapshot(origin,async (url,init) => {
+    assert.equal(init?.redirect, 'manual')
     const section=String(url).split('sitemap-')[1].split('.')[0]
     return new Response(`<urlset><url><loc>${host}/${section}/one</loc><lastmod>${stamp}</lastmod></url></urlset>`)
   })
   assert.notDeepEqual(await read(origin,'1'),await read(origin,'2'))
   await assert.rejects(read('https://other.example.invalid','1'))
+  await assert.rejects(blogSnapshot(origin,async () => Response.redirect('https://other.example.invalid/')))
   await assert.rejects(blogSnapshot(origin,async () => new Response('<html></html>')))
 })
 

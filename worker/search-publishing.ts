@@ -39,7 +39,7 @@ export async function shopSnapshot(catalog: PublicCatalog) {
 export async function blogSnapshot(origin: string, fetcher = fetch) {
   const snapshot: Snapshot = {}
   for (const section of ['posts', 'pages', 'topics']) {
-    const response = await fetcher(origin + '/sitemap-' + section + '.xml', { redirect: 'error', signal: AbortSignal.timeout(6000) })
+    const response = await fetcher(origin + '/sitemap-' + section + '.xml', { redirect: 'manual', signal: AbortSignal.timeout(6000) })
     if (!response.ok) throw new Error('Blog map unavailable')
     const xml = await response.text()
     const entries = [...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>([\s\S]*?)<\/url>/g)]
@@ -74,7 +74,7 @@ export async function publishChanges(db: Database, origin: string, key: string, 
   const batch = pending.slice(0, 1000)
   try {
     const result = await fetcher('https://api.indexnow.org/indexnow', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ host: new URL(origin).host, key, keyLocation: origin + '/' + key + '.txt', urlList: batch.map(p => origin + p) }),
     })
