@@ -657,12 +657,20 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   if (!asset.ok) throw new Error('Storefront asset unavailable')
   let html = await asset.text()
   if (!/<div id="root"><\/div>/.test(html)) throw new Error('Unexpected storefront shell')
+  const critical = html.includes('<style data-storefront-critical>')
+  // Only matching builds know how to activate the preloaded app styles.
+  const earlyProduct = critical && product?.path === '/product/chatgpt'
+  if (earlyProduct) {
+    html = html.replace(/<link rel="stylesheet" crossorigin href="(\/assets\/[\w.-]+\.css)">/g,
+      '<link rel="preload" as="style" crossorigin href="$1" data-app-style>')
+  }
+  const startupStyle = critical ? '' : '<link rel="stylesheet" href="/storefront-startup.css">'
   html = html.replace(/<html\b/, `<html data-public-seo="true" data-public-origin="${escape(origin)}"${blog ? ` data-public-blog="${escape(blog.home)}"` : ''}`)
     .replace(/<title>[^]*?<\/title>/, () => `<title>${escape(title)}</title>`)
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(description)}">`)
     .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="index, follow">')
-    .replace('</head>', () => `${imagePreload}<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}<link rel="stylesheet" href="/storefront-startup.css">${bootstrap}</head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(brand, products, checkoutEnabled)}</div>`)
+    .replace('</head>', () => `${imagePreload}<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}${startupStyle}${earlyProduct ? '' : bootstrap}</head>`)
+    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(brand, products, checkoutEnabled)}</div>${earlyProduct ? bootstrap : ''}`)
   return htmlResponse(request, html)
 }
 
