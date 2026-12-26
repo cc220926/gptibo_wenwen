@@ -17,7 +17,7 @@ function structuredDataForHome(origin: string, brand: string, title: string, des
   const shop = storeOrganization(origin, brand)
   return {
     jsonLd: jsonLdTags(
-      { ...shop, description, image: shareImageUrl(origin + '/'), ...(blogHome ? { sameAs: [blogHome] } : {}) },
+      { ...shop, mainEntityOfPage: origin + '/about', description, image: shareImageUrl(origin + '/'), ...(blogHome ? { sameAs: [blogHome] } : {}) },
       { '@type': 'WebSite', name: brand, url: origin + '/', inLanguage: 'zh-CN', publisher: { '@id': shop['@id'] } },
     ),
     ogTags: openGraphTags('website', origin + '/', title, description, brand),

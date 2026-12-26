@@ -1,3 +1,4 @@
+import { SearchReport } from './SearchReport'
 import { useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { VisitorStats, type VisitorPeriod, type VisitorSummary } from '@/components/visitor-stats'
@@ -27,6 +28,7 @@ export default function AdminVisitorsPage({ revision }: { revision: number }) {
         selectedDays={days}
         onDaysChange={setDays}
       />
+      <SearchReport days={days} revision={revision} />
       <section className="admin-panel visitor-shops-panel">
         <div className="admin-panel-title">
           <div>

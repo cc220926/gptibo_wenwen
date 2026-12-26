@@ -1,4 +1,5 @@
 import { ApiError, body, hash, json, type Env } from './platform.ts'
+import { markProduct } from './search-conversions.ts'
 
 const localDay = (time: number) => new Date(time + 8 * 3600000).toISOString().slice(0, 10)
 const daysAgo = (days: number) => localDay(Date.now() - (days - 1) * 86400000)
@@ -25,6 +26,7 @@ export async function recordVisitor(request: Request, env: Env) {
   }
   await env.INTEREST_DB.prepare('INSERT INTO visitor_days(day,shop_id,visitor_hash,page_views) VALUES (?,?,?,1) ON CONFLICT(day,shop_id,visitor_hash) DO UPDATE SET page_views=page_views+1')
     .bind(localDay(Date.now()), shopId, await hash(data.visitorId)).run()
+  if (!match && path.startsWith('/product/')) await markProduct(request, env).catch(() => undefined)
   return json({ ok: true })
 }
 

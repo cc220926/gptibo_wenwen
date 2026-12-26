@@ -1,0 +1,16 @@
+.search-report { min-width:0; margin-block:20px; font-variant-numeric:tabular-nums }
+.search-report :is(p,h3,.search-page,.search-totals,.search-feed) { margin-inline:22px }
+.search-report p,.search-feed small,.search-totals dt { color:var(--muted-foreground);font-size:13px;line-height:1.7 }
+.search-report p { margin-block:16px }
+.search-report h3 { font-size:15px;font-weight:600;margin-block:20px 10px }
+.search-totals { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-block:18px }
+.search-totals dd { margin:4px 0;font-size:clamp(18px,2vw,26px);font-weight:600;overflow-wrap:anywhere }
+.search-report .admin-table { min-width:820px }
+.search-report .admin-table :is(td,th):not(:first-child){text-align:right;white-space:nowrap}
+.search-page {display:grid;grid-template-columns:minmax(0,1fr) 28% 48px;gap:12px;align-items:center;padding:6px 0;font-size:13px}
+.search-page code {overflow-wrap:anywhere}
+.search-page meter {width:100%;accent-color:var(--primary)}
+.search-page strong {text-align:right}
+.search-feed {display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;font-size:13px;padding-block:12px;border-top:1px solid var(--border)}
+.search-feed small {flex-basis:100%}
+@media(max-width:700px){.search-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.search-report :is(p,h3,.search-page,.search-totals,.search-feed){margin-inline:14px}}

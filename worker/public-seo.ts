@@ -11,8 +11,9 @@ import { publicPrice, publicProductForPath, publicProductTitle, publicProducts, 
 import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, subscriptionWarranty, supportedRegionsSource, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
 import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
+import { searchPage } from './search-pages.ts'
 
-export type SeoEnv = Env & { STOREFRONT_SEO_ORIGIN?: string; STOREFRONT_BLOG_ORIGIN?: string; STOREFRONT_BLOG_GUIDES?: string; INDEXNOW_KEY?: string; SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> } }
+export type SeoEnv = Env & { STOREFRONT_BLOG_GUIDES?: string; SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> } }
 function structuredDataForHelpArticle(origin: string, brand: string, article: PublicArticle): StructuredData {
   const url = origin + '/help/' + article.slug
   const category = publicHelpCategories.find(group => group.id === article.category)!
@@ -79,6 +80,8 @@ ChatGPT Pro 档位对应：Pro 5× = 官方 Pro 100，Pro 10× = 官方 Pro 200�
 
 ## 常用页面
 
+- [关于我们](${origin}/about)
+- [历史报价](${origin}/price-history)
 - [价格表](${origin}${pricingPath})
 ${products.map(product => `- [${product.name}](${origin}${product.path})`).join('\n')}
 ${publicArticles.map(article => `- [${article.title}](${origin}/help/${article.slug})`).join('\n')}
@@ -158,7 +161,7 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
       <li>付款后从原订单查看进度。遇到订阅中断，可以查看<a href="/help/after-sales">售后申请和质保范围</a>。</li>
     </ul></section>
     <section class="pricing-faq" aria-labelledby="pricing-faq-title"><h2 id="pricing-faq-title">常见问题</h2>${pricingFaq.map(item => `<h3>${escape(item.q)}</h3><p>${escape(item.a)}</p>`).join('')}</section>
-    <div class="pricing-actions"><a class="pricing-primary" href="/">去商店选购</a><a href="/help/plus-vs-pro">Plus 和 Pro 怎么选</a><a href="/help/">帮助中心</a>${blogHome ? `<a href="${escape(blogHome)}">教程笔记</a>` : ''}</div>
+    <div class="pricing-actions"><a class="pricing-primary" href="/">去商店选购</a><a href="/price-history">历史报价</a><a href="/about">关于我们</a><a href="/help/plus-vs-pro">Plus 和 Pro 怎么选</a><a href="/help/">帮助中心</a>${blogHome ? `<a href="${escape(blogHome)}">教程笔记</a>` : ''}</div>
     <p class="public-date">价格随商店实时更新 · 本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。</p>
   </div>`
   const url = origin + pricingPath
@@ -307,7 +310,7 @@ function shopScope(pathname: string) {
   return { base: '/' + kind + '/' + slug, slug, path }
 }
 // React replaces the initial view for browsers. All clients receive the same HTML.
-const startupRecovery = '<p class="storefront-startup-recovery"><a href="' + pricingPath + '">价格表</a> · <a href="/help/">购买指南</a> · <a href="/help/after-sales">售后与退款说明</a>。页面加载遇到问题时，可以<a href="">重新加载</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后可查看完整商店。</p></noscript>'
+const startupRecovery = '<p class="storefront-startup-recovery"><a href="' + pricingPath + '">价格表</a> · <a href="/help/">购买指南</a> · <a href="/about">关于我们</a> · <a href="/help/after-sales">售后与退款说明</a>。页面加载遇到问题时，可以<a href="">重新加载</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后可查看完整商店。</p></noscript>'
 const startupShell = (brand: string) => `<main class="storefront-startup" data-storefront-startup aria-labelledby="storefront-startup-title"><p class="storefront-startup-brand">${escape(brand)}</p><p id="storefront-startup-title" class="storefront-startup-title" role="status">正在加载页面…</p><div class="storefront-startup-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i><i></i></div></div>${startupRecovery}</main>`
 
 function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnabled: boolean) {
@@ -545,7 +548,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const isHelp = path === '/help' || path.startsWith('/help/')
   const normalized = path.replace(/\/$/, '') || '/'
   const article = publicArticles.find(a => '/help/' + a.slug === normalized)
-  const validRoute = ['/', '/index.html', '/help', '/sitemap.xml', pricingPath].includes(normalized) || article || /^\/product\/[a-z0-9_-]+$/i.test(normalized)
+  const validRoute = ['/', '/index.html', '/help', '/sitemap.xml', pricingPath, '/about', '/price-history'].includes(normalized) || article || /^\/product\/[a-z0-9_-]+$/i.test(normalized)
   if (!validRoute) return notFound(request, base)
   if (isHelp) {
     const canonicalPath = base + (article ? '/help/' + article.slug : '/help/')
@@ -607,6 +610,11 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const { catalog, fetchedAt, fresh } = await publicCatalog(env, origin)
   const branding = catalog.platformBranding!, products = publicProducts(catalog)
   const brand = branding.name || '商店'
+  if (normalized === '/about' || normalized === '/price-history') {
+    if (normalized !== path) return secureResponse(request, new Response(null, { status: 308, headers: { Location: normalized + url.search } }))
+    const page = await searchPage(path, origin, brand, catalog.checkoutEnabled ? products : [], readOnlyDatabase(env.INTEREST_DB), blog?.home)
+    return htmlResponse(request, document(page.title, page.description, origin + path, page.body, brand, true, true, '', page.structured, '/pricing-v1.css'))
+  }
   const product = publicProductForPath(products, normalized)
   if (product && product.path !== normalized) {
     // Old custom listings used the underlying product ID. Only redirect known
@@ -629,7 +637,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   if (path !== canonicalPath) return secureResponse(request, new Response(null, { status: 308, headers: { Location: canonicalPath + url.search, 'Cache-Control': 'no-store' } }))
   if (path === '/sitemap.xml') {
     const entries = [
-      { path: '/' }, { path: pricingPath }, ...products.map(product => ({ path: product.path })),
+      { path: '/' }, { path: pricingPath }, { path: '/about' }, { path: '/price-history' }, ...products.map(product => ({ path: product.path })),
       { path: '/help/', updated: publicHelpUpdated },
       ...publicArticles.map(article => ({ path: '/help/' + article.slug, updated: article.updated ?? publicHelpUpdated })),
     ]

@@ -12,6 +12,10 @@ export interface Database {
   batch(statements: Statement[]): Promise<unknown[]>
 }
 export interface Env {
+  STOREFRONT_SEO_ORIGIN?: string
+  STOREFRONT_BLOG_ORIGIN?: string
+  INDEXNOW_KEY?: string
+  BLOG_INDEXNOW_KEY?: string
   TURNSTILE_ENABLED?: string
   TURNSTILE_SITE_KEY?: string
   TURNSTILE_SECRET_KEY?: string

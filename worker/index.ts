@@ -24,6 +24,7 @@ import { checkoutPresence, expireCheckoutPresence } from './checkout-presence.ts
 import { customerHistory } from './customer-history.ts'
 import { orderActivity } from './order-activity.ts'
 import { chatgptSales } from './platform-marketing-metric.ts'
+import { syncBlog, syncShop } from './search-publishing.ts'
 const json = (value: unknown, status = 200) => Response.json(value, {
   status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...(status === 429 ? { 'Retry-After': '60' } : {}) },
 })
@@ -73,6 +74,14 @@ export default {
     // Operator alerts run last and are time-boxed, so a slow chat service can
     // never delay payment, procurement or delivery work in this invocation.
     await runScheduled('Operator alert queue', () => sendDueOpsNotifications(env))
+    const time = event.scheduledTime
+    if (time && env.STOREFRONT_SEO_ORIGIN) {
+      const slot = Math.floor(time / 60000)
+      if (slot % 5 === 2) await runScheduled('Shop index updates', () => syncShop(env, time, commerce))
+      if (slot % 5 === 4) await runScheduled('Blog index updates', () => syncBlog(env, time))
+      if (slot % 1440 === 53) await runScheduled('Search visit retention', () =>
+        env.INTEREST_DB.prepare('DELETE FROM search_visits WHERE started<?').bind(time - 91 * 86400000).run())
+    }
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
