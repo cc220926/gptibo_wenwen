@@ -17,6 +17,9 @@
     "STOREFRONT_BLOG_GUIDES": "{}",
     "PARTNER_PRODUCT_IDS": "chatgpt,codex-credits",
     "ORDER_TESTING_ENABLED": "false",
+    // ALTCHA takes precedence when enabled. First apply 0073 and set ALTCHA_HMAC_KEY via Worker Secrets.
+    "ALTCHA_ENABLED": "false",
+    "ALTCHA_HOSTNAMES": "shop.example.invalid",
     "TURNSTILE_ENABLED": "false",
     "TURNSTILE_SITE_KEY": "",
     "TURNSTILE_HOSTNAMES": "shop.example.invalid",

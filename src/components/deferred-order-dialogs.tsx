@@ -1,5 +1,4 @@
 import { lazy, Suspense, useState } from 'react'
-import { preconnect } from 'react-dom'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import type { StorefrontOrderDialogsProps } from './storefront-order-dialogs'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
@@ -25,8 +24,6 @@ const OrderDialogs = lazy(() => import('./storefront-order-dialogs')
 export function DeferredOrderDialogs(props: StorefrontOrderDialogsProps) {
   const open = props.purchase.open || props.recovery.open
   const [requested, setRequested] = useState(open)
-  // Warm the connection while the lazy checkout code and verification configuration load.
-  if (props.purchase.open && props.purchase.emailMode && !props.purchase.notice) preconnect('https://challenges.cloudflare.com')
   // Keep the loaded dialogs mounted for their existing closing transitions and steps.
   if (open && !requested) setRequested(true)
   if (!requested) return null

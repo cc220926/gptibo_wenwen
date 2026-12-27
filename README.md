@@ -89,7 +89,7 @@ npm run preview:worker
 
 `.dev.vars` 保存本地配置，不应提交。`wrangler.jsonc` 用于本地环境；正式部署使用独立的 `wrangler.production.jsonc`。
 
-两种后端的功能范围不同。Workers 代理工作台提供单店商品定价、上下架、排序、公告和联系方式；多店、自定义域名、工单及订单通知设置目前仅在 Go 后端提供。前端根据后台能力显示入口。Workers 使用邮箱验证码、TOTP 与限流，并可配置 Turnstile 下单验证。
+两种后端的功能范围不同。Workers 代理工作台提供单店商品定价、上下架、排序、公告和联系方式；多店、自定义域名、工单及订单通知设置目前仅在 Go 后端提供。前端根据后台能力显示入口。Workers 使用邮箱验证码、TOTP 与限流，并可配置自托管 ALTCHA 或 Turnstile 下单验证。
 
 Workers 平台管理员可在「商品与套餐 → 主站商品上下架」批量选择商品并填写修改说明后保存。下架会隐藏主站目录中的商品卡与所有套餐，直达商品页显示已下架，服务器拒绝创建新订单；已有订单和代理商店的独立上下架不受影响。正式升级前先应用 `migrations/0051_platform_product_visibility.sql`，该迁移默认保持全部商品原有展示状态。
 
@@ -176,11 +176,20 @@ ChatGPT 商品页和下单窗口可显示“近 1 分钟有 X 位其他访客在
 
 ### 下单人机验证（Workers）
 
-前端下单表单已集成 Cloudflare Turnstile。为正式购买域名创建 Managed 模式控件，在正式 Worker 配置 `TURNSTILE_ENABLED=true`、公开的 `TURNSTILE_SITE_KEY` 和精确域名列表 `TURNSTILE_HOSTNAMES`（逗号分隔，不含协议、端口或通配符）；把控件私钥通过 `wrangler secret put TURNSTILE_SECRET_KEY -c wrangler.production.jsonc` 写入 Worker Secret。私钥不进入前端、Git 或普通环境变量配置。已有部署应先配置密钥，再发布启用开关。
+主站、同域分站、自有库存和人工服务共用新订单验证。前端从 `/api/orders/verification` 读取当前方式，服务端按自己的配置强制校验。默认关闭。启用 ALTCHA 后优先使用它，配置或验证失败会拒绝新订单，不会自动切换到 Turnstile。两种方式都保留 IP 限流、商品、价格和订单归属校验。已有订单的所有者用相同请求编号重试可以取回原订单。登录、订单找回、支付回调、已有订单付款与充值流程保持不变。
 
-`/api/orders/verification` 在买家登录前仅返回公开站点密钥。所有新建订单（包括主站、同域分站、自有库存和人工服务）都必须通过服务器 Siteverify，核验成功状态、实际请求域名、`order_create` 用途和五分钟有效期。缺少配置、验证服务异常、伪造或重复使用的凭证均不会创建订单；原有订单的所有者使用同一请求编号重试可直接找回订单，不重复消耗凭证或生成新订单。付款回调、已有订单付款与充值不依赖新的下单验证，登录和订单找回继续使用原有验证流程。
+#### 自托管 ALTCHA
 
-验证通过后仍执行原有 IP 限流、商品与价格校验。Turnstile 是自动化滥用防护的一部分，不能替代订单权限、支付验签或卡密加密。新增购买域名前须同步更新控件域名和服务器精确白名单；未授权域名会拒绝新下单。本地默认关闭；测试密钥不可用于正式保护。
+控件和计算脚本随网站打包，无需开通 ALTCHA Cloud。打开下单表单后，浏览器自动从 `/api/orders/verification?challenge=altcha` 领取挑战并在后台计算。下单请求的 `altcha` 字段携带结果。Worker 核对签名、计算结果、域名、买家会话、用途和五分钟有效期。D1 通过唯一约束保证一个挑战只能使用一次，定时任务每五分钟清理过期记录。验证失败或超时可点「重新验证」，无需重填邮箱。工作量证明可增加批量请求的成本，不能保证每个访问者都是真人。
+
+1. 升级依赖并应用 D1 迁移至 `migrations/0073_altcha_redemptions.sql`。本地可按快速开始中的迁移命令操作。
+2. 用 `openssl rand -hex 32` 生成独立密钥。本地填入未跟踪的 `.dev.vars` 中的 `ALTCHA_HMAC_KEY`。正式环境另生成密钥，用 `npx wrangler secret put ALTCHA_HMAC_KEY -c wrangler.production.jsonc` 写入 Worker Secret，勿放入 `vars`、前端或 Git。
+3. 设置 `ALTCHA_HOSTNAMES` 为逗号分隔的精确主机名，不含协议、端口或通配符。本地可用 `localhost,127.0.0.1`，正式环境使用 HTTPS。将 `ALTCHA_ENABLED` 设为 `"true"`，重新构建并发布前后端。先检查验证配置返回 `provider: "altcha"`，再检查下单表单能自动完成验证。
+4. 如需切回 Turnstile，保留有效的 Turnstile 配置和密钥，确认 `TURNSTILE_ENABLED="true"`，再将 `ALTCHA_ENABLED` 设为 `"false"` 并重新发布。若两个开关都关闭，下单将不要求人机验证。
+
+#### Cloudflare Turnstile
+
+为正式购买域名创建 Managed 模式控件，在正式 Worker 配置 `TURNSTILE_ENABLED=true`、公开的 `TURNSTILE_SITE_KEY` 和精确域名列表 `TURNSTILE_HOSTNAMES`。把私钥通过 `npx wrangler secret put TURNSTILE_SECRET_KEY -c wrangler.production.jsonc` 写入 Worker Secret。新增购买域名时同步更新控件域名和服务器白名单。服务器使用 Siteverify 校验验证结果、请求域名、`order_create` 用途和五分钟有效期。测试密钥只用于本地开发。
 
 ### 主站商店设置
 

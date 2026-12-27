@@ -12,13 +12,10 @@ import type { SupportContacts } from '../../shared/support-contacts'
 import type { AnnouncementSettings } from '../../shared/announcements'
 import type { MarketingMetric } from '../../shared/marketing-metric'
 import { readStoreResources } from './store-reads'
+import { initializeClient, type VerificationProof } from './order-client'
 
 export type ServerOrder = DemoOrder & { serviceDelivery?: ServiceTask; supportsWarranty?: boolean; paymentSummary?: { amountCents: number; feeCents: number; feeBps: number; refundedFeeCents: number } | null; xgift?: { username: string; state: string; receipt: string | null; failureCode: string | null; message: string } | null; delivery?: DeliverySummary; purchaseNote?: string; manualFulfillment?: boolean; isTest?: boolean; version: number; mode: 'demo' | 'live'; paymentStatus: string; planName: string; partnerName?: string; settlementStatus?: 'pending' | 'paid' | null; partnerSource?: { id: string; slug: string; name: string; email: string; wechat: string; qq: string } | null; supportContacts?: SupportContacts; updatedAt: number; fulfillment?: { canRetainCredential?: boolean; savedCredential?: { attemptId: string; savedAt: number; retainUntil: number; expired: boolean; canReuse: boolean } | null; precheckRequired?: boolean; syncError?: boolean; financialHold?: boolean; confirmedRefundCents?: number; issueReason?: string | null; paymentUrl: string | null; paymentQr?: string | null; paymentKind?: 'qr' | 'link' | null; expiresAt: number | null; paymentExpired?: boolean; rechargeStatus: string | null; failureCode?: string | null; errorCategory?: string | null; resultCode?: string | null; progressStage?: string | null; progressVersion?: number; progressUpdatedAt?: number | null; attemptNo?: number | null; retryKey: string | null; retryMode: 'session' | 'access_token' | null; canSubmit: boolean; message: string | null; accountEmailMasked: string | null; finishedAt: number | null } }
 const shopSlug = storefrontShopSlug(location.pathname)
-let clientReady: Promise<unknown> | undefined
-function initializeClient() {
-  return clientReady ??= api('/api/orders/client', {}).catch(e => { clientReady = undefined; throw e })
-}
 export function useStore(page: string) {
   const [orders, setOrders] = useState<ServerOrder[]>([])
   const [recoveryEmail, setRecoveryEmail] = useState<string | null>(null)
@@ -87,12 +84,12 @@ export function useStore(page: string) {
     } catch (e) { setError(errorMessage(e)); return undefined }
     finally { mutation.current = false; setBusy(false); setPendingAction(undefined) }
   }
-  const create = async (plan: PlanId, price: number, email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, turnstileToken?: string, expectedSupportsWarranty = true, couponCode?: string) => {
+  const create = async (plan: PlanId, price: number, email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, expectedSupportsWarranty = true, couponCode?: string) => {
     if (!ready) { setError('订单服务尚未就绪，请稍后重试。'); return }
     if (!checkoutEnabled) { setError('该服务暂未开放购买，请稍后再来。'); return }
     if (!retryCreate.current || retryCreate.current.plan !== plan || retryCreate.current.price !== price || retryCreate.current.email !== email || retryCreate.current.username !== username || retryCreate.current.couponCode !== couponCode) retryCreate.current = { plan, price, email, username, couponCode, key: crypto.randomUUID() }
     const attempt = retryCreate.current
-    const result = await mutate(() => api('/api/orders', { couponCode, email, plan, username, preflightToken, paymentMethod, expectedFeeBps, turnstileToken, expectedSupportsWarranty, expectedPrice: Math.round(price * 100), key: attempt.key, partner: shopSlug }))
+    const result = await mutate(() => api('/api/orders', { couponCode, email, plan, username, preflightToken, paymentMethod, expectedFeeBps, ...proof, expectedSupportsWarranty, expectedPrice: Math.round(price * 100), key: attempt.key, partner: shopSlug }))
     if (result) retryCreate.current = undefined
     return result
   }

@@ -1,3 +1,4 @@
+import type { VerificationProof, VerificationState } from '@/lib/order-client'
 import { storefrontShopSlug } from '@/lib/storefront-routing'
 import { useAuthVerification } from './use-auth-verification'
 import { OrderVerification } from './order-verification'
@@ -25,8 +26,8 @@ import '@/styles/order-services.css'
 
 import { refundCaseLabel, refundLabel, type RefundCase, type RefundEvent } from '@/lib/refunds'
 
-export function PurchaseEmail({ couponAvailable = false, shopSlug, purchasePlan, plan, price, paymentMethods, chatgptTerms, initialEmail, busy, error, inputRef, onSubmit }: { couponAvailable?: boolean; shopSlug?: string; purchasePlan?: string; plan?: string; price: number; paymentMethods?: PaymentMethodOption[]; chatgptTerms?: { planName: string; purchaseNote?: string; supportsWarranty?: boolean }; initialEmail?: string | null; busy: boolean; error: string; inputRef: RefObject<HTMLInputElement | null>; onSubmit: (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, turnstileToken?: string, couponCode?: string, couponPrice?: number) => Promise<void> }) {
-  const [verification, setVerification] = useState({ ready: false, token: '' })
+export function PurchaseEmail({ couponAvailable = false, shopSlug, purchasePlan, plan, price, paymentMethods, chatgptTerms, initialEmail, busy, error, inputRef, onSubmit }: { couponAvailable?: boolean; shopSlug?: string; purchasePlan?: string; plan?: string; price: number; paymentMethods?: PaymentMethodOption[]; chatgptTerms?: { planName: string; purchaseNote?: string; supportsWarranty?: boolean }; initialEmail?: string | null; busy: boolean; error: string; inputRef: RefObject<HTMLInputElement | null>; onSubmit: (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, couponCode?: string, couponPrice?: number) => Promise<void> }) {
+  const [verification, setVerification] = useState<VerificationState>({ ready: false })
   const [verificationRevision, setVerificationRevision] = useState(0)
   const [email, setEmail] = useState(initialEmail ?? '')
   const showCoupon = Boolean(shopSlug && couponAvailable)
@@ -80,8 +81,8 @@ export function PurchaseEmail({ couponAvailable = false, shopSlug, purchasePlan,
         return
       }
       if (!verification.ready) { setCheckError('请先完成人机验证。'); return }
-      try { await onSubmit(email.trim().toLowerCase(), plan ? normalized ?? undefined : undefined, plan ? check?.token : undefined, method, paymentMethods ? feeBps : undefined, verification.token, appliedCoupon?.code, appliedCoupon ? appliedCoupon.priceCents / 100 : undefined) }
-      finally { setVerification({ ready: false, token: '' }); setVerificationRevision(v => v + 1) }
+      try { await onSubmit(email.trim().toLowerCase(), plan ? normalized ?? undefined : undefined, plan ? check?.token : undefined, method, paymentMethods ? feeBps : undefined, verification.proof, appliedCoupon?.code, appliedCoupon ? appliedCoupon.priceCents / 100 : undefined) }
+      finally { setVerification({ ready: false }); setVerificationRevision(v => v + 1) }
     } catch (e) { setCheckError(errorMessage(e)) }
     finally { submitting.current = false; setChecking(false) }
   }

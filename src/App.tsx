@@ -1,3 +1,4 @@
+import type { VerificationProof } from '@/lib/order-client'
 import { syncPublicPageMetadata } from '@/lib/public-seo-metadata'
 import { StorefrontDesign } from './storefront-design/StorefrontDesign'
 import { ServiceProductPage } from '@/components/service-product'
@@ -323,7 +324,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const beginPurchase = () => { if (!showPurchase || !plan.enabled) return; setPurchaseDraft({ plan: plan.id, price: plan.price, purchaseNote: store.catalog.find(item => item.id === plan.id)?.purchase_note, supportsWarranty: store.catalog.find(item => item.id === plan.id)?.supports_warranty !== false }); setAcceptedPlan(product.id === 'chatgpt' ? plan.id : null); setEmailOpen(true); setPurchaseNoticeOpen(product.id !== 'chatgpt'); setCheckoutOpen(true) }
   // Preserve the current step until the popup finishes its exit transition.
   const changeCheckoutOpen = (open: boolean) => { setCheckoutOpen(open) }
-  const create = async (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, turnstileToken?: string, couponCode?: string, couponPrice?: number) => { if (acceptedPlan !== purchaseDraft.plan) { setPurchaseNoticeOpen(true); return } const order = await store.create(purchaseDraft.plan, couponPrice ?? purchaseDraft.price, email, username, preflightToken, paymentMethod, expectedFeeBps, turnstileToken, purchaseDraft.supportsWarranty, couponCode); if (order) { setEmailOpen(false); setActiveId(order.id); setCheckoutOpen(true) } }
+  const create = async (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, couponCode?: string, couponPrice?: number) => { if (acceptedPlan !== purchaseDraft.plan) { setPurchaseNoticeOpen(true); return } const order = await store.create(purchaseDraft.plan, couponPrice ?? purchaseDraft.price, email, username, preflightToken, paymentMethod, expectedFeeBps, proof, purchaseDraft.supportsWarranty, couponCode); if (order) { setEmailOpen(false); setActiveId(order.id); setCheckoutOpen(true) } }
   const onAction = (id: string, action: OrderAction) => { void store.action(id, action) }
   const filtered = orders.filter(o => o.id.toLowerCase().includes(query.toLowerCase().trim()) && (filter === 'all' || (filter === 'refund' ? Boolean(o.refundHold || confirmedOrderRefund(o)) : filter === 'active' ? ['pending', 'session', 'processing', 'failed'].includes(o.status) && confirmedOrderRefund(o) < Math.round(o.price * 100) : o.status === 'success' && confirmedOrderRefund(o) < Math.round(o.price * 100))))
   // Mobile bar: the short "N orders" metric fits under the plan line; the longer live-visitor note keeps its own row.

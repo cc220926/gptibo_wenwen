@@ -2,6 +2,7 @@ import '@/styles/order-verification.css'
 import { useEffect, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'
 import { api } from '@/lib/api'
+import type { VerificationState } from '@/lib/order-client'
 
 type Turnstile = {
   render: (element: HTMLElement, options: Record<string, unknown>) => string
@@ -56,7 +57,7 @@ function slowHelp(phase: Phase) {
 }
 
 // Read public configuration at checkout time so API enforcement and widget keys agree.
-export function OrderVerification({ onChange, action = "order_create", label = "安全验证" }: { action?: string; label?: string; onChange: (value: { ready: boolean; token: string }) => void }) {
+export function OrderVerification({ onChange, action = "order_create", label = "安全验证" }: { action?: string; label?: string; onChange: (value: VerificationState) => void }) {
   const container = useRef<HTMLDivElement>(null)
   const attempt = useRef<AbortController>(null)
   const [enabled, setEnabled] = useState(true)
@@ -91,18 +92,28 @@ export function OrderVerification({ onChange, action = "order_create", label = "
       return true
     }
     const reject = (phase: 'error' | 'expired', message?: string) => {
-      if (update(phase, message)) onChange({ ready: false, token: '' })
+      if (update(phase, message)) onChange({ ready: false })
     }
-    onChange({ ready: false, token: '' })
-    void api<{ enabled: boolean; siteKey?: string; purpose?: string }>('/api/orders/verification' + (action === 'order_create' ? '' : '?purpose=auth'), undefined, abort.signal).then(async config => {
+    onChange({ ready: false })
+    void api<{ enabled: boolean; provider?: string; siteKey?: string; purpose?: string }>('/api/orders/verification' + (action === 'order_create' ? '' : '?purpose=auth'), undefined, abort.signal).then(async config => {
       if (abort.signal.aborted) return
       if (config.enabled === false || (action !== "order_create" && config.purpose !== "auth")) {
         update('passed')
         setEnabled(false)
-        onChange({ ready: true, token: '' })
+        onChange({ ready: true })
         return
       }
-      if (config.enabled !== true || !config.siteKey) throw new Error('missing site key')
+      if (config.enabled !== true) throw new Error('missing verification config')
+      if (config.provider === 'altcha' && action === 'order_create' && config.purpose === action) {
+        const { mountAltcha } = await import('@/lib/altcha')
+        if (abort.signal.aborted || !container.current) return
+        update('verifying')
+        return mountAltcha(container.current, abort.signal, altcha => {
+          if (update('passed')) onChange({ ready: true, proof: { altcha } })
+        }, reject)
+      }
+      // Existing Workers and Go configurations omit the Turnstile provider name.
+      if ((config.provider && config.provider !== 'turnstile') || !config.siteKey) throw new Error('invalid verification config')
       client = window.turnstile
       if (!client) {
         const download = loadTurnstileScript()
@@ -118,7 +129,7 @@ export function OrderVerification({ onChange, action = "order_create", label = "
         'response-field': false, retry: 'never', 'refresh-expired': 'never', 'refresh-timeout': 'never',
         'before-interactive-callback': () => { if (currentPhase === 'verifying') update('interactive') },
         'after-interactive-callback': () => { if (currentPhase === 'interactive') update('verifying') },
-        callback: (token: string) => { if (update('passed')) onChange({ ready: true, token }) },
+        callback: (token: string) => { if (update('passed')) onChange({ ready: true, proof: { turnstileToken: token } }) },
         'expired-callback': () => reject('expired'),
         'error-callback': () => reject('error'),
         'timeout-callback': () => reject('error', '验证已超时，请点「重新验证」。'),
@@ -134,7 +145,7 @@ export function OrderVerification({ onChange, action = "order_create", label = "
   }, [retry, onChange, action])
   const retryVerification = () => {
     attempt.current?.abort()
-    onChange({ ready: false, token: '' })
+    onChange({ ready: false })
     setStatus({ phase: 'loading' })
     setSlow(false)
     setRetry(value => value + 1)
@@ -148,7 +159,7 @@ export function OrderVerification({ onChange, action = "order_create", label = "
       <span>{label}</span>
       {(canRetry || stalled) && <button className="order-verification-retry" type="button" onClick={stalled ? () => window.location.reload() : retryVerification}><RotateCw size={14} aria-hidden="true" />{stalled ? '刷新页面' : '重新验证'}</button>}
     </div>
-    <p className="order-verification-status" data-error={failed || stalled || undefined} role={failed || stalled ? 'alert' : 'status'}>
+    <p className="order-verification-status" data-slow={slow || undefined} data-error={failed || stalled || undefined} role={failed || stalled ? 'alert' : 'status'}>
       {slow ? slowHelp(phase) : message ?? verificationHelp[phase]}
     </p>
     <div className="order-verification-body" data-phase={phase} hidden={failed}>
