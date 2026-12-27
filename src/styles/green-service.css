@@ -51,7 +51,6 @@
 .shop-service .service-product-note, .shop-service .service-faq-section {
   border-top: 1px solid var(--shop-rule);
   padding: 48px 0;
-  scroll-margin-top: var(--store-header-height,64px);
 }
 .shop-service .service-product-note h3, .shop-service .service-section-heading h2 {
   font-weight: 650;

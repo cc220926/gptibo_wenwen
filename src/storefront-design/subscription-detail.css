@@ -11,7 +11,7 @@
 }
 .surface:not(.home-polished) .footer { line-height: 1.65; overflow-wrap: anywhere; }
 .surface:not(.home-polished) .footer > .wrap { width: min(1120px, 100% - 80px); }
-#detail :is(#choose,#faq) { scroll-margin-top: calc(var(--store-header-height,64px) + 16px); }
+#detail :is(#choose,#steps,#faq) { scroll-margin-top: 0; }
 #detail .plan-title, #detail .summary-total {
   display: flex;
   align-items: center;

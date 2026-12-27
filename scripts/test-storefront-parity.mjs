@@ -539,7 +539,10 @@ check('Main product cards open matching details and return to the catalog', main
     await grid.waitFor()
     await page.waitForFunction(() => {
       const card = document.querySelector('#storefront-design')?.shadowRoot?.querySelector('#more-products .catalog-item')
-      return card && card.getBoundingClientRect().bottom <= innerHeight && card.getBoundingClientRect().top > 0
+      const headerBottom = document.querySelector('.site-header').getBoundingClientRect().bottom
+      const sectionTop = card?.closest('#more-products').getBoundingClientRect().top
+      return card && card.getBoundingClientRect().bottom <= innerHeight &&
+        sectionTop >= headerBottom - 1 && sectionTop <= headerBottom + 16
     })
   }
 })

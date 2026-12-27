@@ -105,7 +105,7 @@
 }
 .shop-product .detail-offer .detail-primary:hover:not(:disabled) { background: var(--shop-fill); color: #062719; filter: brightness(.96); }
 .shop-product .detail-offer .detail-primary:disabled { opacity: .55; cursor: not-allowed; }
-.shop-product .detail-process { padding: 48px 0 56px; border-top: 1px solid var(--shop-rule); scroll-margin-top: var(--store-header-height,64px); }
+.shop-product .detail-process { padding: 48px 0 56px; border-top: 1px solid var(--shop-rule); }
 .shop-product .detail-process h2 { margin: 0; font-size: 30px; font-weight: 650; line-height: 1.4; letter-spacing: -.03em; }
 .shop-product .detail-process > ol {
   display: grid;

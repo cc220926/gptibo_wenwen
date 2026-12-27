@@ -15,7 +15,7 @@
   --mist: var(--shop-cloud);
   --white: var(--shop-paper);
 }
-#home #chatgpt, #home [tabindex="-1"] { scroll-margin-top: calc(var(--store-header-height, 64px) + 16px); }
+#home #chatgpt, #home [tabindex="-1"]:not(#more-products) { scroll-margin-top: calc(var(--store-header-height, 64px) + 16px); }
 #home .tiles { width: 100%; gap: 0; }
 #chatgpt {
   position: relative;
@@ -294,7 +294,10 @@
   #home #chatgpt:not(.comparing) #home-plans a { min-height: 57px; padding: 7px 0; grid-template-columns: 24px minmax(0,1fr) auto auto; gap: 2px 10px; }
 }
 
-#home .catalog { width: var(--shop-width); margin-inline: auto; padding-top: 42px; }
+/* The page already reserves space above anchor targets for the sticky header. */
+#home .catalog { width: var(--shop-width); margin-inline: auto; padding-top: 34px; }
+#home .catalog:focus-visible { outline: none; }
+#home .catalog:focus-visible > h2 { color: var(--shop-highlight); }
 #home .catalog > h2 { margin: 0 0 20px; font-size: 26px; font-weight: 650; line-height: 1.35; letter-spacing: -.03em; }
 .catalog-grid { display: grid; gap: 16px; grid-template-columns: repeat(3,minmax(0,1fr)); }
 .catalog-grid #codex { display: contents; }
