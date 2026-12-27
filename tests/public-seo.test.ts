@@ -523,7 +523,8 @@ test('public buying guidance distinguishes payment, fulfilment, warranty, locati
   assert.match(articleCopy(sellerGuide), /付款方式不会改变 ChatGPT 的地区限制/)
   assert.match(articleCopy(sellerGuide), /中国大陆目前未列入 OpenAI 的支持地区/)
   assert.ok(sellerGuide.includes(regions.href))
-  assert.match(articleCopy(credentials), /禁止共享登录凭据/)
+  assert.match(articleCopy(credentials), /付款后在哪里提交 Session/)
+  assert.match(credentials, /账号访问与凭据共享限制/)
   const terms = publicArticles.find(a => a.slug === 'account-credentials')?.sources?.find(source => {
     const url = new URL(source.href)
     return url.hostname === 'openai.com' && url.pathname === '/policies/terms-of-use/'
@@ -570,6 +571,7 @@ test('paid top-up help distinguishes connecting the account from an order alread
     assert.match(guide, /连接[^。<]{0,5}账号/, path)
     assert.match(guide, /在原订单[^。]*提交完整的 Session/, path)
     if (path.endsWith('/recharge-in-progress')) assert.match(guide, /正在充值[^。]{0,60}(?:处理|等待|稍后)/)
+    else assert.match(guide, /充值目标账号[^。]*授权本次充值[^。]*充值按钮。[^。]*充值已完成/)
   }
 })
 
@@ -814,6 +816,7 @@ test('help search finds buying, order and billing questions and the search snipp
     ['充值慢', 'recharge-in-progress', '刷新进度'],
     ['下单邮箱 Session', 'account-credentials', '充值目标账号'],
     ['待提交凭据 Session', 'after-payment', '连接你的账号'],
+    ['第一次 代充 Session', 'seller-check', '连接你的账号'],
   ]
   for (const [query, slug, detail] of queries) {
     const path = '/help/' + slug

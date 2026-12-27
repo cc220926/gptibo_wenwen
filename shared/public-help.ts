@@ -1,3 +1,5 @@
+import { orderSupportInstructions, sessionSubmissionInstructions } from './storefront-order-copy.ts'
+
 export const publicHelpCategories = [
   { id: 'buying', title: '选套餐' },
   { id: 'order', title: '查付款与订单' },
@@ -32,18 +34,19 @@ export const supportedRegionsSource = {
   href: 'https://help.openai.com/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories',
 }
 const rechargeRequirement = '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或充值 Codex 点数，都需要该账号的完整 Session。'
-const separateDelivery = '购买成品账号或接码服务，无需提供你已有账号的 Session。'
+const separateDelivery = '成品号和接码服务按订单说明交付，不用提交现有账号的 Session。'
+const contactOrderSupport = '在原订单点「联系客服」，' + orderSupportInstructions
 // The subscription warranty on its own (no references to other products), for
 // places that must only mention listed services; the full text appends them.
 export const subscriptionWarranty = '标明支持质保的自有账号 ChatGPT Plus / Pro 充值套餐，从原订单显示充值成功时起享有 30 天订阅质保。期间因非用户原因导致订阅中断，可从原订单联系支持。封号、多人共享、反向代理、违规使用和主动拒付不在保障范围内。'
 export const purchaseGuidance = {
-  progress: '原订单显示「连接你的账号」时，自有账号充值还需要该账号的完整 Session。显示「正在充值」时请等待处理，无需再次提交或付款。显示「充值已完成」后，到同一账号核对订阅或点数。',
-  credentials: rechargeRequirement + '付款确认后，在原订单的「连接你的账号」提交。' + separateDelivery,
+  progress: '自有账号充值付款后，在原订单的「连接你的账号」里提交完整的 Session。' + '显示「正在充值」时，稍后点「刷新进度」。显示「充值已完成」后，登录充值账号核对会员或点数。',
+  credentials: rechargeRequirement + sessionSubmissionInstructions + separateDelivery,
   region: '本站的付款方式不会改变 ChatGPT 的地区限制。中国大陆目前未列入 OpenAI 的支持地区，购买前请核对官方最新名单。',
   warranty: subscriptionWarranty + '其他商品按购买时约定的售后规则处理。外站订单请联系对应网站。',
 }
 const accountPolicySource = { title: 'OpenAI 帮助中心 · 个人账号与多设备使用', href: 'https://help.openai.com/en/articles/10471989-openai-account-sharing-policy' }
-const termsSource = { title: 'OpenAI 个人使用条款 · 注册与账号访问', href: 'https://openai.com/policies/terms-of-use/' }
+const termsSource = { title: 'OpenAI 个人使用条款（账号访问与凭据共享限制）', href: 'https://openai.com/policies/terms-of-use/' }
 const balanceSource = { title: 'OpenAI 帮助中心 · ChatGPT 账户余额的用途', href: 'https://help.openai.com/en/articles/20001508-using-your-chatgpt-balance' }
 const proPlansSource = { title: 'OpenAI 帮助中心 · ChatGPT Pro 档位', href: 'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers' }
 const sharedUsageSource = { title: 'OpenAI 帮助中心 · ChatGPT 和 Codex 的共享额度', href: 'https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits' }
@@ -55,8 +58,8 @@ export const publicArticles: readonly PublicArticle[] = [
     keywords: '原号续费 自有账号 自己的账号 Plus 成品号 人工发货 换设备 聊天记录 账号归属',
     answer: '原号充值把会员开在你现在用的 ChatGPT 账号上，原来的聊天记录还在。成品号由客服人工发货，用的是另一个账号，原来的订阅和聊天记录不会转过去。',
     sections: [
-      { title: '第一次开通和续费，分别选哪种？', paragraphs: ['第一次给自己的账号开会员，在商品页选择支持新开的套餐。已有会员想接着用，先看本期到期日，再查看套餐的续费条件。换手机或电脑时，登录原账号就能查原来的对话。'] },
-      { title: '成品号怎么交付？', paragraphs: ['商品页标有「联系客服购买」的，由客服确认交付时间、注册邮箱归属、账号找回方式和售后范围。OpenAI 规定个人账号限创建者本人使用，商家交付账号并不意味着可以转让或共用。'] },
+      { title: '第一次开通和续费，分别选哪种？', paragraphs: ['第一次给自己的账号开会员，在商品页选择支持新开的套餐。已有会员想接着用，先看本期到期日，再查看套餐的续费条件。' + sessionSubmissionInstructions + '换手机或电脑时，登录原账号就能查原来的对话。'] },
+      { title: '成品号怎么交付？', paragraphs: ['商品页标有「联系客服购买」的，由客服确认交付时间、注册邮箱归属、账号找回方式和售后范围。个人账号的使用规则见文末的 OpenAI 参考资料。'] },
       { title: '是 OpenAI 官方商店吗？', paragraphs: ['本站是独立的第三方商城，与 OpenAI 没有授权关系。本站订单的交付和售后由商城客服处理。'] },
     ],
     nextHelp: 'account-credentials',
@@ -104,8 +107,8 @@ export const publicArticles: readonly PublicArticle[] = [
     keywords: '已付钱 支付宝扣款 充值进度 付款后没开通 已付款没到账 支付成功 待提交凭据 提交 Session 连接你的账号 等待充值 付款后还要做什么 已过期 人工发货 接码 CDK',
     answer: '打开「我的订单」，找到刚付过款的那一笔。显示「待提交凭据」时，付款已经确认，充值账号还没连接。显示「充值中」时，稍后点「刷新进度」就能查看结果，无需再次付款。',
     sections: [
-      { title: '钱扣了，订单却显示「待付款」或「已过期」', paragraphs: ['在原订单点「刷新进度」。付款码过期后，如果页面有「核对付款结果」按钮，点一下就能查这次付款。如果支付宝已经扣款，订单却一直没更新，可以凭订单号和付款记录请客服核对。'] },
-      { title: '订单显示「待提交凭据」', paragraphs: ['自有账号开通会员或充值 Codex 点数时，在原订单的「连接你的账号」里提交完整的 Session。提交前核对页面上的「充值目标账号」。'] },
+      { title: '钱扣了，订单却显示「待付款」或「已过期」', paragraphs: ['在原订单点「刷新进度」。付款码过期后，如果页面有「核对付款结果」按钮，点一下就能查这次付款。如果支付宝已经扣款，订单却一直没更新，可以在原订单点「联系客服」，提供订单号和报错原文。付款记录也可以一并提供。'] },
+      { title: '订单显示「待提交凭据」', paragraphs: [sessionSubmissionInstructions + '核对页面上的「充值目标账号」，勾选「我已核对账号，并授权本次充值」后，点页面上的充值按钮。显示「充值已完成」后，登录该账号核对会员或点数。'] },
       { title: '人工发货的商品到哪里领？', paragraphs: ['从客服处购买的 ChatGPT Plus 成品号，直接找原客服查交付进度。历史订单里的成品号或接码 CDK，按原订单说明到「我的订单」或下单邮箱查看。外站购买的接码服务，请回购买网站查单或申请售后。'] },
     ],
     nextHelp: 'account-credentials',
@@ -120,9 +123,9 @@ export const publicArticles: readonly PublicArticle[] = [
       { title: '换了设备，怎么用邮箱找回？', paragraphs: [
         '点「邮箱找回订单」，填下单邮箱，点「发送验证码」。收到邮件后填写验证码，再点「验证并查看订单」。下单邮箱和 ChatGPT 登录邮箱可以不同。',
         '验证后，3 天内可以直接查询这个邮箱下的订单。过了 3 天，只需重新验证，订单不会因此被删除。',
-        '如果用的是公用电脑，查完请点「退出邮箱查询」。退出后，用这个浏览器下过的订单仍然可见。验证码只在验证页面填写，不要发给别人。',
+        '如果用的是公用电脑，查完请点「退出邮箱查询」。退出后，用这个浏览器下过的订单仍然可见。收到的验证码填在原来的邮箱验证页面。',
       ] },
-      { title: '收不到验证码或找回后仍看不到订单', paragraphs: ['检查邮箱地址有没有填错，再确认打开的是下单时的商城。如果页面提示邮件服务暂不可用，或者验证后仍然找不到订单，可以凭付款记录联系客服。记得订单号的话，一并提供会更方便查找。'] },
+      { title: '收不到验证码或找回后仍看不到订单', paragraphs: ['检查邮箱地址有没有填错，再确认打开的是下单时的商城。如果页面提示邮件服务暂不可用，或者验证后仍然找不到订单，联系原商店客服，提供订单号和报错原文。找不到订单号时，可以先提供付款记录。'] },
     ],
     nextHelp: 'after-payment',
   },
@@ -133,12 +136,12 @@ export const publicArticles: readonly PublicArticle[] = [
     answer: '在「我的订单」里找到这笔订单，点「申请售后」查看可申请的退款金额。提交后，点「查看售后」查进度，最终能退多少钱以处理结果为准。',
     sections: [
       { title: '申请售后时要填什么？', paragraphs: [
-        '写明遇到了什么问题、从什么时候开始，核对申请金额后点「提交售后申请」。部分申请提交后会自动处理，无法自行撤回。如果页面提示充值将暂停，请确认后再提交。',
+        '写明遇到的问题和报错原文，核对申请金额后点「提交售后申请」。部分申请提交后会自动处理，无法自行撤回。如果页面提示充值将暂停，请确认后再提交。',
         '如果没看到申请入口，请先查订单状态和「购买须知」。待付款、已关闭的订单没有申请入口。商品标明不支持售后质保的，页面会说明原因。',
       ] },
       { title: '退款什么时候到账？', paragraphs: ['原订单显示已退款后，可以到付款时用的账户里查退款记录。支付渠道处理退款需要时间，订单状态可能比账户余额先更新。'] },
       { title: 'ChatGPT 订阅的质保范围', paragraphs: [purchaseGuidance.warranty] },
-      { title: '找客服查单要提供什么？', paragraphs: ['在原订单点「联系客服」，提供订单号和报错原文。如果需要发截图，截下报错的部分就够了。画面里如果有无关的通知或邮件标题，可以裁掉。'] },
+      { title: '找客服查单要提供什么？', paragraphs: [contactOrderSupport + '如果需要截图，截下报错区域即可。通知和邮件标题可以裁掉。'] },
       { title: '在其他平台取消了续费，已扣的钱会自动退吗？', paragraphs: ['关闭自动续费是为了停止下次扣款。已扣款项需要另行申请退款。苹果内购请向 Apple 申请，ChatGPT 官网和 Google Play 的订阅请联系 OpenAI。本站订单的退款进度可以直接在「我的订单」里查。'] },
     ],
     sources: [
@@ -154,7 +157,7 @@ export const publicArticles: readonly PublicArticle[] = [
     sections: [
       { title: '手机上怎么付？还需要另一台设备扫码吗？', paragraphs: ['不用。手机下单时，点付款页上的「在手机支付宝中打开」或「打开支付宝付款」。如果看到的是「前往支付」，点进去就能打开收银台。用电脑下单时，打开手机支付宝的「扫一扫」，扫电脑上的付款码即可。'] },
       { title: '支付宝让我输入金额，该填多少？', paragraphs: ['按这笔订单的应付金额填写，角、分也要一致。付款页有「复制金额」按钮的话，可以直接复制。请在倒计时结束前付清，金额不符或超时都可能导致订单无法自动确认。'] },
-      { title: '支付宝已经扣款，还要再付一次吗？', paragraphs: ['不用。回到原订单，点「已付款，核对结果」或「刷新进度」。如果仍显示「待付款」，请保留支付宝付款记录和订单号，联系本站客服核对。'] },
+      { title: '支付宝已经扣款，还要再付一次吗？', paragraphs: ['不用。回到原订单，点「已付款，核对结果」或「刷新进度」。如果仍显示「待付款」，请在原订单点「联系客服」，提供订单号和报错原文，支付宝付款记录也可以一并提供。'] },
     ],
     nextHelp: 'after-payment',
     related: '/product/chatgpt',
@@ -232,7 +235,7 @@ export const publicArticles: readonly PublicArticle[] = [
         },
       },
       { title: '30 天订阅质保从哪天算？', paragraphs: [
-        '标明支持质保的自有账号 Plus / Pro 充值套餐，从原订单显示充值成功时起算 30 天。期间因非用户原因导致订阅中断，请告诉客服大概哪天发现会员失效、当时看到了什么提示。',
+        '标明支持质保的自有账号 Plus / Pro 充值套餐，从原订单显示充值成功时起算 30 天。期间因非用户原因导致订阅中断，可以从原订单联系客服核对。提供订单号、报错原文和发现会员失效的时间。',
         '账号被停用需要向 OpenAI 申诉。封号不在订阅质保范围内，其他例外情况见下方的售后说明。',
       ] },
       { title: '没收到通知，还能申诉吗？', paragraphs: [
@@ -278,7 +281,7 @@ export const publicArticles: readonly PublicArticle[] = [
       { title: '怎么查这期会员哪天结束？', paragraphs: ['在原付款平台打开订阅详情。标着「下次续订」的日期，是平台预计再次扣款的日子。关闭自动续费后，可以查看本期服务的结束时间。官方个人 Plus 目前不支持一次预付多个月，提前下单也不代表会员时长会自动叠加。'] },
       { title: '「暂不可充值」要等多久？', paragraphs: [
         '先看账号检测结果。网页订阅可能要等到本期结束。如果原来是通过 iOS 或 Google Play 订阅的，只有页面明确提示时，才需要在到期后再等 72 小时。订单显示的「可充值时间」是北京时间。',
-        '如果提示「不符合升级条件」，请按提示核对账单地区。如果不确定是哪项条件不满足，可以把提示原文发给本站客服核查。',
+        '如果提示「不符合升级条件」，请按提示核对账单地区。如果不确定是哪项条件不满足，' + contactOrderSupport,
       ] },
     ],
     nextHelp: 'retry-original-order',
@@ -291,9 +294,10 @@ export const publicArticles: readonly PublicArticle[] = [
     keywords: '自有账号 直充 Session 登录凭据 密码 验证码 账号安全 下单邮箱 充值目标账号 收件邮箱 Plus Pro Codex 点数 成品号 接码',
     answer: '本站给自有账号充值时，需要在原订单的「连接你的账号」里提交完整的 Session。Session 是登录凭据，充值服务可以用它访问你要充值的 ChatGPT 账号。',
     sections: [
-      { title: '哪些订单涉及 Session？', paragraphs: ['给自己的账号开通或续费 Plus、Pro，以及充值 Codex 点数，都属于原号充值。' + separateDelivery, 'OpenAI 的个人使用条款禁止共享登录凭据或让他人使用你的账号。本站要求提供完整 Session 的做法与这项规定不符。'] },
+      { title: '哪些订单涉及 Session？', paragraphs: ['给自己的账号开通或续费 Plus、Pro，以及充值 Codex 点数，都属于原号充值。' + separateDelivery] },
+      { title: '付款后在哪里提交 Session？', paragraphs: [sessionSubmissionInstructions + '核对充值目标账号，按页面提示确认并提交。提交后回原订单查看进度。'] },
       { title: '下单邮箱和充值账号必须一致吗？', paragraphs: ['可以不同。下单邮箱用来收通知和找回订单，不能代替登录凭据。想确认会员或点数充到哪个账号，看订单里的「充值目标账号」就行。'] },
-      { title: '找客服查单要提供什么？', paragraphs: ['在原订单点「联系客服」，提供订单号即可查单。如果页面报错，把提示原文一并发给客服。'] },
+      { title: '找客服查单要提供什么？', paragraphs: [contactOrderSupport] },
     ],
     nextHelp: 'after-sales',
     sources: [termsSource, accountPolicySource],
@@ -322,7 +326,7 @@ export const publicArticles: readonly PublicArticle[] = [
     sections: [
       { title: '取消勾选会影响这次充值吗？', paragraphs: ['取消保存后，本次充值照常在原订单提交 Session。这项设置影响的是以后能否用原资料重试。页面上的「我已核对账号，并授权本次充值」是单独的充值授权。'] },
       { title: '保存后还能用多久？', paragraphs: ['只有保存的 Session 仍然有效，订单也允许重试，页面才会显示「使用原资料重试」。即使还没满 30 天，失效的资料也不能再用。'] },
-      { title: '提交后还能取消保存吗？', paragraphs: ['取消勾选只对本次提交生效，无法删除以前保存的资料。要核实保存情况，在原订单点「联系客服」，提供订单号。页面如果有提示，可以一并发给客服。'] },
+      { title: '提交后还能取消保存吗？', paragraphs: ['取消勾选只对本次提交生效，无法删除以前保存的资料。要核实保存情况，' + contactOrderSupport] },
     ],
     nextHelp: 'account-credentials',
   },
@@ -348,7 +352,7 @@ export const publicArticles: readonly PublicArticle[] = [
     keywords: '到账时间 什么时候到账 充值慢 一直充值中 刷新进度 等多久 转圈 排队处理中 提交待确认 超时 待人工核实 需要进一步确认',
     answer: '处理时间可以参考商品页的说明。原订单显示「正在充值」时，系统还在处理，稍后点「刷新进度」就能查结果。超过商品页注明的时间仍没更新，可以从原订单联系客服核查。',
     sections: [
-      { title: '钱扣了，为什么还没开始充值？', paragraphs: ['如果还停在「连接你的账号」，说明付款已确认，订单正在等你提交 Session。请在原订单的表单里提交完整的 Session。'] },
+      { title: '钱扣了，为什么还没开始充值？', paragraphs: ['如果还停在「连接你的账号」，说明付款已确认。请在原订单的表单里提交完整的 Session，核对目标账号后按页面提示完成充值。'] },
       { title: '「提交待确认」和「正在充值」有什么区别？', paragraphs: [
         '看到「提交待确认」，说明系统还没确认充值服务是否收到了这次提交。先点「刷新进度」。如果仍未确认，请用「核对原提交」查询上一次的结果。',
         '显示「排队处理中」或「正在确认充值结果」时，等这笔订单更新就行，无需重复提交或付款。',
@@ -365,7 +369,7 @@ export const publicArticles: readonly PublicArticle[] = [
     sections: [
       { title: '开通或续费了会员，在哪里看？', paragraphs: ['在 ChatGPT 网页版切回个人工作区，打开设置，在「账户」（Account）里核对邮箱，再到「账单」（Billing）里查看套餐。续费后套餐名称可能没变，还要看本期结束时间或下次续订日。'] },
       { title: '买的是点数，为什么套餐没变？', paragraphs: ['点数单独记在 Credits 里，到账后套餐名称不变。在 ChatGPT 设置的「用量」或 Codex 的 Usage & Billing 里都能查看。页面上的百分比代表套餐剩余额度。'] },
-      { title: '订单已完成，为什么账号里查不到？', paragraphs: ['请核对订单里的账号和完成时间。如果页面只显示部分邮箱地址，可以对照可见的部分。确认账号无误后仍查不到订阅或点数，请在原订单点「联系客服」核查。'] },
+      { title: '订单已完成，为什么账号里查不到？', paragraphs: ['请核对订单里的账号和完成时间。如果页面只显示部分邮箱地址，可以对照可见的部分。确认账号无误后仍查不到订阅或点数，' + contactOrderSupport] },
     ],
     nextHelp: 'completed-still-free',
   },
@@ -381,7 +385,7 @@ export const publicArticles: readonly PublicArticle[] = [
         '打开手机上的 ChatGPT，在账户设置里查看登录邮箱。电脑上切回个人工作区，对照账户设置里的邮箱，看两边是否一致。如果当初用 Apple 登录时隐藏了邮箱，电脑上也要用原来的 Apple 账户登录。',
         '核对原订单中的充值账号后，刷新网页或关闭 App 再打开。如果仍是免费版，退出后按原来的方式登录同一个账号。订阅不能直接转给另一个账号。',
       ] },
-      { title: '账号没错，仍然看不到会员怎么办？', paragraphs: ['在已完成的订单里点「联系客服」，提供订单号，说明哪台设备上看不到会员。需要发订阅页截图时，先遮住邮箱等个人信息。这笔订单不用重新付款。'] },
+      { title: '账号没错，仍然看不到会员怎么办？', paragraphs: [contactOrderSupport + '也可以说明哪台设备上看不到会员，方便核对。'] },
       { title: '如果当时是在手机应用里买的', paragraphs: [
         '先查应用商店的当期收据。收据邮箱可能和登录 ChatGPT 的邮箱不同。',
         '通过苹果内购的，请在 iPhone 上登录付款时用的 Apple 账户，再用开通会员时的账号登录 ChatGPT。在应用设置中点「恢复购买」，找不到时进入「账户」查看。',
@@ -410,7 +414,7 @@ export const publicArticles: readonly PublicArticle[] = [
           ],
         },
       },
-      { title: '没有重试按钮怎么办？', paragraphs: ['「正在充值」的订单还在处理，已完成的订单无需重试。如果已经申请售后或正在核对退款，点「查看售后」查进度。订单已关闭或提示「待人工核实」时，请联系客服核查。'] },
+      { title: '没有重试按钮怎么办？', paragraphs: ['「正在充值」的订单还在处理，已完成的订单无需重试。如果已经申请售后或正在核对退款，点「查看售后」查进度。订单已关闭或提示「待人工核实」时，' + contactOrderSupport] },
     ],
     nextHelp: 'session-expired',
   },
@@ -467,7 +471,7 @@ export const publicArticles: readonly PublicArticle[] = [
         '把这 400 点的费用加上原套餐的月费，再跟升级后的开销比较。假如升到 Pro 后每月还得额外用 100 点，就用 Pro 月费加上 100 点的费用来算。',
       ] },
       { title: '用量有时多、有时少，怎么比？', paragraphs: ['拿最近赶项目的那个月，跟用量平稳的月份比一比。如果只有上线前一周需要补点，就按那周实际用掉的点数算。每周都得补点，再看看换成 Pro 后每月能少花多少点数费。'] },
-      { title: '点数到账了，为什么任务还没法继续？', paragraphs: ['在「用量」里核对账号和点数余额。余额已经增加，就按上表查模型权限和工作区限制。如果原订单显示「充值已完成」，余额却没变，请从这笔订单联系客服。'] },
+      { title: '点数到账了，为什么任务还没法继续？', paragraphs: ['在「用量」里核对账号和点数余额。余额已经增加，就按上表查模型权限和工作区限制。如果原订单显示「充值已完成」，余额却没变，' + contactOrderSupport] },
     ],
     sources: [{ title: 'OpenAI 开发者文档 · Codex 套餐和用量', href: 'https://developers.openai.com/codex/pricing/' }],
     related: '/product/codex-credits',
@@ -476,7 +480,7 @@ export const publicArticles: readonly PublicArticle[] = [
     slug: 'seller-check', category: 'buying', title: '第一次买 ChatGPT 代充，怎么下单？',
     updated: '2026-12-27',
     keywords: 'ChatGPT 代充 新手 首次购买 新开 仅续费 原号充值 购买须知 下单流程 凭证 报销 查单 售后保障 支持地区 地区限制 中国大陆 国内开通 支付宝',
-    answer: '想给现在的账号开通 Plus 或 Pro，在商品页选好套餐，确认下方写着「自有账号开通」。「仅续费」适用于已有订阅的账号。核对金额后，用支付宝付款，回到「我的订单」查进度。',
+    answer: '想给现在的账号开通 Plus 或 Pro，在商品页选好套餐，确认下方写着「自有账号开通」。「仅续费」适用于已有订阅的账号。用支付宝付款后，从「我的订单」打开这笔订单，在「连接你的账号」里提交完整的 Session。',
     nextHelp: 'order-recovery',
     sections: [
       {
@@ -488,7 +492,7 @@ export const publicArticles: readonly PublicArticle[] = [
             ['账号和期限', '看「你的订单」里的套餐名和订阅周期。续费前，再看原订阅的到期日和自动续费状态。'],
             ['付款金额', '订单里的「合计」是所选套餐的价格。用支付宝付款时，核对收款方和应付金额。'],
             ['凭证和报销', '本站可开增值税普通发票。付款后在原订单点「联系客服」申请。'],
-            ['充值进度', '打开「我的订单」，在这笔订单里点「刷新进度」。已申请售后的，点「查看售后」查处理结果。'],
+            ['充值进度', '打开「我的订单」，在这笔订单里点「刷新进度」。显示「充值已完成」后，登录充值账号核对会员。已申请售后的，点「查看售后」查处理结果。'],
           ],
         },
       },
@@ -546,10 +550,10 @@ export const publicArticles: readonly PublicArticle[] = [
         '把交易时间、币种和金额告诉发卡行，问银行有没有收到授权请求。银行查不到记录时，单凭网页提示还不能断定是银行拒绝了付款。',
         '如果银行拒绝了交易，可以询问具体原因，确认这张卡能否用于线上定期扣款。重试前，核对所在地和发卡地区是否都在支持范围内，再检查卡片有效期、可用额度、账单地址和邮编。',
       ] },
-      { title: '结账页要求 3D Secure 验证', paragraphs: ['保留原结账页，检查浏览器有没有拦截验证窗口。在银行 App 里核对收款方和金额，按提示完成验证后再回结账页看结果。别把验证码发给客服。'] },
+      { title: '结账页要求 3D Secure 验证', paragraphs: ['保留原结账页，检查浏览器有没有拦截验证窗口。在银行 App 里核对收款方和金额，按提示完成验证后再回结账页看结果。验证码填在银行的验证页面。'] },
       { title: '怎么确认会员有没有开通？', paragraphs: [
         '在 ChatGPT 网页版切回个人工作区，打开设置里的「账单」（Billing），查看当期收据和套餐。苹果或 Google Play 内购要查对应商店的购买记录。',
-        '联系客服时，说明付款在哪一步出了问题，附上报错原文和大致时间，注明时区。手机和网页都试过的话，把两次的情况分开写。',
+        '向 OpenAI 支持咨询官网订单时，说明付款在哪一步出了问题，附上报错原文和大致时间，注明时区。手机和网页都试过的话，把两次的情况分开写。',
       ] },
       { title: '官网付款失败，可以改用支付宝吗？', paragraphs: ['本站代充支持支付宝。先确认官网没有扣款成功，也没有生效或即将自动续费的订阅。如果你已经在本站付过款，直接到「我的订单」查进度，官网不需要再付一次。'] },
     ],
@@ -612,7 +616,7 @@ export const publicArticles: readonly PublicArticle[] = [
         '符合条件的 Pro 订户和部分 Business 工作区付费满七天后可以申领，Plus 和免费试用不在范围内。个人订阅由本人申领，Business 则由工作区所有者申领。',
         '申领前请核对接收赠额的 API 组织。你必须是该组织的所有者，有权管理账单。ChatGPT 账号和 API 账号也要使用同一邮箱。激活后，在组织账单的 Credit grants 里可以查看金额和到期日。',
       ] },
-      { title: '请人帮忙查账，哪些信息可以发？', paragraphs: ['查本站点数是否到账，提供订单号就可以请客服帮忙核对。查 API 费用，请向对应平台提供项目名、必要的请求编号和发生时间。不要发送 API 密钥或含有密钥的日志。'] },
+      { title: '请人帮忙查账，哪些信息可以发？', paragraphs: ['要核对本站购买的点数，' + contactOrderSupport + '查 API 费用时，请向 OpenAI API 支持提供项目名、请求编号和发生时间。'] },
     ],
     nextHelp: 'confirm-recharge',
     sources: [
