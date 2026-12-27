@@ -1,0 +1,54 @@
+/* The shared hero owns the two columns, including on small screens. */
+#subscriptions.shop-product { display: block; }
+.pack-offer h2 { margin: 0; color: var(--shop-text); font-size: 21px; font-weight: 650; line-height: 1.35; }
+.pack-offer .plan-options {
+  --primary: var(--shop-title);
+  --primary-foreground: var(--shop-paper);
+  --input: var(--shop-muted);
+  --ring: var(--shop-highlight);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-top: 12px;
+}
+.pack-offer .plan-options .plan-option {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: 12px;
+  min-height: 62px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--shop-rule);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--shop-text);
+  background: transparent;
+  font-size: 17px;
+  font-weight: 550;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.pack-offer .plan-options .plan-option:is(.is-selected, :hover) { color: var(--shop-highlight); }
+.pack-offer .plan-options .plan-option.is-selected { background: transparent; border-color: var(--shop-rule); }
+.pack-offer .plan-options .plan-option[data-unavailable] { color: var(--shop-muted); cursor: not-allowed; }
+/* The full row is a label, so the radio needs no extra hit area. */
+.pack-offer .plan-option [data-slot=radio-group-item]::after { inset: 0; }
+.pack-offer .plan-option strong { font-size: 21px; font-weight: 650; letter-spacing: -.03em; }
+.pack-offer .plan-option small { display: block; font-size: 13px; font-weight: 450; color: var(--shop-muted); }
+.pack-offer .summary-total { border: 0; margin: 22px 0 0; padding: 0; flex-wrap: wrap; gap: 8px; }
+.pack-offer .summary-total > div:first-child { color: var(--shop-muted); font-size: 13px; }
+.pack-offer .summary-total strong { color: var(--shop-text); font-weight: 650; font-size: 17px; }
+.pack-offer .total-price { color: var(--shop-text); font-size: 36px; font-weight: 680; line-height: 1.15; letter-spacing: -.045em; }
+.pack-offer .summary-cta { width: 100%; margin-top: 20px; }
+.pack-offer .pack-footnote { margin: 14px 0 0; color: var(--shop-muted); text-align: center; font-size: 13px; line-height: 1.6; }
+.purchase-workspace.shop-product .detail-note { margin-bottom: 0; white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .pack-offer h2 { font-size: 19px; }
+  .pack-offer .plan-options { margin-top: 6px; }
+  .pack-offer .plan-options .plan-option { font-size: 16px; min-height: 54px; gap: 9px; }
+  /* The full row is a label, so the radio needs no extra hit area. */
+.pack-offer .plan-option [data-slot=radio-group-item]::after { inset: 0; }
+.pack-offer .plan-option strong { font-size: 19px; }
+  .pack-offer .summary-total, .pack-offer .summary-cta { margin-top: 16px; }
+  .pack-offer .total-price { font-size: 30px; }
+}

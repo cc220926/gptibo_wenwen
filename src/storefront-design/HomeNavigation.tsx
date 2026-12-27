@@ -12,6 +12,7 @@ export function HomeNotice({ notice }: { notice?: Announcement | null }) {
 }
 
 type Props = {
+  goHome?: (section: string) => void
   helpHref?: string; blogHref?: string; orders: number; dark: boolean; hasPlans: boolean
   onSupport(): void; onHelp(): void; onSearch(): void; onOrders(): void; onTheme(): void; onEnglish(): void
 }
@@ -23,6 +24,7 @@ function scrollToSection(id: string) {
 }
 
 export function HomeNavigation(props: Props) {
+  const jump = props.goHome ?? scrollToSection
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const nav = useRef<HTMLElement>(null)
@@ -48,9 +50,9 @@ export function HomeNavigation(props: Props) {
 
   return <>
     <nav id="shop-nav" aria-label="主导航" data-open={open} ref={nav} onClick={() => setOpen(false)}>
-      {props.hasPlans && <button onClick={() => scrollToSection('flow')}>充值流程</button>}
-      {props.hasPlans && <button onClick={() => scrollToSection('home-plans')}>套餐价格</button>}
-      <button onClick={() => scrollToSection('more-products')}>全部商品</button>
+      {props.hasPlans && <button onClick={() => jump('flow')}>充值流程</button>}
+      {props.hasPlans && <button onClick={() => jump('home-plans')}>套餐价格</button>}
+      <button onClick={() => jump('more-products')}>全部商品</button>
       {props.helpHref ? <a href={props.helpHref}>帮助中心</a> : <button onClick={props.onHelp}>帮助中心</button>}
       {props.blogHref && <a href={props.blogHref}>教程笔记</a>}
       <button onClick={props.onSupport}>联系客服</button>

@@ -28,10 +28,10 @@ export function startEffects(root, get) {
   const say = msg => { toast.textContent = msg; toast.classList.add('show'); clearTimeout(timer); timer = later(() => toast.classList.remove('show'), 2400) }
 
   const PLANS = {
-    'plus':    { name: 'Plus',    cls: 'c-plus',  cap: '日常问答、写作与学习' },
-    'pro-5x':  { name: 'Pro 5×',  cls: 'c-pro5',  cap: '对应官方 Pro 100（$100/月）' },
-    'pro-20x': { name: 'Pro 10×', cls: 'c-pro10', cap: '对应官方 Pro 200（$200/月）' },
-    'pro-25x': { name: 'Pro 25×', cls: 'c-pro25', cap: '对应官方 Pro 500（$500/月）' },
+    'plus':    { name: 'Plus',    cls: 'c-plus',  cap: '日常问答、写作与学习', lead: '适合日常问答、写作和学习，也能用来整理资料、分析文件。' },
+    'pro-5x':  { name: 'Pro 5×',  cls: 'c-pro5',  cap: '对应官方 Pro 100（$100/月）', lead: '比 Plus 提供更高的使用额度，适合每天用 Codex 写代码的开发者。' },
+    'pro-20x': { name: 'Pro 10×', cls: 'c-pro10', cap: '对应官方 Pro 200（$200/月）', lead: '适合高频使用 Codex 编程、调试和处理长时间任务的开发者。' },
+    'pro-25x': { name: 'Pro 25×', cls: 'c-pro25', cap: '对应官方 Pro 500（$500/月）', lead: '适合同时推进多个项目，频繁使用 Codex 和深度研究工具的用户。' },
   }
   let shown = null
   let flip = null
@@ -39,7 +39,7 @@ export function startEffects(root, get) {
     if (!Object.prototype.hasOwnProperty.call(PLANS, id)) return
     if (flip) { flip.onfinish = null; flip.cancel(); flip = null }
     const card = $('#galleryCard')
-    if (animate && shown && shown !== id && !reduced() && card.animate && card.getClientRects().length) {
+    if (animate && shown && shown !== id && !reduced() && card?.animate && card.getClientRects().length) {
       const base = getComputedStyle(card).transform
       flip = card.animate([{ transform: base }, { transform: base + ' rotateY(90deg)' }], { duration: 170, easing: 'ease-in' })
       flip.onfinish = () => {
@@ -55,10 +55,16 @@ export function startEffects(root, get) {
     const p = PLANS[id] || PLANS.plus
     const price = get().prices[id] ?? '—'
     const input = $(`input[name=plan][value="${id}"]`); if (input) input.checked = true
-    const card = $('#galleryCard'); card.className = 'card ' + p.cls
     $('#gName').textContent = p.name
-    $('#gPrice').innerHTML = price + '<small>/月</small>'
-    $('#gCap').textContent = p.cap
+    if (get().partner) {
+      $('#galleryCard').className = 'card ' + p.cls
+      $('#gPrice').innerHTML = price + '<small>/月</small>'
+      $('#gCap').textContent = p.cap
+    } else {
+      $('[data-plan-crumb]').textContent = 'ChatGPT ' + p.name + ' 充值'
+      $('#gCap').textContent = p.lead
+      $('#detail .total-price').textContent = price
+    }
     $('#bagName').textContent = 'ChatGPT ' + p.name
     $('#bagPrice').innerHTML = price + '<small> /月</small>'
   }
@@ -86,14 +92,15 @@ export function startEffects(root, get) {
     bag.removeAttribute('inert')
     navBuy.removeAttribute('inert')
     if (!phone.matches || !get().detail) return
-    const headerHeight = (sharedHeader?.offsetHeight ?? 0) + nav.offsetHeight
+    const partner = get().partner
+    const headerHeight = (sharedHeader?.offsetHeight ?? 0) + (partner ? nav.offsetHeight : 0)
     const current = new IntersectionObserver(([entry]) => {
       if (current !== optionsObserver) return
       bag.toggleAttribute('inert', entry.isIntersecting)
-      navBuy.toggleAttribute('inert', !entry.isIntersecting)
+      if (partner) navBuy.toggleAttribute('inert', !entry.isIntersecting)
     }, { rootMargin: '-' + headerHeight + 'px 0px 0px' })
     optionsObserver = current
-    current.observe($('#opts'))
+    current.observe(partner ? $('#opts') : navBuy)
   }
   on(phone, 'change', watchPurchaseOptions)
   const headerObserver = new ResizeObserver(watchPurchaseOptions)

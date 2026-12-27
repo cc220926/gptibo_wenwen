@@ -16,6 +16,9 @@ import markup from './storefront.html?raw'
 import simpleCatalog from './simple-catalog.html?raw'
 import simpleCss from './simple-catalog.css?inline'
 import serviceCss from './simple-service.css?inline'
+import productCss from './product-detail.css?inline'
+import subscriptionMarkup from './subscription-detail.html?raw'
+import subscriptionCss from './subscription-detail.css?inline'
 import css from './storefront.css?inline'
 import passCss from './membership.css?inline'
 import mainShopCss from './main-shop.css?inline'
@@ -155,16 +158,40 @@ function partnerTiles(root: ShadowRoot, products: PublicProduct[], props: Props)
   })
 }
 
+function setupSubscription(template: DocumentFragment) {
+  const detail = template.getElementById('detail')!
+  const hero = document.createElement('template')
+  hero.innerHTML = subscriptionMarkup
+  // Share the actual controls, sales counters and warranty terms with the merchant storefront.
+  hero.content.querySelector('.plan-title')!.append(detail.querySelector('[data-sales]')!)
+  hero.content.querySelector('.summary-total')!.before(detail.querySelector('#opts')!)
+  hero.content.append(detail.querySelector('.facts')!)
+  detail.querySelectorAll('.lnav, .buy-head, .buy').forEach(node => node.remove())
+  detail.classList.add('shop-product')
+  detail.prepend(hero.content)
+  const steps = template.getElementById('steps')!
+  steps.className = 'detail-process'
+  const list = steps.querySelector('ol')!
+  list.removeAttribute('class')
+  steps.replaceChildren(steps.querySelector('h2')!, steps.querySelector('.lede')!, list)
+  template.getElementById('t-steps')!.textContent = '购买流程'
+  template.getElementById('t-faq')!.textContent = '常见问题'
+}
+
 function setupMainShop(template: DocumentFragment) {
+  setupSubscription(template)
   const tiles = template.querySelector('.tiles')!
   tiles.innerHTML = simpleCatalog
   const catalog = tiles.querySelector('.catalog')!
-  catalog.prepend(template.querySelector('.store-head')!, template.querySelector('.chiclets')!)
+  catalog.append(template.querySelector('.store-head')!, template.querySelector('.chiclets')!)
+  const support = catalog.querySelector<HTMLElement>('[data-store-contact]')!
+  support.dataset.action = 'support'
+  support.setAttribute('aria-haspopup', 'dialog')
   for (const id of ['flow', 't-voices']) template.getElementById(id)!.tabIndex = -1
   for (const heading of tiles.querySelectorAll<HTMLElement>('[data-brand]')) {
-    const mark = template.querySelector('.chiclets .mark-' + heading.dataset.brand)!.cloneNode(true) as HTMLElement
-    // Gemini uses the gradient definition in the original navigation icon.
-    mark.querySelector('defs')?.remove()
+    const source = template.querySelector('.chiclets .mark-' + heading.dataset.brand)!
+    // Keep Gemini's SVG paint server in the visible icon. Only Codex has two cards.
+    const mark = heading.dataset.brand === 'codex' ? source.cloneNode(true) as HTMLElement : source
     mark.setAttribute('aria-hidden', 'true')
     heading.prepend(mark)
   }
@@ -191,7 +218,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   if (activity.previousElementSibling !== anchor) anchor.after(activity)
   if (props.partner) one('.store-head').hidden = Boolean(chat && !headline && !description)
   else {
-    one('[data-default-headline]').textContent = '其他商品'
+    one('[data-default-headline]').textContent = props.name
     if (!chat) one('#chatgpt').classList.remove('comparing')
   }
   const title = one('[data-headline]')
@@ -259,7 +286,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     shortcut.toggleAttribute('data-unavailable', Boolean(tierStatus))
     const amount = shortcut.querySelector('em')!
     const layer = deck.indexOf(tier.id)
-    option.hidden = layer < 0
+    option.hidden = props.partner ? layer < 0 : tier.price === null
     shortcut.hidden = tier.price === null
     if (!props.partner) {
       const unit = document.createElement('small')
@@ -287,7 +314,8 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const offer = subscriptionOffers.find(p => p.id === props.selected)
   const selectedStatus = subscriptionSaleStatus(props.checkoutEnabled, Boolean(offer?.enabled))
   one('.bag [data-buy]').textContent = selectedStatus || '立即购买'
-  one('.lnav [data-buy]').textContent = selectedStatus || '购买'
+  const selectedName = tiers.find(tier => tier.id === props.selected)?.name
+  one('.lnav [data-buy]').textContent = selectedStatus || (props.partner || !selectedName ? '购买' : '购买 ' + selectedName + ' →')
   const covered = subscriptionOffers.filter(p => p.supports_warranty !== false)
   const hasCoverage = Boolean(chat && covered.length)
   const selectedCovered = Boolean(offer && offer.supports_warranty !== false)
@@ -318,20 +346,33 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   }
   one('.chiclet[data-jump=codex] small').textContent = credits && sms ? '点数 · 接码' : credits ? '点数' : '接码'
   const rows = creditTile.querySelector('.rows')!
-  const creditRows = document.createDocumentFragment()
-  for (const plan of credits?.offers ?? []) {
-    const li = document.createElement('li'), label = document.createElement('span'), amount = document.createElement('b')
-    label.textContent = plan.name
-    amount.textContent = plan.enabled ? money(plan.price_cents) : '暂停售卖'
-    li.append(label, amount); creditRows.append(li)
-  }
-  rows.replaceChildren(creditRows)
   const muse = available('muse')
   const musePrice = one('#muse .fine')
-  if (!muse.length) musePrice.textContent = '暂停售卖'
-  else if (!props.partner) musePrice.textContent = money(muse[0].price_cents) + (muse.length > 1 ? ' 起' : '')
-  else musePrice.textContent = money(muse[0].price_cents) + ' 起。' + muse.map(p => p.name.replace(/^Muse\s*/i,'').split(' · ')[0] + ' ' + money(p.price_cents)).join('，') + '。'
-  if (props.partner) {
+  if (!props.partner) {
+    for (const [target, plans] of [[rows, available('codex-credits')], [musePrice, muse]] as const) {
+      if (!plans.length) {
+        target.textContent = '暂停售卖'
+        continue
+      }
+      const amount = document.createElement('strong')
+      amount.textContent = money(plans[0].price_cents)
+      target.replaceChildren(amount)
+      if (plans.length > 1) {
+        const from = document.createElement('small')
+        from.textContent = '起'
+        target.append(from)
+      }
+    }
+  } else {
+    const creditRows = document.createDocumentFragment()
+    for (const plan of credits?.offers ?? []) {
+      const li = document.createElement('li'), label = document.createElement('span'), amount = document.createElement('b')
+      label.textContent = plan.name
+      amount.textContent = plan.enabled ? money(plan.price_cents) : '暂停售卖'
+      li.append(label, amount); creditRows.append(li)
+    }
+    rows.replaceChildren(creditRows)
+    musePrice.textContent = muse.length ? money(muse[0].price_cents) + ' 起。' + muse.map(p => p.name.replace(/^Muse\s*/i,'').split(' · ')[0] + ' ' + money(p.price_cents)).join('，') + '。' : '暂停售卖'
     const gemini = product('gemini')
     one('#gemini').hidden = !gemini
     if (gemini) {
@@ -359,7 +400,7 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    const homeStyles = latest.current.props.partner ? [] : [simpleCss, serviceCss]
+    const homeStyles = latest.current.props.partner ? [] : [simpleCss, serviceCss, productCss, subscriptionCss]
     style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss, ...homeStyles].join('\n')
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'

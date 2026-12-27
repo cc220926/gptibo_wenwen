@@ -510,6 +510,45 @@ for (const [shop, locale, width] of [[mainShop, 'zh-CN', 1200], [mainShop, 'en',
     })
 }
 
+check('Main product cards open matching details and return to the catalog', mainShop, async page => {
+  const grid = page.locator('#more-products')
+  const hero = page.locator('.shop-product .detail-hero:visible')
+  await grid.waitFor()
+  assert.equal(await grid.locator('.catalog-item:visible').count(), 6)
+  await grid.locator('[data-store-contact]').click()
+  const support = page.locator('.support-contacts-dialog')
+  await support.waitFor()
+  await page.keyboard.press('Escape')
+  await support.waitFor({ state: 'hidden' })
+  for (const [path, title] of [
+    ['#info-gpt-plus', 'ChatGPT Plus 成品号'], ['#info-codex-sms', 'Codex 接码'],
+    ['#info-claude-api', 'Claude API'], ['#info-gemini-pro', 'Gemini Pro'],
+    ['/product/codex-credits', 'Codex 点数'], ['/product/muse', 'MuseAI'],
+  ]) {
+    const info = path.startsWith('#')
+    // The entire card opens details, including the space around the price.
+    await grid.locator('.catalog-item:has(h3 a[href$="' + path + '"])').click()
+    await hero.waitFor()
+    assert.ok((await hero.locator('h1').innerText()).includes(title))
+    assert.ok(await hero.locator('.detail-offer .detail-primary').isVisible())
+    assert.ok(await hero.evaluate(el => el.getBoundingClientRect().top < innerHeight))
+    if (info) {
+      assert.equal(await page.locator('.purchase-workspace,.service-summary-buy,.mobile-purchase-bar').count(), 0)
+      await hero.locator('.info-more').click()
+    } else await page.locator('#shop-nav').getByText('全部商品').click()
+    await grid.waitFor()
+    await page.waitForFunction(() => {
+      const card = document.querySelector('#storefront-design')?.shadowRoot?.querySelector('#more-products .catalog-item')
+      return card && card.getBoundingClientRect().bottom <= innerHeight && card.getBoundingClientRect().top > 0
+    })
+  }
+})
+
+check('Assisted detail links respect a hidden catalog entry', { ...mainShop, hiddenProductIds: ['custom-gpt'], route: '/#info-gpt-plus' }, async page => {
+  await page.locator('.empty-orders h1').filter({ hasText: '已下架' }).waitFor()
+  assert.equal(await page.locator('.service-info, .purchase-workspace, .mobile-purchase-bar').count(), 0)
+})
+
 for (const [id, locale] of [['gpt-plus', 'zh-CN'], ['custom-gpt', 'en'], ['codex-sms', 'en'], ['custom-sms', 'zh-CN']]) {
   check('Old bookmark cannot reopen local checkout ' + id, { ...mainShop, locale, route: '/product/' + id }, async page => {
     await page.setViewportSize({ width: 390, height: 844 })

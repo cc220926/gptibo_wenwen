@@ -143,43 +143,44 @@
 </section>
 
 <section class="catalog" id="more-products" tabindex="-1" aria-label="全部商品">
+  <h2>其他商品</h2>
   <div class="catalog-grid">
     <article class="catalog-item tile-wide">
-      <h3 data-brand="chatgpt">ChatGPT Plus 成品号</h3>
-      <p>含 1 个月 Plus 订阅，联系客服人工发货。</p>
-      <div class="catalog-price"><strong data-account-price></strong><a href="/help/recharge-or-account">与代充的区别</a></div>
+      <h3><a data-brand="chatgpt" href="#info-gpt-plus">ChatGPT Plus 成品号</a></h3>
+      <div class="catalog-price"><strong data-account-price></strong></div>
+      <p>含 1 个月 Plus，人工发货</p>
       <button type="button" data-action="account-support" aria-haspopup="dialog">联系客服</button>
     </article>
     <div id="codex">
       <article class="catalog-item codex-item">
-        <h3 data-brand="codex">Codex 点数</h3>
-        <p>一次性点数包，付款后需提交完整 Session。</p>
-        <ul class="catalog-price rows"></ul>
-        <a href="#/" data-action="product/codex-credits">购买点数</a>
+        <h3><a data-brand="codex" data-action="product/codex-credits">Codex 点数</a></h3>
+        <div class="catalog-price rows"></div>
+        <p>一次性点数包，直充到账</p>
+        <span class="catalog-action" aria-hidden="true">选购点数</span>
       </article>
       <article class="catalog-item codex-item">
-        <h3 data-brand="codex">Codex 接码</h3>
-        <p>美国短信接码，价格、交付和售后以外站为准。</p>
+        <h3><a data-brand="codex" href="#info-codex-sms">Codex 接码</a></h3>
         <div class="catalog-price">本站缺货</div>
+        <p>美国短信接码，外站提供</p>
         <a data-sms-shortcut rel="noopener noreferrer" target="_blank">前往外站购买</a>
       </article>
     </div>
     <article class="catalog-item" id="claude">
-      <h3 data-brand="claude">Claude API</h3>
-      <p>按需使用，请与客服确认接入方式。</p>
-      <div class="catalog-price">价格请咨询客服</div>
+      <h3><a data-brand="claude" href="#info-claude-api">Claude API</a></h3>
+      <div class="catalog-price">按需询价</div>
+      <p>确认模型、用量和接入方式</p>
       <button type="button" data-claude data-copy-wx>联系客服</button>
     </article>
     <article class="catalog-item" id="muse">
-      <h3 data-brand="muse">MuseAI</h3>
-      <p>成品账号，付款后自动交付。</p>
-      <div class="catalog-price"><strong class="fine"></strong><a href="#/" data-action="product/muse">查看规格</a></div>
-      <a href="#/" data-action="product/muse">选购账号</a>
+      <h3><a data-brand="muse" data-action="product/muse">MuseAI</a></h3>
+      <div class="catalog-price fine"></div>
+      <p>独立账号，付款后自动交付</p>
+      <span class="catalog-action" aria-hidden="true">查看规格</span>
     </article>
     <article class="catalog-item" id="gemini">
-      <h3 data-brand="gemini">Gemini Pro</h3>
-      <p>由客服人工办理。请先在微信确认需求，再付款。</p>
-      <div class="catalog-price"><strong>¥170</strong> / 月 或 <strong>¥1,700</strong> / 年</div>
+      <h3><a data-brand="gemini" href="#info-gemini-pro">Gemini Pro</a></h3>
+      <div class="catalog-price"><strong>¥170</strong><small>/ 月</small></div>
+      <p>年付 ¥1,700，客服办理</p>
       <button type="button" data-copy-wx>复制客服微信</button>
     </article>
   </div>
