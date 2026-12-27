@@ -147,17 +147,17 @@ export const publicArticles: readonly PublicArticle[] = [
     ],
   },
   {
-    slug: 'open-plus-in-china', category: 'buying', title: '在中国大陆能用 ChatGPT Plus 吗？用支付宝付款有区别吗？',
+    slug: 'open-plus-in-china', category: 'buying', title: 'ChatGPT Plus 和 Pro 代充能用支付宝付款吗？',
     updated: '2026-12-27',
-    keywords: '国内开通 国内怎么开通 国内订阅 大陆购买 支持地区 没有信用卡 海外信用卡 支付宝付款 地区限制',
-    answer: '中国大陆目前不在 OpenAI 公布的支持地区名单内。如果你打算在中国大陆使用 ChatGPT Plus，请先别下单。用支付宝付款也不会改变服务的地区限制。',
+    keywords: '支付宝支付 人民币 没有信用卡 海外信用卡 扫码付款 手机支付 付款二维码 复制金额 支付宝已扣款 新开 续费',
+    answer: '可以。在本站开通或续费 ChatGPT Plus、Pro，都能用支付宝付款，按人民币结算，不需要海外信用卡。',
     sections: [
-      { title: '账号是在境外注册的，回国后还能用吗？', paragraphs: ['要看你实际在哪里使用服务。即使账号是在支持地区注册的，或已经订了 Plus，从不支持的地区访问也可能导致账号被封锁或暂停。下单前请查阅下方的官方名单。'] },
-      { title: '没有海外信用卡，怎么确认能不能付款？', paragraphs: ['如果你在支持地区使用 ChatGPT，可以看看本站结账页有没有支付宝选项。通过 ChatGPT 官网或手机应用商店订阅，请以对应平台列出的付款方式为准。'] },
-      { title: '已经付过款怎么办？', paragraphs: ['本站订单请回到「我的订单」查看进度。遇到地区限制，先暂停操作，从原订单联系客服核查，不要重复付款。'] },
+      { title: '手机上怎么付？还需要另一台设备扫码吗？', paragraphs: ['不用。手机下单时，点付款页上的「在手机支付宝中打开」或「打开支付宝付款」。如果看到的是「前往支付」，点进去就能打开收银台。用电脑下单时，打开手机支付宝的「扫一扫」，扫电脑上的付款码即可。'] },
+      { title: '支付宝让我输入金额，该填多少？', paragraphs: ['按这笔订单的应付金额填写，角、分也要一致。付款页有「复制金额」按钮的话，可以直接复制。请在倒计时结束前付清，金额不符或超时都可能导致订单无法自动确认。'] },
+      { title: '支付宝已经扣款，还要再付一次吗？', paragraphs: ['不用。回到原订单，点「已付款，核对结果」或「刷新进度」。如果仍显示「待付款」，请保留支付宝付款记录和订单号，联系本站客服核对。'] },
     ],
-    nextHelp: 'payment-declined',
-    sources: [supportedRegionsSource],
+    nextHelp: 'after-payment',
+    related: '/product/chatgpt',
   },
   {
     slug: 'plus-vs-pro', category: 'buying', title: 'ChatGPT Plus 和 Pro 有什么区别，该怎么选？',
@@ -475,11 +475,11 @@ export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'seller-check', category: 'buying', title: '选择 ChatGPT 代充服务前，要向商家确认哪些信息？',
     updated: '2026-12-27',
-    keywords: '代充靠谱吗 选平台 代充商家 报价单 凭证 收款方 售后保障 原号续费',
+    keywords: '代充靠谱吗 选平台 代充商家 报价单 凭证 收款方 售后保障 原号续费 支持地区 地区限制 中国大陆 国内开通 支付宝',
     answer: '先查实际使用地点是否在 OpenAI 支持地区内。再问清会员开在哪个账号、谁收款、出了问题找谁。商家答复和商品页对不上时，先别付款。',
     nextHelp: 'order-recovery',
     sections: [
-      { title: '先看账号和使用地区', paragraphs: ['所在地不在下方官方名单内，请暂停购买。想保留原来的对话，先确认商家提供的是原号充值。商家给你另一个账号，或邀请你加入工作区，都不代表原账号已经续费。'] },
+      { title: '先看账号和使用地区', paragraphs: ['想保留原来的对话，先确认商家提供的是原号充值。商家给你另一个账号，或邀请你加入工作区，都不代表原账号已经续费。', purchaseGuidance.region] },
       {
         title: '付款前，向商家问清这四件事',
         paragraphs: ['可以把下面的问题发给商家，保留对方的答复和当时的商品说明。'],

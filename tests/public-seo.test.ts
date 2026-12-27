@@ -508,11 +508,16 @@ test('public buying guidance distinguishes payment, fulfilment, warranty, locati
     assert.ok(/支持质保.{0,30}Plus \/ Pro/.test(page), 'Warranty is limited to eligible personal subscription plans')
     assert.ok(page.includes('充值成功') && page.includes('30 天') && page.includes('封号'))
   }
-  const domesticGuide = await read('/help/open-plus-in-china')
-  assert.match(articleCopy(domesticGuide), /中国大陆目前不在 OpenAI 公布的支持地区名单内/)
-  assert.match(articleCopy(domesticGuide), /支付宝付款[^。]+不会改变[^。]+地区限制/)
-  assert.ok(domesticGuide.includes(regions.href))
-  assert.ok(domesticGuide.includes('datetime="2026-12-27"'))
+  const alipayGuide = await read('/help/open-plus-in-china')
+  assert.match(alipayGuide, /class="help-article-answer">可以。[^<]*支付宝付款[^<]*人民币[^<]*不需要海外信用卡/)
+  assert.match(articleCopy(alipayGuide), /已付款，核对结果/)
+  assert.ok(alipayGuide.includes('href="/help/after-payment"'))
+  assert.ok(alipayGuide.includes('href="/product/chatgpt"'))
+  assert.ok(alipayGuide.includes('datetime="2026-12-27"'))
+  const sellerGuide = await read('/help/seller-check')
+  assert.match(articleCopy(sellerGuide), /付款方式不会改变 ChatGPT 的地区限制/)
+  assert.match(articleCopy(sellerGuide), /中国大陆目前未列入 OpenAI 的支持地区/)
+  assert.ok(sellerGuide.includes(regions.href))
   assert.match(articleCopy(credentials), /禁止共享登录凭据/)
   const terms = publicArticles.find(a => a.slug === 'account-credentials')?.sources?.find(source => {
     const url = new URL(source.href)
@@ -788,7 +793,8 @@ test('help search finds buying, order and billing questions and the search snipp
     ['邮箱找回订单', 'order-recovery', '验证并查看订单'],
     ['72小时', 'renewal-before-expiry', '北京时间'],
     ['取消保存', 'save-session', '30 天'],
-    ['支付宝 地区限制', 'open-plus-in-china', '中国大陆'],
+    ['支付宝 海外信用卡', 'open-plus-in-china', '复制金额'],
+    ['支付宝 地区限制', 'seller-check', '中国大陆'],
     ['提交待确认', 'retry-original-order', '核对原提交'],
   ]
   for (const [query, slug, detail] of queries) {
