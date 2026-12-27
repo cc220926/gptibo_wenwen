@@ -201,6 +201,82 @@ check('Mobile home opens navigation, comparison, and the selected plan', { partn
   await page.locator('#opts input[value="pro-25x"]:checked').waitFor({ state: 'attached' })
 })
 
+check('Mobile checkout shares one stalled verification download and recovers when it arrives late',
+  { partner: false, route: '/product/chatgpt#plan-plus' }, async page => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    await page.clock.install()
+    const config = Promise.withResolvers()
+    await page.route('**/api/orders/verification', async route => {
+      await config.promise
+      await route.fulfill({ json: { enabled: true, siteKey: 'fixture-public-key' } })
+    })
+    const sdk = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+    const scripts = page.locator('script[src="' + sdk + '"]')
+    const download = Promise.withResolvers()
+    let requests = 0
+    await page.route(sdk, async route => {
+      requests++
+      await download.promise
+      await route.fulfill({
+        contentType: 'text/javascript',
+        body: `
+          window.scriptRuns = (window.scriptRuns ?? 0) + 1;
+          window.turnstile = {
+            render(_, options) {
+              window.renders = (window.renders ?? 0) + 1;
+              options.callback('late-download');
+              return 'fixture';
+            },
+            remove() {},
+          };`,
+      })
+    })
+    const buy = page.locator('#detail .lnav [data-buy]')
+    const widget = page.getByRole('group', { name: '安全验证' })
+    const retry = widget.getByRole('button', { name: '重新验证' })
+    const reload = widget.getByRole('button', { name: '刷新页面' })
+    const pay = page.getByRole('button', { name: '继续付款' })
+    try {
+      const configStarted = page.waitForRequest('**/api/orders/verification')
+      const started = page.waitForRequest(sdk)
+      await buy.click()
+      await configStarted
+      await page.clock.fastForward(5000)
+      config.resolve()
+      await started
+      const firstScript = await scripts.elementHandle()
+      // Waiting for config and SDK counts towards one eight-second hint.
+      await page.clock.fastForward(3000)
+      await widget.getByText(/加载较慢/).waitFor()
+      assert.ok(await retry.isHidden())
+      assert.ok(await reload.isHidden())
+      await page.clock.fastForward(5000)
+      assert.ok(await reload.isHidden())
+      // Closing a dialog cannot cancel a browser's pending script execution.
+      await page.getByRole('button', { name: '关闭下单窗口' }).click()
+      await widget.waitFor({ state: 'hidden' })
+      await buy.click()
+      await widget.waitFor()
+      await page.getByRole('combobox', { name: /下单邮箱/ }).fill('checkout-fixture@qq.com')
+      await page.getByText('我已确认套餐、金额及下单须知。', { exact: true }).click()
+      await page.clock.fastForward(7000)
+      await reload.waitFor()
+      assert.ok(await firstScript.evaluate(node => node.isConnected))
+      assert.equal(await scripts.count(), 1)
+      assert.ok(await retry.isHidden())
+      assert.ok(await pay.isDisabled())
+      assert.match(await widget.innerText(), /重新填写/)
+    } finally {
+      config.resolve()
+      download.resolve()
+    }
+    await widget.getByText(/验证已通过/).waitFor()
+    assert.ok(await pay.isEnabled())
+    assert.ok(await reload.isHidden())
+    assert.equal(requests, 1)
+    assert.deepEqual(await page.evaluate(() => [window.scriptRuns, window.renders]), [1, 1])
+  })
+
 check('Mobile ChatGPT checkout explains a slow or failed verification and keeps payment gated through retries',
   { partner: false, route: '/product/chatgpt#plan-plus' }, async page => {
     await page.setViewportSize({ width: 393, height: 852 })
@@ -214,10 +290,21 @@ check('Mobile ChatGPT checkout explains a slow or failed verification and keeps 
       return route.fulfill({
         contentType: 'text/javascript',
         body: `window.testChallenges = []; window.turnstile = {
-          render(_, options) {
-            return String(window.testChallenges.push({ options }));
+          render(container, options) {
+            const index = window.testChallenges.length;
+            const element = document.createElement('div');
+            element.style.height = '65px';
+            element.dataset.testChallenge = String(index);
+            element.textContent = 'Fixture verification';
+            container.append(element);
+            window.testChallenges.push({ options, element });
+            return String(index + 1);
           },
-          remove(id) { window.testChallenges[Number(id) - 1].removed = true; },
+          remove(id) {
+            const attempt = window.testChallenges[Number(id) - 1];
+            attempt.element.remove();
+            attempt.removed = true;
+          },
         };`,
       })
     })
@@ -231,6 +318,7 @@ check('Mobile ChatGPT checkout explains a slow or failed verification and keeps 
     const pay = form.getByRole('button', { name: '继续付款' })
     const retry = widget.getByRole('button', { name: '重新验证' })
     const slowHint = widget.getByText(/等待时间较长/)
+    const interactiveHint = widget.getByText(/请勾选.*真人/)
     const email = form.getByRole('combobox', { name: /下单邮箱/ })
     const address = 'checkout-fixture@qq.com'
     const terms = form.getByRole('checkbox', { name: /确认套餐/ })
@@ -238,6 +326,21 @@ check('Mobile ChatGPT checkout explains a slow or failed verification and keeps 
     const challenge = (index, callback, value) => page.evaluate(({ index, callback, value }) => {
       window.testChallenges[index].options[callback](value)
     }, { index, callback, value })
+    const expectTerminalAttempt = async (index, callback, message) => {
+      const frame = widget.locator(`[data-test-challenge="${index}"]`)
+      assert.ok(await frame.isVisible())
+      await challenge(index, callback)
+      const alert = widget.getByRole('alert').filter({ hasText: message })
+      await alert.waitFor()
+      await frame.waitFor({ state: 'hidden' })
+      await challenge(index, 'callback', 'late-terminal-challenge')
+      await page.clock.runFor(32)
+      assert.ok(await pay.isDisabled())
+      assert.ok(await alert.isVisible())
+      assert.equal(await page.evaluate(() => window.testChallenges.length), index + 1)
+      await retry.click()
+      await waitForAttempt(index + 2)
+    }
 
     await widget.waitFor()
     assert.ok((await widget.boundingBox()).y < (await pay.boundingBox()).y)
@@ -249,6 +352,10 @@ check('Mobile ChatGPT checkout explains a slow or failed verification and keeps 
     assert.ok(await pay.isDisabled())
     await retry.click()
     await waitForAttempt(1)
+    assert.deepEqual(await page.evaluate(() => {
+      const { options } = window.testChallenges[0]
+      return [options['refresh-expired'], options['refresh-timeout']]
+    }), ['never', 'never'])
 
     await page.clock.fastForward(8000)
     await slowHint.waitFor()
@@ -258,7 +365,7 @@ check('Mobile ChatGPT checkout explains a slow or failed verification and keeps 
     assert.ok(await page.evaluate(() => window.testChallenges[0].removed))
     await challenge(0, 'callback', 'stale-challenge')
     await challenge(1, 'before-interactive-callback')
-    await widget.getByText(/请勾选.*真人/).waitFor()
+    await interactiveHint.waitFor()
     assert.ok(await pay.isDisabled())
 
     await challenge(1, 'error-callback', '300010')
@@ -268,13 +375,45 @@ check('Mobile ChatGPT checkout explains a slow or failed verification and keeps 
     assert.equal(await email.inputValue(), address)
     assert.ok(await terms.isChecked())
 
+    await challenge(2, 'before-interactive-callback')
+    await interactiveHint.waitFor()
+    await expectTerminalAttempt(2, 'timeout-callback', /超时.*重新验证/)
+
+    await challenge(3, 'before-interactive-callback')
+    await interactiveHint.waitFor()
+    await page.clock.fastForward(8000)
+    await retry.waitFor()
+    assert.ok(await interactiveHint.isVisible())
+    assert.ok(await retry.isEnabled())
+    assert.ok(await pay.isDisabled())
+    await retry.click()
+    await waitForAttempt(5)
+    await challenge(3, 'callback', 'stale-interactive-challenge')
+    await challenge(4, 'before-interactive-callback')
+    await interactiveHint.waitFor()
+    assert.ok(await pay.isDisabled())
+    await challenge(4, 'after-interactive-callback')
+    await interactiveHint.waitFor({ state: 'hidden' })
     await page.clock.fastForward(8000)
     await slowHint.waitFor()
-    await challenge(2, 'callback', 'current-challenge')
+    await challenge(4, 'callback', 'current-challenge')
     await form.locator('button[type="submit"]:enabled').waitFor()
     await slowHint.waitFor({ state: 'hidden' })
+
+    await expectTerminalAttempt(4, 'expired-callback', /过期.*重新验证/)
+    await challenge(5, 'callback', 'fresh-challenge-after-expiry')
+    await form.locator('button[type="submit"]:enabled').waitFor()
     assert.equal(scriptRequests, 2, 'a failed script is fetched again and then reused')
     assert.equal(submissions, 0)
+    // Inspect the actual submission after expiry without creating an order.
+    const submitted = page.waitForRequest(request =>
+      request.method() === 'POST' && new URL(request.url()).pathname === '/api/orders')
+    await page.route('**/api/orders', route => route.fulfill({ status: 409, json: { error: 'Fixture complete' } }))
+    await pay.click()
+    const payload = (await submitted).postDataJSON()
+    assert.equal(payload.turnstileToken, 'fresh-challenge-after-expiry')
+    assert.equal(payload.email, address)
+    assert.equal(submissions, 1)
   })
 
 check('English partner deck follows added and removed offers', { locale: 'en', plans: [tiers[0]] },

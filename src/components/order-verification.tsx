@@ -9,15 +9,17 @@ type Turnstile = {
 }
 declare global { interface Window { turnstile?: Turnstile } }
 
-function fetchTurnstileScript() {
-  const controller = new AbortController()
-  const promise = new Promise<Turnstile>((resolve, reject) => {
+// Removing an in-flight script cannot prevent its execution. Share the download
+// and its original deadline across retries, dialog remounts and other widgets.
+let pendingScript: { ready: Promise<Turnstile>; startedAt: number } | undefined
+function loadTurnstileScript() {
+  if (pendingScript) return pendingScript
+  const ready = new Promise<Turnstile>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
     script.async = true
     function finish(client?: Turnstile) {
-      clearTimeout(timer)
-      controller.signal.removeEventListener('abort', fail)
+      pendingScript = undefined
       script.onload = script.onerror = null
       if (client) resolve(client)
       else {
@@ -25,39 +27,19 @@ function fetchTurnstileScript() {
         reject(new Error('verification unavailable'))
       }
     }
-    const fail = () => finish()
-    const timer = setTimeout(fail, 15000)
     script.onload = () => finish(window.turnstile)
-    script.onerror = fail
-    controller.signal.addEventListener('abort', fail, { once: true })
+    script.onerror = () => finish()
     document.head.appendChild(script)
   })
-  return { promise, controller, consumers: 0 }
+  pendingScript = { ready, startedAt: Date.now() }
+  return pendingScript
 }
 
-let pendingScript: ReturnType<typeof fetchTurnstileScript> | undefined
-async function loadTurnstile(signal: AbortSignal) {
-  if (window.turnstile) return window.turnstile
-  const load = pendingScript ??= fetchTurnstileScript()
-  load.consumers++
-  const release = () => {
-    if (--load.consumers === 0 && pendingScript === load) {
-      pendingScript = undefined
-      load.controller.abort()
-    }
-  }
-  signal.addEventListener('abort', release, { once: true })
-  try { return await load.promise }
-  finally {
-    if (pendingScript === load) pendingScript = undefined
-    signal.removeEventListener('abort', release)
-    if (!signal.aborted) release()
-  }
-}
-
-type Phase = 'loading' | 'verifying' | 'interactive' | 'passed' | 'expired' | 'error'
+type Phase = 'loading' | 'downloading' | 'stalled' | 'verifying' | 'interactive' | 'passed' | 'expired' | 'error'
 const verificationHelp: Record<Phase, string> = {
   loading: '正在加载安全验证…',
+  downloading: '正在加载安全验证…',
+  stalled: '验证加载超时。可继续等候，或刷新页面重试。刷新后需重新填写表单。',
   verifying: '正在验证，请稍候。',
   interactive: '请勾选「请验证您是真人」后继续。',
   passed: '验证已通过，可以继续。',
@@ -65,6 +47,13 @@ const verificationHelp: Record<Phase, string> = {
   error: '验证未通过，请点「重新验证」。若仍失败，可以换网络或浏览器再试。',
 }
 const slowVerificationMs = 8000
+const scriptTimeoutMs = 15000
+
+function slowHelp(phase: Phase) {
+  if (phase === 'downloading') return '验证服务加载较慢，请稍候。超时后可刷新页面重试。'
+  if (phase === 'interactive') return '请勾选「请验证您是真人」。若无法勾选或没有反应，请点「重新验证」。'
+  return '验证等待时间较长。可以继续等候，或点「重新验证」再试。'
+}
 
 // Read public configuration at checkout time so API enforcement and widget keys agree.
 export function OrderVerification({ onChange, action = "order_create", label = "安全验证" }: { action?: string; label?: string; onChange: (value: { ready: boolean; token: string }) => void }) {
@@ -84,12 +73,19 @@ export function OrderVerification({ onChange, action = "order_create", label = "
       if (!abort.signal.aborted) setSlow(true)
     }, slowVerificationMs)
     let wait = startWait()
+    let downloadTimeout: number | undefined
     const update = (phase: Phase, message?: string) => {
       if (abort.signal.aborted || currentPhase === 'error' || currentPhase === 'expired') return false
-      if (phase !== 'verifying') {
+      clearTimeout(downloadTimeout)
+      // Config, SDK and initial verification share a wait. User interaction
+      // and the check after it each get their own chance to complete.
+      const continuesWait = phase === 'downloading' ||
+        (phase === 'verifying' && (currentPhase === 'loading' || currentPhase === 'downloading'))
+      if (!continuesWait) {
         clearTimeout(wait)
         setSlow(false)
-      } else if (currentPhase === 'interactive') wait = startWait()
+        if (phase === 'interactive' || phase === 'verifying') wait = startWait()
+      }
       currentPhase = phase
       setStatus({ phase, message })
       return true
@@ -107,12 +103,19 @@ export function OrderVerification({ onChange, action = "order_create", label = "
         return
       }
       if (config.enabled !== true || !config.siteKey) throw new Error('missing site key')
-      client = await loadTurnstile(abort.signal)
+      client = window.turnstile
+      if (!client) {
+        const download = loadTurnstileScript()
+        update('downloading')
+        const remaining = download.startedAt + scriptTimeoutMs - Date.now()
+        downloadTimeout = window.setTimeout(() => update('stalled'), Math.max(0, remaining))
+        client = await download.ready
+      }
       if (abort.signal.aborted || !container.current) return
       update('verifying')
       widget = client.render(container.current, {
         sitekey: config.siteKey, action, theme: 'auto', size: container.current.clientWidth < 300 ? 'compact' : 'flexible', language: 'zh-cn',
-        'response-field': false, retry: 'never', 'refresh-expired': 'manual', 'refresh-timeout': 'manual',
+        'response-field': false, retry: 'never', 'refresh-expired': 'never', 'refresh-timeout': 'never',
         'before-interactive-callback': () => { if (currentPhase === 'verifying') update('interactive') },
         'after-interactive-callback': () => { if (currentPhase === 'interactive') update('verifying') },
         callback: (token: string) => { if (update('passed')) onChange({ ready: true, token }) },
@@ -125,6 +128,7 @@ export function OrderVerification({ onChange, action = "order_create", label = "
     return () => {
       abort.abort()
       clearTimeout(wait)
+      clearTimeout(downloadTimeout)
       if (widget !== undefined) client?.remove(widget)
     }
   }, [retry, onChange, action])
@@ -137,15 +141,17 @@ export function OrderVerification({ onChange, action = "order_create", label = "
   }
   const { phase, message } = status
   const failed = phase === 'error' || phase === 'expired'
+  const canRetry = failed || (slow && phase !== 'downloading')
+  const stalled = phase === 'stalled'
   return <div className="order-verification" hidden={!enabled} role="group" aria-label={label}>
     <div className="order-verification-heading">
       <span>{label}</span>
-      {(slow || failed) && <button className="order-verification-retry" type="button" onClick={retryVerification}><RotateCw size={14} aria-hidden="true" />重新验证</button>}
+      {(canRetry || stalled) && <button className="order-verification-retry" type="button" onClick={stalled ? () => window.location.reload() : retryVerification}><RotateCw size={14} aria-hidden="true" />{stalled ? '刷新页面' : '重新验证'}</button>}
     </div>
-    <p className="order-verification-status" data-error={failed || undefined} role={failed ? 'alert' : 'status'}>
-      {slow ? '验证等待时间较长。可以继续等候，或点「重新验证」再试。' : message ?? verificationHelp[phase]}
+    <p className="order-verification-status" data-error={failed || stalled || undefined} role={failed || stalled ? 'alert' : 'status'}>
+      {slow ? slowHelp(phase) : message ?? verificationHelp[phase]}
     </p>
-    <div className="order-verification-body" data-phase={phase}>
+    <div className="order-verification-body" data-phase={phase} hidden={failed}>
       <div className="order-verification-widget" ref={container} />
     </div>
   </div>
