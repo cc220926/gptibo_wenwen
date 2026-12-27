@@ -309,7 +309,7 @@ export const publicArticles: readonly PublicArticle[] = [
         ['从开头的 ', { code: '{' }, ' 到结尾的 ', { code: '}' }, ' 之间有内容，也只能说明它不是空对象，不能据此判断 Session 是否有效。'],
       ] },
       { title: '能登录 ChatGPT，订单为什么还提示失效？', paragraphs: ['浏览器当前的登录状态和上次提交的 Session 可能不同。即使现在能打开 ChatGPT，上次的 Session 也可能已经过期。可以先核对浏览器里登录的是哪个账号。'] },
-      { title: '什么时候需要客服帮忙？', paragraphs: ['如果「提交待确认」一直没变，或页面提示资料失效却没有重试入口，请从原订单联系客服。附上订单号和提示原文，截图时把 Session 完整遮住。'] },
+      { title: '什么时候需要客服帮忙？', paragraphs: ['如果「提交待确认」一直没变，或页面提示资料失效却没有重试入口，请在原订单点「联系客服」，提供订单号和页面上的提示原文。'] },
     ],
     nextHelp: 'account-credentials',
     sources: [termsSource],
