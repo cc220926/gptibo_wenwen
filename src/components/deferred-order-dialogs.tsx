@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { preloadVerification } from '@/lib/checkout-preload'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import type { StorefrontOrderDialogsProps } from './storefront-order-dialogs'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
@@ -18,14 +19,35 @@ function LoadingDialog({ purchase, recovery, failed = false }: StorefrontOrderDi
   </Dialog>
 }
 
-const OrderDialogs = lazy(() => import('./storefront-order-dialogs')
-  .catch(() => ({ default: (props: StorefrontOrderDialogsProps) => <LoadingDialog {...props} failed /> })))
+// Share the full import result, including stylesheet failures. Repeating a
+// failed dynamic import can skip its CSS dependencies in the production build.
+const importDialogs = () => import('./storefront-order-dialogs')
+  .catch(() => ({ default: (props: StorefrontOrderDialogsProps) => <LoadingDialog {...props} failed /> }))
+let dialogs: ReturnType<typeof importDialogs> | undefined
+const loadDialogs = () => dialogs ??= importDialogs()
+const OrderDialogs = lazy(loadDialogs)
 
-export function DeferredOrderDialogs(props: StorefrontOrderDialogsProps) {
+export function DeferredOrderDialogs({ preload, ...props }: StorefrontOrderDialogsProps & { preload: boolean }) {
   const open = props.purchase.open || props.recovery.open
   const [requested, setRequested] = useState(open)
+  const [Loaded, setLoaded] = useState<typeof import('./storefront-order-dialogs').default>()
+  useEffect(() => {
+    if (!preload || requested || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
+    const controller = new AbortController()
+    // Give product rendering priority and skip short visits. Loading the module
+    // early avoids suspending on the first click without mounting any dialogs.
+    const timer = window.setTimeout(() => {
+      if (document.hidden) return
+      void preloadVerification(controller.signal).catch(() => {}) // The live check can retry.
+      void loadDialogs().then(module => {
+        if (!controller.signal.aborted) setLoaded(() => module.default)
+      })
+    }, 250)
+    return () => { controller.abort(); clearTimeout(timer) }
+  }, [preload, requested])
   // Keep the loaded dialogs mounted for their existing closing transitions and steps.
   if (open && !requested) setRequested(true)
   if (!requested) return null
+  if (Loaded) return <Loaded {...props} />
   return <Suspense fallback={<LoadingDialog {...props} />}><OrderDialogs {...props} /></Suspense>
 }

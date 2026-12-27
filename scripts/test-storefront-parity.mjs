@@ -202,6 +202,114 @@ check('Mobile home opens navigation, comparison, and the selected plan', { partn
   await page.locator('#opts input[value="pro-25x"]:checked').waitFor({ state: 'attached' })
 })
 
+check('Checkout preloads on a purchasable product without starting a challenge before purchase',
+  { partner: false }, async (page, catalog) => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    const configurations = []
+    const scripts = []
+    const chunks = []
+    page.on('request', request => {
+      if (/\/assets\/storefront-order-dialogs-.*\.js$/.test(request.url())) chunks.push(request.url())
+    })
+    await page.route('**/api/orders/verification*', route => {
+      configurations.push(route.request().url())
+      return route.fulfill({ json: { enabled: true, purpose: 'order_create', siteKey: 'fixture-key' } })
+    })
+    await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', route => {
+      scripts.push(route.request().url())
+      return route.fulfill({ contentType: 'text/javascript', body: `
+        window.turnstile = {
+          render(_, options) {
+            window.renderCount = (window.renderCount || 0) + 1
+            options.callback('test-token')
+            return 'fixture'
+          },
+          remove() {},
+        }` })
+    })
+    await page.waitForLoadState('networkidle')
+    assert.equal(configurations.length + scripts.length + chunks.length, 0, 'no checkout preload on home')
+    catalog.plans[0].enabled = 0
+    await page.goto(origin + '/product/chatgpt#plan-plus')
+    const buy = page.locator('#detail .lnav [data-buy]')
+    await page.locator('#detail .lnav [data-buy]:disabled').waitFor()
+    await page.waitForLoadState('networkidle')
+    assert.equal(configurations.length + scripts.length + chunks.length, 0, 'no preload for a paused plan')
+    catalog.plans[0].enabled = 1
+    await page.reload()
+    await page.waitForFunction(() => !!window.turnstile)
+    await page.waitForLoadState('networkidle')
+    assert.equal(chunks.length, 1)
+    assert.equal(configurations.length, 1)
+    assert.equal(new URL(configurations[0]).search, '?preload=1')
+    assert.equal(await page.locator('.purchase-email-form').count(), 0)
+    assert.equal(await page.evaluate(() => window.renderCount ?? 0), 0)
+    await buy.click()
+    await page.getByText(/验证已通过/).waitFor()
+    assert.equal(configurations.length, 2)
+    assert.equal(new URL(configurations[1]).search, '', 'checkout checks the current provider')
+    assert.equal(scripts.length, 1)
+    assert.equal(chunks.length, 1)
+    assert.equal(await page.evaluate(() => window.renderCount), 1)
+  })
+
+check('Checkout reloads the current verification settings after a failed, disabled or stale preload',
+  { partner: false }, async page => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    const active = { enabled: true, siteKey: 'live-fixture' }
+    let config = { enabled: false }
+    let warmups = 0
+    let opens = 0
+    let scripts = 0
+    await page.route('**/api/orders/verification*', route => {
+      if (new URL(route.request().url()).searchParams.has('preload')) {
+        warmups++
+        return config ? route.fulfill({ json: config }) : route.abort()
+      }
+      opens++
+      return route.fulfill({ json: active })
+    })
+    await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', route => {
+      scripts++
+      return route.fulfill({ contentType: 'text/javascript', body: `
+        window.turnstile = {
+          render(_, options) {
+            window.activeSiteKey = options.sitekey
+            options.callback('fresh')
+            return 'fixture'
+          },
+          remove() {},
+        }` })
+    })
+    for (const preset of [{ enabled: false }, null, { enabled: true, siteKey: 'stale-fixture' }]) {
+      config = preset
+      await page.goto(origin + '/product/chatgpt?fixture=' + warmups + '#plan-plus')
+      await page.locator('#detail .lnav [data-buy]:enabled').waitFor()
+      await page.waitForLoadState('networkidle')
+      assert.equal(warmups, opens + 1)
+      if (preset?.siteKey) {
+        await page.waitForFunction(() => !!window.turnstile)
+      } else assert.equal(scripts, opens, 'a disabled or failed prefetch must not contact Cloudflare')
+      await page.locator('#detail .lnav [data-buy]').click()
+      await page.getByText(/验证已通过/).waitFor()
+      assert.equal(await page.evaluate(() => window.activeSiteKey), active.siteKey)
+      assert.equal(opens, warmups)
+      assert.equal(scripts, opens)
+    }
+  })
+
+check('Failed checkout stylesheet preload never opens a partially styled payment form',
+  { partner: false }, async page => {
+    await page.route('**/assets/purchase-flow-*.css', route => route.abort())
+    const failed = page.waitForEvent('requestfailed', req => /purchase-flow-.*\.css/.test(req.url()))
+    await page.goto(origin + '/product/chatgpt#plan-plus')
+    await failed
+    await page.waitForLoadState('networkidle')
+    await page.locator('#detail .lnav [data-buy]').click()
+    await page.getByText('订单窗口暂时无法加载').waitFor()
+    assert.equal(await page.locator('.purchase-email-form').count(), 0)
+  })
+
 check('Mobile checkout shares one stalled verification download and recovers when it arrives late',
   { partner: false, route: '/product/chatgpt#plan-plus' }, async page => {
     await page.setViewportSize({ width: 393, height: 852 })
@@ -445,6 +553,9 @@ check('Mobile ALTCHA checkout retries a failed challenge and submits a fresh pro
     await page.setViewportSize({ width: 393, height: 852 })
     await page.clock.install()
     assert.equal((await page.reload()).headers()['content-security-policy'], csp)
+    await page.waitForFunction(() => !!customElements.get('altcha-widget'))
+    assert.equal(challenges, 0, 'preparing the local widget must not request a challenge')
+    assert.equal(await page.locator('altcha-widget').count(), 0)
     await page.locator('#detail .lnav [data-buy]').click()
     const form = page.locator('.purchase-email-form')
     const widget = form.getByRole('group', { name: '安全验证' })
