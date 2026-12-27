@@ -96,7 +96,8 @@ for (const scenario of [
 
 check('A main-store Plus link never switches to Pro on refresh, even across language changes',
   { partner: false }, async (page, catalog, refresh) => {
-    await page.locator('#home-plans a[href$="#plan-plus"]').click()
+    await page.locator('#home-plans input[value=plus]:checked').waitFor()
+    await page.locator('.studio-action[href$="#plan-plus"]').click()
     await page.locator('#opts input[value=plus]:checked').waitFor()
     catalog.plans[0].enabled = 0
     await refresh()
@@ -203,24 +204,25 @@ const branding = {
   headline: 'AI 订阅与数字工具服务',
   description: '为个人和团队提供 ChatGPT Plus、Pro 及其他数字工具，可随时查看订单进度。',
 }
-check('Main shop keeps the merchant intro above the product navigation across catalog refreshes',
+check('Main shop keeps the merchant intro in the menu across catalog refreshes',
   { partner: false, platformBranding: branding }, async (page, catalog, refresh) => {
-    const heading = page.locator('#home .store-head')
-    async function checkPosition() {
-      assert.equal(await heading.locator('h2').innerText(), branding.headline)
-      assert.equal(await heading.locator('[data-description]').innerText(), branding.description)
-      const rect = await heading.boundingBox()
-      const nav = await page.locator('#home .chiclets').boundingBox()
-      assert.ok(rect.y + rect.height <= nav.y, 'Merchant intro should precede product navigation')
+    async function checkMenu() {
+      await page.locator('#home .chiclets').waitFor()
+      assert.equal(await page.locator('#home .store-head').isVisible(), false)
+      await page.locator('.studio-more').click()
+      const dialog = page.getByRole('dialog', { name: branding.headline })
+      await dialog.getByText(branding.description, { exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
     }
-    await checkPosition()
+    await checkMenu()
     await page.setViewportSize({ width: 390, height: 844 })
-    await checkPosition()
+    await checkMenu()
     for (const plans of [credits, tiers]) {
       catalog.plans = plans
       await refresh()
       await page.locator('#chatgpt').waitFor({ state: plans === tiers ? 'visible' : 'hidden' })
-      await checkPosition()
+      await checkMenu()
     }
   })
 
@@ -230,7 +232,7 @@ async function assertNoExtraSections(page) {
   assert.equal(await page.locator('.home-hero-links, #chatgpt nav[aria-label="套餐与售后"], #chatgpt [data-store-contact]').count(), 0)
 }
 
-check('Mobile shop keeps all four plan shortcuts without the secondary links',
+check('Mobile shop previews all four plans in one card and opens the selected offer',
   { partner: false, announcement: notice, platformBranding: branding }, async page => {
     await page.setViewportSize({ width: 390, height: 844 })
     const plans = page.locator('#home-plans')
@@ -239,13 +241,38 @@ check('Mobile shop keeps all four plan shortcuts without the secondary links',
     const bounds = await plans.boundingBox()
     assert.ok(bounds.y > 0 && bounds.y + bounds.height <= 844)
     await assertNoExtraSections(page)
-    assert.deepEqual(await plans.locator('a:visible').evaluateAll(links => links.map(link => link.pathname + link.hash)),
-      tiers.map(tier => '/product/chatgpt#plan-' + tier.id))
+    const action = page.locator('#chatgpt .studio-action')
+    for (const tier of tiers) {
+      await plans.locator('input[value="' + tier.id + '"]').check()
+      assert.equal(await page.locator('#chatgpt .pass-title').textContent(), tier.name)
+      assert.equal(await action.getAttribute('href'), '/product/chatgpt#plan-' + tier.id)
+      assert.equal(page.url(), origin + '/')
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    await plans.locator('a[href$="#plan-pro-20x"]').click()
+    await plans.locator('input[value=pro-20x]').check()
+    await action.click()
     const selectedPrice = page.locator('#opts .opt:has(input[value="pro-20x"]:checked) .p')
     await selectedPrice.waitFor()
     assert.match(await selectedPrice.innerText(), /¥1,234\s*\/月/)
+  })
+
+check('A paused or removed preview cannot send the user to a different plan',
+  { partner: false }, async (page, catalog, refresh) => {
+    await page.locator('#home-plans input[value=plus]').focus()
+    await page.keyboard.press('ArrowDown')
+    const pro = page.locator('#home-plans input[value=pro-5x]:checked')
+    await pro.waitFor()
+    catalog.plans[1].enabled = 0
+    await refresh()
+    await page.locator('#home-plans input[value=pro-5x]:disabled:checked').waitFor()
+    assert.equal(await page.locator('.studio-action').getAttribute('href'), '/product/chatgpt#plan-pro-5x')
+    catalog.plans.splice(1, 1)
+    await refresh()
+    await page.locator('.studio-unavailable').waitFor()
+    assert.equal(await page.locator('#chatgpt .pass-title').textContent(), 'Pro 5×')
+    assert.equal(await page.locator('#home-plans input:checked, .studio-action').count(), 0)
+    await page.locator('#home-plans input[value=plus]').check()
+    await page.locator('.studio-action[href$="#plan-plus"]').waitFor()
   })
 
 check('Partner header retains support and order access without the secondary links',

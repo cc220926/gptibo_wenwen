@@ -22,13 +22,6 @@
     <button class="chiclet chiclet-orders" type="button" data-action="orders"><span class="mark mark-orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></span>我的订单<small>查进度</small></button>
   </nav>
 
-  <details class="wrap home-notice" hidden>
-    <summary>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9h5l10-5v16L9 15H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM9 9v6m-4 0 1.5 6h3L8 15m14-5v4"/></svg>
-      <span></span>
-    </summary>
-    <p></p>
-  </details>
   <div class="tiles">
     <section class="tile-full subscription-feature" id="chatgpt" aria-labelledby="t-gpt">
       <div class="membership">
@@ -59,6 +52,13 @@
     </section>
 
     <section class="tile tile-mist tile-wide" aria-labelledby="t-acc">
+      <div class="studio-art" aria-hidden="true" data-platform-only>
+        <div class="studio-pass" data-tone="slate">
+          <span class="pass-brand"><i class="pass-openai"></i>ChatGPT</span>
+          <strong class="pass-title">Plus</strong>
+          <span class="pass-foot">成品账号 · 1 个月</span>
+        </div>
+      </div>
       <div class="wide-copy">
         <h2 id="t-acc">还没有 ChatGPT 账号？</h2>
         <p class="sub">ChatGPT Plus 成品号，含 1 个月订阅。</p>
@@ -73,13 +73,44 @@
       <p class="sub">点数直充到账，接码可前往外站购买。</p>
       <div class="terminal" aria-hidden="true" id="term"><div class="dots"><i></i><i></i><i></i></div><div id="termText"><b>$ codex</b> 正在检查账号额度…<br><span class="ok">✓</span> 点数已到账</div></div>
       <div class="codex-pair">
-        <div class="codex-item"><h3>Codex 点数</h3><p>一次性点数包，直充到你自己的账号。付款后需要该 ChatGPT 账号的完整 Session。</p><ul class="rows"><li><span>250 点</span><b>¥99</b></li><li><span>500 点</span><b>¥199</b></li></ul><a class="pill" href="#/" data-action="product/codex-credits">购买点数</a></div>
-        <div class="codex-item"><h3>Codex 接码</h3><p>美国短信接码服务。价格、交付和售后以外站为准。</p><ul class="rows"><li><span>库存状态</span><b>本站缺货</b></li><li><span>购买渠道</span><b>外站</b></li></ul><a class="pill" data-sms-shortcut rel="noopener noreferrer" target="_blank">前往外站购买</a></div>
+        <div class="codex-item">
+          <div class="studio-art" aria-hidden="true" data-platform-only>
+            <div class="studio-pass" data-tone="ink">
+              <span class="pass-brand"><i class="pass-codex"></i>Codex</span>
+              <strong class="pass-title">Credits</strong>
+              <span class="pass-foot">一次性点数包</span>
+            </div>
+          </div>
+          <h3>Codex 点数</h3>
+          <p>一次性点数包，直充到你自己的账号。付款后需要该 ChatGPT 账号的完整 Session。</p>
+          <ul class="rows"><li><span>250 点</span><b>¥99</b></li><li><span>500 点</span><b>¥199</b></li></ul>
+          <a class="pill" href="#/" data-action="product/codex-credits">购买点数</a>
+        </div>
+        <div class="codex-item">
+          <div class="studio-art" aria-hidden="true" data-platform-only>
+            <div class="studio-pass" data-tone="bronze">
+              <span class="pass-brand"><i class="pass-codex"></i>Codex</span>
+              <strong class="pass-title">SMS</strong>
+              <span class="pass-foot">美国短信接码</span>
+            </div>
+          </div>
+          <h3>Codex 接码</h3>
+          <p>美国短信接码服务。价格、交付和售后以外站为准。</p>
+          <ul class="rows"><li><span>库存状态</span><b>本站缺货</b></li><li><span>购买渠道</span><b>外站</b></li></ul>
+          <a class="pill" data-sms-shortcut rel="noopener noreferrer" target="_blank">前往外站购买</a>
+        </div>
       </div>
     </section>
 
     <div class="grid-2">
       <section class="tile tile-mist tile-half" id="claude" aria-labelledby="t-claude">
+        <div class="studio-art" aria-hidden="true" data-platform-only>
+          <div class="studio-pass" data-tone="clay">
+            <span class="pass-brand"><i class="pass-claude"></i>Claude</span>
+            <strong class="pass-title">API</strong>
+            <span class="pass-foot">中转接入</span>
+          </div>
+        </div>
         <h2 id="t-claude">Claude API</h2>
         <p class="sub">中转接入，按需使用。</p>
         <p class="fine">套餐、价格与接入方式，请联系客服确认。</p>
@@ -87,6 +118,13 @@
         <div class="art art-claude" aria-hidden="true"><svg aria-hidden="true" focusable="false" fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"></path></svg></div>
       </section>
       <section class="tile tile-mist tile-half" id="muse" aria-labelledby="t-muse">
+        <div class="studio-art" aria-hidden="true" data-platform-only>
+          <div class="studio-pass" data-tone="blue">
+            <span class="pass-brand"><svg viewBox="0 0 60 36" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><path d="M5 31C9 18 12 6 16 6s4 22 9 22 6-22 11-22 5 22 10 22c3 0 6-5 9-12"/></svg>MuseAI</span>
+            <strong class="pass-title">成品号</strong>
+            <span class="pass-foot">自动交付</span>
+          </div>
+        </div>
         <h2 id="t-muse">MuseAI</h2>
         <p class="sub">成品账号，付款后自动交付。</p>
         <p class="fine">¥35 起。精品手搓 ¥35，310 亿成品号 ¥69。</p>
@@ -97,6 +135,13 @@
 
     <div class="grid-2">
       <section class="tile tile-mist tile-half" id="gemini" aria-labelledby="t-gemini">
+        <div class="studio-art" aria-hidden="true" data-platform-only>
+          <div class="studio-pass" data-tone="violet">
+            <span class="pass-brand"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C12 6 6 12 0 12c6 0 12 6 12 12 0-6 6-12 12-12C18 12 12 6 12 0Z"/></svg>Gemini</span>
+            <strong class="pass-title">Pro</strong>
+            <span class="pass-foot">月付 / 年付</span>
+          </div>
+        </div>
         <h2 id="t-gemini">Gemini Pro</h2>
         <p class="sub" data-partner-label="付款后按订单指引查收。">由客服人工办理。</p>
         <p class="fine">¥170 / 月，或 ¥1,700 / 年。先在微信说明需求，确认后再付款。</p>
@@ -104,6 +149,12 @@
         <div class="art art-gemini" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gm1" gradientUnits="userSpaceOnUse" x1="3" y1="21" x2="21" y2="3"><stop offset="0" stop-color="#4f7cf7"/><stop offset=".55" stop-color="#8a6cf0"/><stop offset="1" stop-color="#d77aa8"/></linearGradient></defs><path fill="url(#gm1)" d="M12 1.5c.7 5.6 4.9 9.8 10.5 10.5-5.6.7-9.8 4.9-10.5 10.5C11.3 16.9 7.1 12.7 1.5 12 7.1 11.3 11.3 7.1 12 1.5Z"/></svg></div>
       </section>
       <section class="tile tile-mist tile-half" aria-labelledby="t-orders">
+        <div class="studio-art order-sample" data-platform-only aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 42V6h28v36l-7-4-7 4-7-4zM17 15h14M17 22h7M17 29h4"/>
+            <path d="m26 29 3 3 5-6"/>
+          </svg>
+        </div>
         <h2 id="t-orders">我的订单</h2>
         <p class="sub">付款以后，每一步都在这里。</p>
         <p class="fine">换了设备，用下单邮箱就能找回。</p>
@@ -132,7 +183,7 @@
 
       <div class="proof">
         <div class="ticket" id="ticket">
-          <div class="stub"><span>质保卡</span></div>
+          <div class="stub"><svg data-platform-only aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 3v6c0 4-4 8-8 9-4-1-8-5-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>质保卡</span></div>
           <div class="ticket-body">
             <p class="t-kind">ChatGPT <span data-warranty-plans>Plus / Pro</span> 订阅</p>
             <p class="t-days">30<small>天质保</small></p>
@@ -171,7 +222,11 @@
       <h2 id="t-help">需要帮助？<span>两种方式。</span></h2>
       <div class="help">
         <div class="help-card"><h3>先看看帮助中心</h3><p>Plus 和 Pro 怎么选、怎么找回订单、没到账怎么办，都写好了。</p><a class="more" href="/help/">打开帮助中心</a></div>
-        <div class="help-card"><h3 data-partner-label="联系店铺客服">直接问微信客服</h3><p data-platform-only><span class="status" data-platform-only data-status><i></i><span data-status-text>工作时间 9:00–23:00</span></span><br>工作时间一般 10 分钟内回复。</p><div class="wx"><strong><span data-wechat></span></strong><button class="pill pill-m pill-ghost" type="button" data-copy-wx style="font-size:14px;padding:8px 16px;min-height:36px">复制微信号</button></div></div>
+        <div class="help-card">
+          <h3 data-partner-label="联系店铺客服">直接问微信客服</h3>
+          <p data-platform-only><span class="status" data-status><i></i><span data-status-text>工作时间 9:00–23:00</span></span><span class="reply-window">工作时间一般 10 分钟内回复。</span></p>
+          <div class="wx"><strong><span data-wechat></span></strong><button class="pill pill-m pill-ghost" type="button" data-copy-wx style="font-size:14px;padding:8px 16px;min-height:36px">复制微信号</button></div>
+        </div>
       </div>
     </div>
   </section>

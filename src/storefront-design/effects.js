@@ -107,18 +107,20 @@ export function startEffects(root, get) {
     stage.toggleAttribute('data-previewing', Boolean(active))
     for (const card of passes) card.toggleAttribute('data-preview', card === active)
   }
-  links.forEach(link => {
-    const preview = () => previewPlan(link)
-    on(link, 'pointerenter', event => { if (event.pointerType !== 'touch') preview() })
-    on(link, 'focus', preview)
-  })
-  on($('.membership'), 'pointerleave', () => previewPlan(links.find(link => link === root.activeElement)))
-  on(lineup, 'focusout', () => previewPlan(null))
-  // The artwork isn't a focus target. Keep focus on its price link until click
-  // so that mousedown doesn't remove the very card receiving the press.
-  on(stage, 'mousedown', event => {
-    if (event.button === 0 && lineup.contains(root.activeElement)) event.preventDefault()
-  })
+  if (stage) {
+    links.forEach(link => {
+      const preview = () => previewPlan(link)
+      on(link, 'pointerenter', event => { if (event.pointerType !== 'touch') preview() })
+      on(link, 'focus', preview)
+    })
+    on($('.membership'), 'pointerleave', () => previewPlan(links.find(link => link === root.activeElement)))
+    on(lineup, 'focusout', () => previewPlan(null))
+    // The artwork isn't a focus target. Keep focus on its price link until click
+    // so that mousedown doesn't remove the very card receiving the press.
+    on(stage, 'mousedown', event => {
+      if (event.button === 0 && lineup.contains(root.activeElement)) event.preventDefault()
+    })
+  }
   const present = () => {
     const state = get()
     const detail = state.detail
@@ -126,7 +128,7 @@ export function startEffects(root, get) {
     $('#home').hidden = detail
     $('#detail').hidden = !detail
     if (changed) {
-      previewPlan(null)
+      if (stage) previewPlan(null)
       watchPurchaseOptions()
       const page = detail ? $('#detail') : $('#home')
       page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter')
