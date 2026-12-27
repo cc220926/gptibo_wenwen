@@ -140,8 +140,15 @@ check('Main shop aligns the four live prices, and keeps the purchase notice when
     }))
     const desktop = await positions()
     assert.equal(desktop.length, 4)
-    assert.equal(new Set(desktop.map(p => p.y)).size, 1)
-    assert.equal(await noticeToggle.innerText(), '购前须知')
+    assert.equal(new Set(desktop.map(p => p.y)).size, 4)
+    assert.equal(new Set(desktop.map(p => p.right)).size, 1)
+    const headline = await page.locator('#t-gpt').boundingBox()
+    const panel = await page.locator('#home-plans').boundingBox()
+    assert.ok(headline.x + headline.width <= panel.x)
+    assert.equal(await noticeToggle.innerText(), catalog.announcement.title)
+    await page.locator('.pitch [data-compare]').click()
+    assert.equal(new Set((await positions()).map(p => p.y)).size, 1)
+    await page.locator('.compare-heading [data-compare]').click()
     await page.setViewportSize({ width: 390, height: 844 })
     const mobile = await positions()
     assert.equal(new Set(mobile.map(p => p.y)).size, 4)
@@ -158,7 +165,8 @@ check('Main shop aligns the four live prices, and keeps the purchase notice when
     assert.ok(await plus.evaluate(el => el.matches(':focus')))
     assert.equal(await offers.nth(1).locator('strong').textContent(), '暂停售卖')
     await noticeToggle.click()
-    assert.match(await page.locator('.home-notice p').innerText(), /下单前请仔细阅读/)
+    assert.match(await noticeToggle.innerText(), /下单前请仔细阅读/)
+    assert.equal(await page.locator('.home-notice p').innerText(), notice.content)
     catalog.plans = credits
     await refresh()
     await page.locator('#chatgpt').waitFor({ state: 'hidden' })
@@ -167,6 +175,27 @@ check('Main shop aligns the four live prices, and keeps the purchase notice when
     assert.equal(await page.locator('.home-notice p').innerText(), notice.content)
     await page.locator('#codex .codex-item:visible').waitFor()
   })
+
+check('Mobile home opens navigation, comparison, and the selected plan', { partner: false }, async page => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const menu = page.locator('.shop-menu')
+  await menu.click()
+  const nav = page.locator('#shop-nav')
+  await nav.waitFor()
+  await page.keyboard.press('Escape')
+  await nav.waitFor({ state: 'hidden' })
+  assert.ok(await menu.evaluate(node => node === document.activeElement))
+  await menu.click()
+  await nav.getByText('套餐价格').click()
+  await nav.waitFor({ state: 'hidden' })
+  assert.ok(await page.locator('#home-plans').evaluate(node => node.matches(':focus')))
+  await page.locator('.pitch [data-compare]').click()
+  const compare = page.locator('.comparing #home-plans')
+  const rows = await compare.locator('em').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().y))
+  assert.equal(new Set(rows).size, 2)
+  await compare.locator('a[href$="#plan-pro-25x"]').click()
+  await page.locator('#opts input[value="pro-25x"]:checked').waitFor({ state: 'attached' })
+})
 
 check('English partner deck follows added and removed offers', { locale: 'en', plans: [tiers[0]] },
   async (page, catalog, refresh) => {
@@ -250,9 +279,12 @@ check('Main shop keeps the merchant intro above the product navigation across ca
     async function checkPosition() {
       assert.equal(await heading.locator('h2').innerText(), branding.headline)
       assert.equal(await heading.locator('[data-description]').innerText(), branding.description)
-      const rect = await heading.boundingBox()
-      const nav = await page.locator('#home .chiclets').boundingBox()
-      assert.ok(rect.y + rect.height <= nav.y, 'Merchant intro should precede product navigation')
+      // Read both rectangles in the same layout frame, including just after a resize.
+      const { bottom, top } = await heading.evaluate(intro => ({
+        bottom: intro.getBoundingClientRect().bottom,
+        top: intro.parentElement.querySelector('.chiclets').getBoundingClientRect().top,
+      }))
+      assert.ok(bottom <= top, 'Merchant intro should precede product navigation: ' + bottom + ' > ' + top)
     }
     await checkPosition()
     await page.setViewportSize({ width: 390, height: 844 })

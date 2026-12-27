@@ -7,7 +7,6 @@ import { storefrontHref } from '@/lib/storefront-routing'
 import type { CatalogPlan } from '@/lib/api'
 import type { PlanId } from '@/lib/demo-orders'
 import { publicProducts, type PublicProduct } from '../../shared/public-storefront'
-import { announcementApplies, type AnnouncementSettings } from '../../shared/announcements'
 import { normalizeProductOrder } from '../../shared/product-order'
 import { UPCOMING_PRODUCTS } from '@/lib/products'
 import type { StoreBranding } from '../../shared/store-branding'
@@ -27,7 +26,6 @@ type Props = {
   detail: boolean; offers: CatalogPlan[]; hidden: readonly string[]; selected: PlanId; canBuy: boolean; checkoutEnabled: boolean
   name: string; branding?: Partial<StoreBranding> | null; contacts?: SupportContacts; completed?: number; blog?: string
   partner: boolean; productOrder: readonly string[]; helpHref?: string
-  announcement?: AnnouncementSettings | null
   homeActivity?: ReactNode
   salesCount?: number
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
@@ -160,6 +158,9 @@ function partnerTiles(root: ShadowRoot, products: PublicProduct[], props: Props)
 function setupMainShop(template: DocumentFragment) {
   const tiles = template.querySelector('.tiles')!
   tiles.innerHTML = simpleCatalog
+  const catalog = tiles.querySelector('.catalog')!
+  catalog.prepend(template.querySelector('.store-head')!, template.querySelector('.chiclets')!)
+  for (const id of ['flow', 't-voices']) template.getElementById(id)!.tabIndex = -1
   for (const heading of tiles.querySelectorAll<HTMLElement>('[data-brand]')) {
     const mark = template.querySelector('.chiclets .mark-' + heading.dataset.brand)!.cloneNode(true) as HTMLElement
     // Gemini uses the gradient definition in the original navigation icon.
@@ -183,28 +184,16 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const tiers = catalogSubscriptionPlans(subscriptionOffers)
   one('.proto-note').hidden = !preview
   one('.surface').classList.toggle('home-polished', !props.detail)
-  const notice = one<HTMLDetailsElement>('.home-notice')
-  const announcement = props.announcement
-  const show = announcement && announcementApplies(announcement, 'store')
-  notice.hidden = !show
-  if (!props.partner) {
-    const inline = chat && /^购前须知(?:[｜|]|$)/.test(announcement?.title ?? '')
-    if (inline && !notice.closest('.plan-guidance')) one('.plan-guidance').append(notice)
-    if (!inline && notice.closest('.plan-guidance')) one('.tiles').before(notice)
-  }
-  if (show) {
-    const compact = notice.closest('.plan-guidance') && announcement.title !== '购前须知'
-    one('.home-notice summary span').textContent = compact ? '购前须知' : announcement.title || '站点公告'
-    one('.home-notice p').textContent = (compact ? announcement.title + '\n' : '') + announcement.content
-  } else {
-    notice.open = false
-  }
   for (const node of all('[data-shop]')) node.textContent = props.name
   const { headline, description } = props.branding ?? {}
   const activity = one('.order-activity-slot')
   const anchor = one(chat ? '.membership' : '#home .chiclets')
   if (activity.previousElementSibling !== anchor) anchor.after(activity)
   if (props.partner) one('.store-head').hidden = Boolean(chat && !headline && !description)
+  else {
+    one('[data-default-headline]').textContent = '其他商品'
+    if (!chat) one('#chatgpt').classList.remove('comparing')
+  }
   const title = one('[data-headline]')
   title.textContent = headline || ''
   title.hidden = !headline
@@ -278,7 +267,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
       amount.replaceChildren(price, unit)
       const label = shortcut.querySelector('strong')!
       label.dataset.tier = tier.name
-      label.textContent = tierStatus || '选购'
+      label.textContent = tierStatus || '购买'
       continue
     }
     amount.textContent = price + '/月' + (tierStatus ? '\n' + tierStatus : '')
@@ -397,7 +386,7 @@ export function StorefrontDesign(props: Props) {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
-  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder, props.announcement])
+  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.contacts, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder])
   useLayoutEffect(() => {
     const sales = host.current!.shadowRoot!.querySelector<HTMLElement>('[data-sales]')!
     sales.hidden = props.salesCount === undefined

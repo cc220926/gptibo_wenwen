@@ -37,7 +37,7 @@
   height: 22px;
   grid-row: span 2;
   margin: 0;
-  color: var(--shop-blue);
+  color: var(--shop-accent);
   background: none;
   box-shadow: none;
 }
@@ -82,7 +82,7 @@
 .surface.home-polished:not(.partner-surface) .voices .voices-sub { margin: 0; }
 .surface.home-polished:not(.partner-surface) .voices .scroll-ctrl { grid-area: 1 / 2; width: auto; gap: 6px; }
 .surface.home-polished:not(.partner-surface) .voices .scroll-ctrl button { background: var(--shop-soft); border-radius: 9px; }
-.surface.home-polished:not(.partner-surface) .voices .scroll-ctrl button:hover { color: var(--shop-blue); }
+.surface.home-polished:not(.partner-surface) .voices .scroll-ctrl button:hover { color: var(--shop-accent); }
 .surface.home-polished:not(.partner-surface) .voices .scroller { grid-column: 1 / -1; gap: var(--shop-gap); padding: 0; scroll-padding: 0; }
 .surface.home-polished:not(.partner-surface) .voices .voice {
   flex-basis: calc((100% - 2 * var(--shop-gap)) / 3);
@@ -97,7 +97,7 @@
   transition: none;
   outline-offset: -3px;
 }
-.surface.home-polished:not(.partner-surface) .voices .voice:hover { transform: none; border-color: var(--shop-blue); }
+.surface.home-polished:not(.partner-surface) .voices .voice:hover { transform: none; border-color: var(--shop-accent); }
 .surface.home-polished:not(.partner-surface) .voices .voice img { grid-row: span 2; width: 52px; height: 52px; align-self: center; border: 0; border-radius: 7px; }
 .surface.home-polished:not(.partner-surface) .voices .voice q { margin: 0; font-size: 15px; line-height: 1.45; font-weight: 550; }
 .surface.home-polished:not(.partner-surface) .voices .voice span { margin: 0; }

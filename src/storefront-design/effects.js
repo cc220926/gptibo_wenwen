@@ -125,6 +125,17 @@ export function startEffects(root, get) {
     })
     passes.forEach(c => on(c, 'click', () => { get().navigate('product/chatgpt', '#plan-' + c.dataset.plan) }))
   }
+  if (!get().partner) {
+    const panel = $('#chatgpt')
+    for (const control of $$('[data-compare]')) {
+      on(control, 'click', () => {
+        const comparing = panel.classList.toggle('comparing')
+        const heading = $(comparing ? '.compare-heading h3' : '.plan-heading h3')
+        heading.focus({ preventScroll: true })
+        panel.scrollIntoView({ block: 'start', behavior: reduced() ? 'instant' : 'smooth' })
+      })
+    }
+  }
   const present = () => {
     const state = get()
     const detail = state.detail
