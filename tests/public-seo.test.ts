@@ -151,8 +151,8 @@ test('related questions reuse help-center rows and only link to other articles i
   const html = await (await s.get('/help/recharge-or-account')).text()
   const related = html.match(/<section class="help-topic" aria-labelledby="related-help-title"[^>]*>([^]*?)<\/section>/)?.[1]
   assert.ok(related)
-  assert.deepEqual([...related.matchAll(/<a href="([^"]+)">/g)].map(match => match[1]), ['/help/codex-credits', '/help/open-plus-in-china', '/help/plus-vs-pro', '/help/renewal-before-expiry', '/help/codex-top-up-or-upgrade', '/help/seller-check', '/help/plus-rmb-price'])
-  assert.equal((related.match(/aria-hidden="true">›<\/span>/g) ?? []).length, 7)
+  assert.deepEqual([...related.matchAll(/<a href="([^"]+)">/g)].map(match => match[1]), ['/help/codex-credits', '/help/open-plus-in-china', '/help/plus-vs-pro', '/help/pro-200-ultrafast', '/help/renewal-before-expiry', '/help/codex-top-up-or-upgrade', '/help/seller-check', '/help/plus-rmb-price'])
+  assert.equal((related.match(/aria-hidden="true">›<\/span>/g) ?? []).length, 8)
 })
 
 test('every help article has category navigation, reading time and existing order support', async t => {
@@ -724,7 +724,7 @@ test('revised buying guides preserve canonical URLs and report their own review 
     assert.ok(html.includes(detail))
     assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>' + updated + '</lastmod>'))
   }
-  assert.ok(sitemap.includes('<loc>' + origin + '/help/invoice</loc><lastmod>2026-11-24</lastmod>'))
+  assert.ok(sitemap.includes('<loc>' + origin + '/help/order-recovery</loc><lastmod>2026-11-24</lastmod>'))
 })
 
 test('subscription help has distinct canonical pages, official sources and current sitemap dates', async t => {
@@ -735,6 +735,7 @@ test('subscription help has distinct canonical pages, official sources and curre
     'recharge-or-account', 'codex-credits', 'plus-vs-pro', 'renewal-before-expiry', 'completed-still-free',
     'codex-reset', 'codex-top-up-or-upgrade', 'seller-check', 'payment-declined', 'plus-to-pro',
     'duplicate-subscription', 'plus-rmb-price',
+    'pro-200-ultrafast', 'codex-api-billing', 'apple-login', 'after-sales', 'is-it-safe', 'invoice',
   ]
   assert.ok(sitemap.includes('<loc>' + origin + '/help/</loc><lastmod>2026-12-27</lastmod>'))
   for (const slug of guides) {
@@ -744,6 +745,35 @@ test('subscription help has distinct canonical pages, official sources and curre
     assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), slug)
     assert.match(html, /id="help-article-sources"/, slug)
     assert.equal(sitemap.split('<loc>' + origin + path + '</loc><lastmod>2026-12-27</lastmod>').length, 2, slug)
+  }
+})
+
+test('help search finds feature and billing questions and the search snippet matches the answer', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const summary = await (await s.get('/llms.txt')).text()
+  const queries = [
+    ['Pro200 超快模式', 'pro-200-ultrafast', 'GPT-6.2 Sol Work'],
+    ['Codex API账单', 'codex-api-billing', 'Responses API'],
+    ['Codex Cloud 深度研究', 'plus-vs-pro', '工作区'],
+    ['手动重置', 'codex-reset', '48 小时'],
+    ['隐藏邮箱', 'apple-login', '转发地址'],
+    ['电子收据', 'invoice', 'Google Play'],
+    ['截图 打码', 'after-sales', '邮件标题'],
+  ]
+  for (const [query, slug, detail] of queries) {
+    const path = '/help/' + slug
+    const results = await (await s.get('/help/?q=' + encodeURIComponent(query))).text()
+    const visible = [...results.matchAll(/<li data-help-article data-search="[^"]*"><a [^>]*href="([^"]+)"/g)]
+    assert.ok(visible.some(match => match[1] === path), query)
+    const article = publicArticles.find(item => item.slug === slug)!
+    const html = await (await s.get(path)).text()
+    assert.ok(summary.includes('[' + article.title + '](' + origin + path + ')'))
+    assert.ok(html.includes(detail), slug)
+    assert.ok(html.includes('<meta name="description" content="' + article.answer + '">'))
+    assert.ok(html.includes('<meta property="og:description" content="' + article.answer + '">'))
+    const question = jsonLd(html).find(item => item['@type'] === 'FAQPage').mainEntity[0]
+    assert.equal(question.name, article.title)
+    assert.equal(question.acceptedAnswer.text, article.answer)
   }
 })
 
