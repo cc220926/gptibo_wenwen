@@ -64,7 +64,7 @@ test('public model matches SMS replacement, service aliases, visibility, removal
 test('metadata is page specific; orders, hidden products and unknown routes cannot inherit public canonical', () => {
   const catalog = { plans: [offer()], platformBranding: { name: '测试店', pageTitle: '', headline: '', description: '' } }
   assert.deepEqual(publicPageMetadata('store', catalog, '首页标题', '首页说明'), { title: '首页标题', description: '首页说明', path: '/' })
-  assert.equal(publicPageMetadata('product/chatgpt', catalog, '', '')?.title, 'ChatGPT Plus / Pro 代充 · 支付宝付款 · 测试店')
+  assert.equal(publicPageMetadata('product/chatgpt', catalog, '', '')?.title, 'ChatGPT Plus / Pro 代充与续费 · 套餐价格对比及支付宝付款指南 · 测试店')
   for (const page of ['orders', 'product/missing', 'admin', 'partner']) assert.equal(publicPageMetadata(page, catalog, '', ''), null)
   assert.equal(publicPageMetadata('product/chatgpt', { ...catalog, hiddenProductIds: ['chatgpt'] }, '', ''), null)
 })
@@ -104,6 +104,8 @@ test('SPA navigation updates owned share tags and quotes, removes them on orders
   navigate('store')
   assert.ok(share.includes('"@type":"WebSite"'), 'Homepage must have its own schema')
   navigate('product/chatgpt')
+  assert.equal(document.title, 'ChatGPT Plus / Pro 代充与续费 · 套餐价格对比及支付宝付款指南 · 商店')
+  assert.ok(share.includes('property="og:title" content="' + document.title + '"'))
   assert.ok(share.includes('"@type":"Service"') && share.includes('"price":"138"'))
   assert.ok(share.includes('property="og:url" content="' + origin + '/product/chatgpt"'))
   assert.ok(!share.includes('"@type":"WebSite"'))
@@ -114,6 +116,7 @@ test('SPA navigation updates owned share tags and quotes, removes them on orders
   navigate('product/chatgpt')
   assert.ok(share.includes('"@type":"Service"') && !share.includes('"offers"'))
   navigate('product/codex-sms')
+  assert.equal(document.title, 'Codex 接码 · 商店')
   assert.ok(share.includes('"@type":"Product"') && !share.includes('/product/chatgpt'))
   catalog.checkoutEnabled = true
   navigate('product/codex-sms')
@@ -126,6 +129,7 @@ test('SPA navigation updates owned share tags and quotes, removes them on orders
   navigate('product/chatgpt')
   assert.ok(share.includes('"@type":"Service"'))
   navigate('orders')
+  assert.equal(document.title, '我的订单 · 商店')
   assert.equal(share, '')
   assert.equal(canonical, undefined)
   assert.equal(robots.content, 'noindex, nofollow')
@@ -136,6 +140,7 @@ test('SPA navigation updates owned share tags and quotes, removes them on orders
   dataset.publicSeo = 'false'
   const before = share
   navigate('product/chatgpt')
+  assert.equal(document.title, '商店')
   assert.equal(share, before, 'Scoped or unavailable storefronts do not participate')
 })
 

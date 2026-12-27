@@ -52,7 +52,7 @@ export function publicProductForPath(products: PublicProduct[], path: string) {
 
 // Search-facing titles for the main store; the storefront name stays unchanged.
 const productTitles: Record<string, string> = {
-  chatgpt: 'ChatGPT Plus / Pro 代充 · 支付宝付款',
+  chatgpt: 'ChatGPT Plus / Pro 代充与续费 · 套餐价格对比及支付宝付款指南',
   'codex-credits': 'Codex 点数充值 · 250 / 500 点',
   'codex-sms': 'Codex 接码',
 }

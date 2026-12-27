@@ -356,7 +356,9 @@ test('public pages carry structured data and share tags without ratings', async 
   assert.equal(site.publisher['@id'], shop['@id'])
   assert.match(home, /<meta data-storefront-meta property="og:url" content="https:\/\/shop\.example\.invalid\/">/)
   const productHtml = await (await s.get('/product/chatgpt')).text()
-  assert.match(productHtml, /<title>ChatGPT Plus \/ Pro 代充 · 支付宝付款 · /)
+  const productTitle = 'ChatGPT Plus / Pro 代充与续费 · 套餐价格对比及支付宝付款指南 · ' + shop.name
+  assert.ok(productHtml.includes('<title>' + productTitle + '</title>'))
+  assert.ok(productHtml.includes('property="og:title" content="' + productTitle + '"'))
   const service = jsonLd(productHtml).find(item => item['@type'] === 'Service')
   assert.equal(service.provider['@id'], shop['@id'])
   assert.equal(service.provider.name, shop.name)
