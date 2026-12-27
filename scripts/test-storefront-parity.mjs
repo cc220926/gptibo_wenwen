@@ -127,6 +127,27 @@ check('Main Chinese home keeps the inline announcement', { partner: false, annou
   assert.equal(await page.locator('.announcement-dialog:visible').count(), 0)
 })
 
+check('Main shop shortcuts follow live offers and retain the notice when subscriptions are removed',
+  { partner: false, announcement: notice, plans: [tiers[0], tiers[1], ...credits] }, async (page, catalog, refresh) => {
+    const offers = page.locator('#home-plans a:visible')
+    await page.getByRole('link', { name: '选购套餐', exact: true }).click()
+    await page.locator('#subscription-options:focus').waitFor()
+    assert.equal(await offers.count(), 2)
+    assert.equal(await page.locator('.discover-motion:visible').count(), 0)
+    catalog.plans[1].enabled = 0
+    catalog.plans[0].price_cents = 13200
+    await refresh()
+    await offers.getByText('¥132/月', { exact: true }).waitFor()
+    assert.match(await offers.last().innerText(), /暂停售卖/)
+    catalog.plans = credits
+    await refresh()
+    await page.locator('#chatgpt').waitFor({ state: 'hidden' })
+    assert.equal(await offers.count(), 0)
+    await page.locator('.home-notice summary').click()
+    assert.equal(await page.locator('.home-notice p').innerText(), notice.content)
+    await page.locator('#codex .codex-item:visible').waitFor()
+  })
+
 check('English partner deck follows added and removed offers', { locale: 'en', plans: [tiers[0]] },
   async (page, catalog, refresh) => {
     // Exercise the rotating deck as well as the static layout used for single offers.

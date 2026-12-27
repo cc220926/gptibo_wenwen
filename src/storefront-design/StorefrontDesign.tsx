@@ -13,6 +13,11 @@ import { UPCOMING_PRODUCTS } from '@/lib/products'
 import type { StoreBranding } from '../../shared/store-branding'
 import type { SupportContacts } from '../../shared/support-contacts'
 import { startEffects, type DesignState } from './effects.js'
+import { animateKnot } from './constellation'
+import { decorateProducts } from './discover-products'
+import discoverCss from './discover.css?inline'
+import productsCss from './discover-products.css?inline'
+import serviceCss from './discover-service.css?inline'
 import markup from './storefront.html?raw'
 import css from './storefront.css?inline'
 import passCss from './membership.css?inline'
@@ -173,13 +178,16 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const show = announcement && announcementApplies(announcement, 'store')
   notice.hidden = !show
   if (show) {
-    one('.home-notice summary span').textContent = announcement.title || '站点公告'
-    one('.home-notice p').textContent = announcement.content
+    const compact = !props.partner && /^购前须知[｜|]/.test(announcement.title)
+    one('.home-notice summary span').textContent = compact ? '购前须知' : announcement.title || '站点公告'
+    one('.home-notice p').textContent = (compact ? announcement.title + '\n' : '') + announcement.content
   } else {
     notice.open = false
   }
   for (const node of all('[data-shop]')) node.textContent = props.name
   const { headline, description } = props.branding ?? {}
+  if (!props.partner && chat && !notice.closest('.discover-caption')) one('.discover-caption').append(notice)
+  if (!props.partner && !chat && notice.closest('.discover-caption')) one('#chatgpt').after(notice)
   const activity = one('.order-activity-slot')
   const anchor = one(chat ? '.membership' : '#home .chiclets')
   if (activity.previousElementSibling !== anchor) anchor.after(activity)
@@ -192,15 +200,15 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   intro.textContent = description || ''
   intro.hidden = !description
   for (const node of all('[data-wechat]')) node.textContent = state.wechat
+  one('[data-contact=wechat]').hidden = !state.wechat
+  one('[data-contact=qq]').hidden = !props.contacts?.qq
+  one('.wx button').textContent = state.wechat ? '复制微信号' : '联系支持'
   one('[data-contact=wechat]').textContent = '微信 ' + (state.wechat || '—')
   one('[data-contact=qq]').textContent = 'QQ ' + (props.contacts?.qq || '—')
   if (props.partner) {
     one('#service-protection').setAttribute('aria-label', '售后说明')
-    one('[data-contact=wechat]').hidden = !state.wechat
-    one('[data-contact=qq]').hidden = !props.contacts?.qq
     const supportLink = one<HTMLAnchorElement>('.ask a')
     supportLink.firstChild!.textContent = state.wechat ? '复制客服微信 ' : '联系支持'
-    one('.wx button').textContent = state.wechat ? '复制微信号' : '联系支持'
   }
   for (const link of all<HTMLAnchorElement>('[data-blog]')) {
     link.hidden = !props.blog
@@ -221,19 +229,21 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const links = id === 'chatgpt' ? '[data-chatgpt-link], .fcols > div:first-child li:first-child' : '[data-jump="' + id + '"]'
     for (const el of all(links)) el.hidden = !visible
   }
-  const plus = tiers[0]
-  const pro = tiers.slice(1).filter(p => p.enabled && p.price !== null)
-  const status = subscriptionSaleStatus(props.checkoutEnabled, tiers.some(p => p.enabled))
-  one('#chatgpt .ctas .pill').textContent = status ? '查看套餐' : '选择套餐'
-  const priceSummary = [
-    plus.enabled ? 'Plus ' + state.prices.plus + ' / 月' : '',
-    pro.length ? 'Pro ' + money(Math.min(...pro.map(p => p.price!)) * 100) + (pro.length > 1 ? ' / 月起' : ' / 月') : '',
-  ].filter(Boolean)
-  const summary = one('#chatgpt .fine')
-  summary.toggleAttribute('data-prices', !status)
-  summary.textContent = status || priceSummary.join('  ·  ')
   const deck = subscriptionDeck(tiers, props.partner)
-  one('.plan-stage').classList.toggle('single-plan', deck.length === 1)
+  if (props.partner) {
+    const plus = tiers[0]
+    const pro = tiers.slice(1).filter(p => p.enabled && p.price !== null)
+    const status = subscriptionSaleStatus(props.checkoutEnabled, tiers.some(p => p.enabled))
+    one('#chatgpt .ctas .pill').textContent = status ? '查看套餐' : '选择套餐'
+    const priceSummary = [
+      plus.enabled ? 'Plus ' + state.prices.plus + ' / 月' : '',
+      pro.length ? 'Pro ' + money(Math.min(...pro.map(p => p.price!)) * 100) + (pro.length > 1 ? ' / 月起' : ' / 月') : '',
+    ].filter(Boolean)
+    const summary = one('#chatgpt .fine')
+    summary.toggleAttribute('data-prices', !status)
+    summary.textContent = status || priceSummary.join('  ·  ')
+    one('.plan-stage').classList.toggle('single-plan', deck.length === 1)
+  }
   for (const tier of tiers) {
     const price = state.prices[tier.id] ?? '—'
     const tierStatus = subscriptionSaleStatus(props.checkoutEnabled, tier.enabled)
@@ -241,19 +251,31 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const input = one<HTMLInputElement>('input[name=plan][value="' + tier.id + '"]')
     input.disabled = !tier.enabled
     const option = input.closest('label')!
+    option.querySelector('.p')!.firstChild!.textContent = price
+    option.querySelector('.p small')!.textContent = ' ' + period
+    const shortcut = one('.lineup a[href$="#plan-' + tier.id + '"]')
+    shortcut.toggleAttribute('data-unavailable', Boolean(tierStatus))
+    const amount = shortcut.querySelector('em')!
+    const suffix = tierStatus ? '\n' + tierStatus : ''
+    if (amount.textContent !== price + '/月' + suffix || (!props.partner && !amount.childElementCount)) {
+      if (props.partner) amount.textContent = price + '/月' + suffix
+      else {
+        const unit = document.createElement('small')
+        unit.textContent = '/月'
+        amount.replaceChildren(price, unit, suffix)
+      }
+    }
+    const layer = deck.indexOf(tier.id)
+    option.hidden = layer < 0
+    shortcut.hidden = tier.price === null
+    if (!props.partner) continue
     const pass = one('[data-plan="' + tier.id + '"]')
     pass.toggleAttribute('data-unavailable', Boolean(tierStatus))
     const galleryPrice = pass.querySelector('.c-price')!
     galleryPrice.firstChild!.textContent = tierStatus || price
     galleryPrice.querySelector('small')!.textContent = tierStatus ? '' : '/月'
-    option.querySelector('.p')!.firstChild!.textContent = price
-    option.querySelector('.p small')!.textContent = ' ' + period
-    const shortcut = one('.lineup a[href$="#plan-' + tier.id + '"]')
-    shortcut.toggleAttribute('data-unavailable', Boolean(tierStatus))
-    shortcut.querySelector('em')!.textContent = price + '/月' + (tierStatus ? '\n' + tierStatus : '')
-    const layer = deck.indexOf(tier.id)
     pass.dataset.layer = String(layer)
-    option.hidden = shortcut.hidden = pass.hidden = layer < 0
+    pass.hidden = layer < 0
     if (pass.hidden && pass.hasAttribute('data-preview')) {
       pass.removeAttribute('data-preview')
       one('.plan-stage').removeAttribute('data-previewing')
@@ -330,7 +352,8 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss].join('\n')
+    const home = latest.current.props.partner ? [] : [discoverCss, productsCss, serviceCss]
+    style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss, ...home].join('\n')
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'
     // Only the checked-in template is parsed as markup. Store values are bound as text.
@@ -343,13 +366,30 @@ export function StorefrontDesign(props: Props) {
       })
     }
     surface.append(template.content)
+    if (!latest.current.props.partner) {
+      const lead = surface.querySelector<HTMLElement>('.discover-lead')!
+      lead.querySelector('.discover-pricing')!.append(surface.querySelector('#home-plans')!)
+      surface.querySelector('#chatgpt')!.remove()
+      lead.id = 'chatgpt'
+      const catalog = document.createElement('div')
+      catalog.className = 'discover-catalog'
+      surface.querySelector<HTMLElement>('.chiclets')!.tabIndex = -1
+      lead.after(catalog)
+      catalog.append(surface.querySelector('.store-head')!, surface.querySelector('.chiclets')!, surface.querySelector('.tiles')!)
+      decorateProducts(surface)
+    }
     root.replaceChildren(style, surface)
     surface.querySelector('#home .chiclets')!.after(activitySlot)
     bindLinks(root, latest.current.props)
     renderData(root, latest.current.props, latest.current.state)
     active.current = startEffects(root, () => latest.current.state)
     return () => { active.current?.dispose(); active.current = null; root.replaceChildren() }
-  }, [activitySlot])
+  }, [activitySlot, props.partner])
+  useLayoutEffect(() => {
+    if (props.partner || props.detail) return
+    const canvas = host.current!.shadowRoot!.querySelector<HTMLCanvasElement>('.discover-mark canvas')!
+    return animateKnot(canvas)
+  }, [props.partner, props.detail])
   useLayoutEffect(() => {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)

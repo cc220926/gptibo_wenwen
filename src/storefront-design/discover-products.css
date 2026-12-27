@@ -1,0 +1,353 @@
+/* The products share typography and geometry. Each has its own illustration. */
+.surface:not(.partner-surface) #home :is(#codex, #claude, #muse, #gemini) {
+  --gallery-inset: clamp(20px, 2.8vw, 36px);
+  --gallery-height: 210px;
+  --gallery-heading: clamp(1.875rem, 3.15vw, 2.375rem);
+}
+.surface:not(.partner-surface) #home :is(#claude, #muse, #gemini, .codex-item) {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  text-align: center;
+  min-width: 0;
+  min-height: 440px;
+  padding: 40px var(--gallery-inset) 0;
+  border-radius: 24px;
+  color: var(--ink);
+  background-color: var(--white);
+  --product-detail: var(--ink-2);
+  --product-action: var(--ink);
+  --product-contrast: var(--white);
+}
+.surface:not(.partner-surface) #home :is(#t-claude, #t-muse, #t-gemini, .codex-item h3) {
+  margin: 0;
+  font-size: var(--gallery-heading);
+  font-weight: 650;
+  line-height: 1.14;
+  letter-spacing: -.042em;
+}
+.surface:not(.partner-surface) #home :is(#claude, #muse, #gemini) .sub {
+  margin: 9px 0 0;
+  font-size: clamp(1rem, 1.6vw, 1.125rem);
+  line-height: 1.45;
+}
+.surface:not(.partner-surface) #home :is(#claude, #muse, #gemini) .fine,
+.surface:not(.partner-surface) #home #codex .codex-item p {
+  max-width: 26em;
+  margin: 7px 0 0;
+  color: var(--product-detail);
+  font-size: .875rem;
+  line-height: 1.6;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.surface:not(.partner-surface) #home :is(#claude, #muse, #gemini) .ctas {
+  margin: 20px 0 0;
+  gap: 4px 18px;
+}
+.surface:not(.partner-surface) #home :is(#claude, #muse, #gemini, .codex-item) .pill {
+  background: var(--product-action);
+  color: var(--product-contrast) !important;
+  border-radius: 999px;
+  font-size: .9375rem;
+  font-weight: 500;
+  padding: 10px 21px;
+  min-height: 44px;
+}
+.surface:not(.partner-surface) #home :is(#claude, #muse, #gemini, .codex-item) .pill:hover {
+  filter: contrast(.86);
+}
+.surface:not(.partner-surface) #home :is(#claude, #muse, #gemini) .art {
+  position: relative;
+  isolation: isolate;
+  pointer-events: none;
+  width: calc(100% + 2 * var(--gallery-inset));
+  height: var(--gallery-height);
+  margin: auto 0 0;
+  transform: none;
+  overflow: hidden;
+}
+
+/* Codex has two independent offers. One can be hidden by the live catalog. */
+.surface:not(.partner-surface) #home #codex {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+}
+.surface:not(.partner-surface) #home #codex > :is(h2, .sub) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.surface:not(.partner-surface) #home #codex .codex-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  gap: 20px;
+}
+.surface:not(.partner-surface) #home #codex .codex-item {
+  min-height: 0;
+  padding-top: 36px;
+}
+.surface:not(.partner-surface) #home #codex .codex-item p { margin: 12px 0 16px; }
+.surface:not(.partner-surface) #home #codex .rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  justify-content: center;
+  margin: auto 0 18px;
+  border: 0;
+  font-variant-numeric: tabular-nums;
+}
+.surface:not(.partner-surface) #home #codex .rows li {
+  padding: 0;
+  border: 0;
+  align-items: baseline;
+  gap: 9px;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.surface:not(.partner-surface) #home #codex .rows span { color: var(--product-detail); }
+.surface:not(.partner-surface) #home #codex .rows b { font-size: 1rem; }
+.surface:not(.partner-surface) #home #codex .codex-item .pill { align-self: center; margin: 0; }
+.surface:not(.partner-surface) #home #codex .codex-item:first-child {
+  background: radial-gradient(ellipse 90% 50% at 53% 107%, #377fe2 0%, #142f6a 51%, transparent 100%), #090d17;
+  color: #fafbff;
+  --product-detail: #b9c4de;
+  --product-action: #fafbff;
+  --product-contrast: #131b28;
+}
+.surface:not(.partner-surface) #home #codex .codex-item:first-child::before {
+  content: "";
+  position: absolute;
+  inset: 55% 0 0;
+  z-index: -1;
+  background: radial-gradient(circle, #a3c5ff88 .7px, transparent 1px) center / 12px 12px;
+  mask-image: linear-gradient(transparent, black);
+}
+.surface:not(.partner-surface) #home #term {
+  display: block;
+  width: min(100%, 350px);
+  margin: 43px auto -18px;
+  min-height: 155px;
+  padding: 16px 20px;
+  border-radius: 19px 19px 0 0;
+  border: 1px solid #b7d7ff55;
+  background: linear-gradient(125deg, #2b3652, #0c1323 64%);
+  color: #c1d3f7;
+  box-shadow: inset 0 1px 1px #d3ddff38, 0 -5px 60px -22px #3296ffab;
+}
+.surface:not(.partner-surface) #home #term .dots {
+  position: relative;
+  align-items: center;
+  height: 22px;
+  margin: 0 0 22px;
+  gap: 5px;
+}
+.surface:not(.partner-surface) #home #term .dots span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font: 500 13px var(--font);
+  color: #f3f8ff;
+}
+.surface:not(.partner-surface) #home #term .dots span::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  background: currentColor;
+  mask: url('/brands/codex.svg') center / contain no-repeat;
+}
+.surface:not(.partner-surface) #home #term i { height: 9px; width: 9px; background: #ff675c; }
+.surface:not(.partner-surface) #home #term i:nth-child(2) { background: #ffc452; }
+.surface:not(.partner-surface) #home #term i:nth-child(3) { background: #4bce66; }
+.surface:not(.partner-surface) #home #term b { color: #99d9ff; }
+.surface:not(.partner-surface) #home #termText { line-height: 2; }
+
+/* The two overlapping speech bubbles sit on concentric signal rings. */
+.surface:not(.partner-surface) #home #codex .codex-item:last-child {
+  background-image: radial-gradient(ellipse 84% 54% at 50% 105%, #32d4ae60, transparent);
+}
+.surface:not(.partner-surface) #home #codex [data-sms-shortcut]::after {
+  content: "↗";
+  margin-left: 6px;
+}
+.surface:not(.partner-surface) #home .message-art {
+  width: 100%;
+  height: 180px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.surface:not(.partner-surface) #home .message-art::before {
+  content: "";
+  position: absolute;
+  width: 430px;
+  height: 430px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle closest-side, transparent 0 23px, #2cae982e 24px, transparent 25px);
+  mask-image: radial-gradient(ellipse 65% 27%, black 45%, transparent 88%);
+}
+.surface:not(.partner-surface) #home .message-art i {
+  position: absolute;
+  width: 128px;
+  height: 91px;
+  border-radius: 44px 44px 44px 9px;
+  background: linear-gradient(145deg, #bbffef, #3cdda7 36%, #009a79 92%);
+  border: 1px solid #018f783a;
+  box-shadow: inset 0 2px 3px #fff9, inset 0 -5px 9px #00895d4d, 0 15px 20px -8px #03846259;
+  transform: translate(-25%, -7%) rotate(-10deg);
+}
+.surface:not(.partner-surface) #home .message-art i:first-child::after {
+  content: "";
+  position: absolute;
+  left: 45%;
+  top: 43%;
+  width: 13px;
+  height: 13px;
+  border-radius: 100%;
+  background: #fff;
+  box-shadow: -23px 0 #fff, 23px 0 #fff;
+}
+.surface:not(.partner-surface) #home .message-art i:last-child {
+  border-radius: 34px 34px 8px;
+  width: 94px;
+  height: 72px;
+  background: linear-gradient(155deg, #fff, #e7fcf7);
+  transform: translate(57%, 18%) rotate(9deg);
+}
+.surface:not(.partner-surface) #home .message-art i:last-child::after {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 13px;
+  top: 31%;
+  left: 34%;
+  border: solid #02a77c;
+  border-width: 0 0 6px 6px;
+  transform: rotate(-45deg);
+}
+
+/* Claude • ink on warm stock, with narrow sun rays behind the logomark. */
+.surface:not(.partner-surface) #home #claude {
+  background-image: linear-gradient(165deg, #ffdea427, #ea872433 72%, #f8864a73);
+}
+.surface:not(.partner-surface) #home #claude .fine { color: var(--ink); }
+.surface:not(.partner-surface) #home #claude .art-claude {
+  background: none;
+  color: var(--discover-clay);
+  border-radius: 0;
+}
+.surface:not(.partner-surface) #home #claude .art-claude::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 56%, #ed712e 0deg .45deg, transparent .52deg 2.5deg);
+  mask-image: radial-gradient(ellipse 70% 75% at 50% 56%, transparent 21%, #0003 46%, transparent 78%);
+}
+.surface:not(.partner-surface) #home #claude .art-claude svg {
+  width: 62%;
+  height: 62%;
+  margin-top: 12px;
+  filter: drop-shadow(0 1px #fff7) drop-shadow(0 15px 14px #e364302e);
+}
+
+/* Muse • a single, hand-drawn stroke over a translucent blue mesh. */
+.surface:not(.partner-surface) #home #muse {
+  background-image: linear-gradient(160deg, transparent 8%, #6598f719 59%, #7599ff5c);
+}
+.surface:not(.partner-surface) #home #muse .fine { color: var(--ink); }
+.surface:not(.partner-surface) #home #muse .art {
+  color: var(--discover-pen);
+}
+.surface:not(.partner-surface) #home #muse .pen-trails {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: .32;
+  mask-image: linear-gradient(transparent, black 62%);
+}
+.surface:not(.partner-surface) #home #muse .art-muse {
+  background: none;
+  box-shadow: none;
+  width: min(50%, 213px);
+  height: auto;
+  color: inherit;
+  transform: rotate(-8deg);
+}
+.surface:not(.partner-surface) #home #muse .art-muse svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 2px #ffffff69) drop-shadow(0 12px 11px #1046e666);
+}
+.surface:not(.partner-surface) #home #muse .art-muse span { display: none; }
+.surface:not(.partner-surface) #home #muse .more { font-size: .9375rem; }
+
+/* Gemini • the star is lit by two intersecting bands of aurora. */
+.surface:not(.partner-surface) #home #gemini {
+  color: #ffffff;
+  --product-action: #fafaff;
+  --product-contrast: #171832;
+  --product-detail: #c3cce0;
+  background:
+    radial-gradient(ellipse 85% 43% at 97% 100%, #a92ed9, transparent 85%),
+    radial-gradient(ellipse 78% 53% at 13% 102%, #213dcf, transparent 83%),
+    linear-gradient(180deg, #0b0e1d, #11153c);
+}
+.surface:not(.partner-surface) #home .art-gemini::before,
+.surface:not(.partner-surface) #home .art-gemini::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 148%;
+  height: 75%;
+  top: 51%;
+  border-radius: 50%;
+  filter: blur(6px);
+  background: linear-gradient(90deg, #8bdcff, #326bf9 37%, #a78bfa 57%, transparent 85%);
+  box-shadow: 0 -5px 27px #4879ff, inset 0 8px 2px #b0fcff73, inset 0 -72px 55px #121446;
+  transform: translate(-15%, 18%) rotate(12deg);
+}
+.surface:not(.partner-surface) #home .art-gemini::after {
+  background: linear-gradient(90deg, transparent 9%, #6040e3, #ff9bd6);
+  box-shadow: inset 0 3px 3px #fd98ff, inset 0 -84px 58px #270356;
+  transform: translate(18%, 22%) rotate(-18deg);
+  mix-blend-mode: screen;
+}
+.surface:not(.partner-surface) #home .art-gemini svg {
+  width: 68%;
+  height: 68%;
+  filter: drop-shadow(0 0 14px #ffffff9e) drop-shadow(0 3px 44px #77beff);
+}
+.surface:not(.partner-surface) #home .art-gemini stop:first-child { stop-color: #a7efff; }
+.surface:not(.partner-surface) #home .art-gemini stop:nth-child(2) { stop-color: white; }
+.surface:not(.partner-surface) #home .art-gemini stop:last-child { stop-color: #f9caff; }
+
+@media (min-width: 735px) {
+  .surface:not(.partner-surface) #home #codex .codex-item:has(+ [hidden]),
+  .surface:not(.partner-surface) #home #codex .codex-item[hidden] + .codex-item,
+  .surface:not(.partner-surface) #home #claude:has(+ [hidden]) { grid-column: 1 / -1; }
+}
+@media (max-width: 734px) {
+  .surface:not(.partner-surface) #home #codex .codex-pair { grid-template-columns: minmax(0, 1fr); }
+  .surface:not(.partner-surface) #home :is(#claude, #muse, #gemini, #codex .codex-item) {
+    --gallery-height: 172px;
+    min-height: 380px;
+    padding-top: 30px;
+  }
+  .surface:not(.partner-surface) #home #term { margin-top: 30px; padding: 13px 15px; min-height: 142px; }
+  .surface:not(.partner-surface) #home #codex .rows { gap: 6px 16px; }
+  .surface:not(.partner-surface) #home .message-art { height: 154px; }
+}
+@media (max-width: 359px) {
+  .surface:not(.partner-surface) #home #claude .fine { font-size: .8125rem; }
+}

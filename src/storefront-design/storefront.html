@@ -2,6 +2,30 @@
 
 <main id="home">
   <h1 class="sr-only" data-shop></h1>
+  <section class="discover-lead" aria-labelledby="subscription-title" data-platform-only>
+    <div class="membership">
+      <div class="discover-hero">
+        <div class="wrap">
+          <div class="discover-copy">
+            <h2 id="subscription-title">ChatGPT<span>Plus 与 Pro 订阅</span></h2>
+            <p>在自己的账号上开通或续费。</p>
+            <div class="discover-links">
+              <a href="#/" data-jump="subscription-options">选购套餐</a>
+              <a href="#/chatgpt" data-scroll="steps">开通流程</a>
+            </div>
+          </div>
+          <div class="discover-mark" aria-hidden="true"><canvas></canvas></div>
+          <button type="button" class="discover-motion" aria-label="暂停动画" hidden></button>
+        </div>
+      </div>
+      <div class="wrap discover-pricing" id="subscription-options" tabindex="-1">
+        <div class="discover-caption">
+          <h3>选择套餐</h3>
+          <span>付款后需在原订单提交完整 Session。</span>
+        </div>
+      </div>
+    </div>
+  </section>
   <div class="wrap store-head">
     <div class="store-intro">
       <h2><span data-headline hidden></span><span data-default-headline>商店。<span>按品牌挑选。</span></span></h2>
@@ -59,6 +83,10 @@
     </section>
 
     <section class="tile tile-mist tile-wide" aria-labelledby="t-acc">
+      <div class="account-art" data-platform-only aria-hidden="true">
+        <div class="account-avatar"></div>
+        <div class="account-plus"></div>
+      </div>
       <div class="wide-copy">
         <h2 id="t-acc">还没有 ChatGPT 账号？</h2>
         <p class="sub">ChatGPT Plus 成品号，含 1 个月订阅。</p>
@@ -73,7 +101,7 @@
       <p class="sub">点数直充到账，接码可前往外站购买。</p>
       <div class="terminal" aria-hidden="true" id="term"><div class="dots"><i></i><i></i><i></i></div><div id="termText"><b>$ codex</b> 正在检查账号额度…<br><span class="ok">✓</span> 点数已到账</div></div>
       <div class="codex-pair">
-        <div class="codex-item"><h3>Codex 点数</h3><p>一次性点数包，直充到你自己的账号。付款后需要该 ChatGPT 账号的完整 Session。</p><ul class="rows"><li><span>250 点</span><b>¥99</b></li><li><span>500 点</span><b>¥199</b></li></ul><a class="pill" href="#/" data-action="product/codex-credits">购买点数</a></div>
+        <div class="codex-item"><h3>Codex 点数</h3><p>一次性点数包，直充到你自己的账号。<br data-platform-only>付款后需要该 ChatGPT 账号的完整 Session。</p><ul class="rows"><li><span>250 点</span><b>¥99</b></li><li><span>500 点</span><b>¥199</b></li></ul><a class="pill" href="#/" data-action="product/codex-credits">购买点数</a></div>
         <div class="codex-item"><h3>Codex 接码</h3><p>美国短信接码服务。价格、交付和售后以外站为准。</p><ul class="rows"><li><span>库存状态</span><b>本站缺货</b></li><li><span>购买渠道</span><b>外站</b></li></ul><a class="pill" data-sms-shortcut rel="noopener noreferrer" target="_blank">前往外站购买</a></div>
       </div>
     </section>
@@ -99,7 +127,7 @@
       <section class="tile tile-mist tile-half" id="gemini" aria-labelledby="t-gemini">
         <h2 id="t-gemini">Gemini Pro</h2>
         <p class="sub" data-partner-label="付款后按订单指引查收。">由客服人工办理。</p>
-        <p class="fine">¥170 / 月，或 ¥1,700 / 年。先在微信说明需求，确认后再付款。</p>
+        <p class="fine">¥170 / 月，或 ¥1,700 / 年。<br data-platform-only>先在微信说明需求，确认后再付款。</p>
         <div class="ctas"><button class="pill pill-m" type="button" data-platform-only data-copy-wx>复制客服微信</button><a class="pill pill-m partner-only" href="#/" data-action="product/gemini">查看商品</a></div>
         <div class="art art-gemini" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gm1" gradientUnits="userSpaceOnUse" x1="3" y1="21" x2="21" y2="3"><stop offset="0" stop-color="#4f7cf7"/><stop offset=".55" stop-color="#8a6cf0"/><stop offset="1" stop-color="#d77aa8"/></linearGradient></defs><path fill="url(#gm1)" d="M12 1.5c.7 5.6 4.9 9.8 10.5 10.5-5.6.7-9.8 4.9-10.5 10.5C11.3 16.9 7.1 12.7 1.5 12 7.1 11.3 11.3 7.1 12 1.5Z"/></svg></div>
       </section>
@@ -171,7 +199,7 @@
       <h2 id="t-help">需要帮助？<span>两种方式。</span></h2>
       <div class="help">
         <div class="help-card"><h3>先看看帮助中心</h3><p>Plus 和 Pro 怎么选、怎么找回订单、没到账怎么办，都写好了。</p><a class="more" href="/help/">打开帮助中心</a></div>
-        <div class="help-card"><h3 data-partner-label="联系店铺客服">直接问微信客服</h3><p data-platform-only><span class="status" data-platform-only data-status><i></i><span data-status-text>工作时间 9:00–23:00</span></span><br>工作时间一般 10 分钟内回复。</p><div class="wx"><strong><span data-wechat></span></strong><button class="pill pill-m pill-ghost" type="button" data-copy-wx style="font-size:14px;padding:8px 16px;min-height:36px">复制微信号</button></div></div>
+        <div class="help-card"><h3 data-partner-label="联系店铺客服">直接问微信客服</h3><p data-platform-only><span class="status" data-platform-only data-status><i></i><span data-status-text>工作时间 9:00–23:00</span></span><span class="reply-window">工作时间一般 10 分钟内回复。</span></p><div class="wx"><strong><span data-wechat></span></strong><button class="pill pill-m pill-ghost" type="button" data-copy-wx style="font-size:14px;padding:8px 16px;min-height:36px">复制微信号</button></div></div>
       </div>
     </div>
   </section>

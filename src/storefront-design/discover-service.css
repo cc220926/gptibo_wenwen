@@ -1,0 +1,222 @@
+/* The same DOM is used on product pages and in partner stores. */
+.home-polished:not(.partner-surface) :is(.trust, .section, .footer) {
+  --service-width: min(1140px, calc(100% - 48px));
+  --service-space: clamp(44px, 6.2vw, 84px);
+  --service-inset: clamp(22px, 3vw, 36px);
+  --service-gap: 20px;
+}
+.home-polished:not(.partner-surface) :is(.trust, .section, .footer) > .wrap,
+.home-polished:not(.partner-surface) :is(.scroll-ctrl, .scroller) {
+  width: var(--service-width);
+  margin-inline: auto;
+}
+.home-polished:not(.partner-surface) #home :is(.trust, .section) {
+  padding: var(--service-space) 0;
+  background: var(--white);
+  color: var(--ink);
+}
+.home-polished:not(.partner-surface) :is(.flow-title, .section h2) {
+  margin: 0 0 clamp(22px, 3vw, 36px);
+  font-size: clamp(1.625rem, 3.45vw, 2.75rem);
+  line-height: 1.22;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.home-polished:not(.partner-surface) :is(.rail b, .extras b, .trust-head h2, .help-card h3) {
+  font-size: clamp(1.125rem, 1.75vw, 1.375rem);
+  line-height: 1.32;
+  margin-bottom: 8px;
+  letter-spacing: -.02em;
+}
+.home-polished:not(.partner-surface) :is(.rail, .extras, .help-card, .trust-head) p:not(.count),
+.home-polished:not(.partner-surface) .voices-sub {
+  font-size: .9375rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+  color: var(--ink-2);
+}
+
+/* Keep terms legible on first paint and on direct fragment navigation. */
+.home-polished:not(.partner-surface) :is(.rail li, .section [data-rise]) {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+.home-polished:not(.partner-surface) .trust-head {
+  align-items: center;
+  gap: 28px;
+  padding-bottom: 36px;
+  margin-bottom: 42px;
+}
+.home-polished:not(.partner-surface) .trust-head .count {
+  color: var(--ink);
+  background: none;
+  font-size: clamp(2.75rem, 6.5vw, 5.25rem);
+  font-weight: 600;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.home-polished:not(.partner-surface) .count small { font-size: 1.125rem; }
+.home-polished:not(.partner-surface) .flow { padding: 0 0 clamp(32px, 4vw, 52px); }
+.home-polished:not(.partner-surface) .rail { column-gap: clamp(20px, 3.3vw, 42px); }
+.home-polished:not(.partner-surface) .rail::before { height: 1px; }
+.home-polished:not(.partner-surface) .rail::after { content: none; }
+.home-polished:not(.partner-surface) .rail .node {
+  left: -5px;
+  color: var(--blue);
+  box-shadow: 0 0 0 12px var(--white);
+  margin-bottom: 12px;
+}
+.home-polished:not(.partner-surface) .node svg { width: 34px; height: 34px; }
+.home-polished:not(.partner-surface) .rail p { max-width: none; }
+
+/* One panel for coverage, one for the invoice and provider details. */
+.home-polished:not(.partner-surface) :is(.proof, .help) { gap: var(--service-gap); }
+.home-polished:not(.partner-surface) #home :is(.ticket, .extras, .help-card) {
+  background: var(--mist);
+  border-radius: 24px;
+  padding: var(--service-inset);
+}
+.home-polished:not(.partner-surface) .ticket { display: block; box-shadow: none; }
+.home-polished:not(.partner-surface) .ticket::before,
+.home-polished:not(.partner-surface) .ticket::after { content: none; }
+.home-polished:not(.partner-surface) .stamp { display: none; }
+.home-polished:not(.partner-surface) .stub {
+  float: right;
+  background: none;
+  color: var(--ink-2);
+  border: 0;
+  margin-left: 8px;
+}
+.home-polished:not(.partner-surface) .stub span { writing-mode: horizontal-tb; letter-spacing: 0; font-size: .875rem; }
+.home-polished:not(.partner-surface) .ticket-body { padding: 0; }
+.home-polished:not(.partner-surface) .t-days {
+  color: var(--blue);
+  font-size: clamp(2.75rem, 4.7vw, 3.75rem);
+  font-weight: 600;
+  margin: 10px 0 24px;
+}
+.home-polished:not(.partner-surface) .t-days small { font-size: 1.25rem; color: var(--ink); }
+.home-polished:not(.partner-surface) .ticket dl div {
+  border-top-style: solid;
+  line-height: 1.6;
+  font-size: .9375rem;
+}
+.home-polished:not(.partner-surface) .ticket[hidden] + .extras { grid-column: 1 / -1; }
+.home-polished:not(.partner-surface) .extras { gap: 0; }
+.home-polished:not(.partner-surface) .extras div {
+  display: grid;
+  align-content: center;
+  background: none;
+  padding: 0;
+  border-radius: 0;
+}
+.home-polished:not(.partner-surface) .extras div:first-child { padding-bottom: 24px; }
+.home-polished:not(.partner-surface) .extras div + div { border-top: 1px solid var(--hair); padding-top: 24px; }
+
+/* The quote leads. Its thumbnail opens the full conversation with the same button. */
+.home-polished:not(.partner-surface) #home .voices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  width: var(--service-width);
+  margin-inline: auto;
+  padding: 0;
+}
+.home-polished:not(.partner-surface) .voices :is(.wrap, .scroll-ctrl, .scroller) { width: auto; margin: 0; }
+.home-polished:not(.partner-surface) .voices h2 { margin-bottom: 8px; }
+.home-polished:not(.partner-surface) .voices-sub { margin: 0; }
+.home-polished:not(.partner-surface) .scroll-ctrl { grid-area: 1 / 2; gap: 10px; }
+.home-polished:not(.partner-surface) .scroll-ctrl button:hover { color: var(--blue); }
+.home-polished:not(.partner-surface) .scroll-ctrl svg { width: 18px; height: 18px; }
+.home-polished:not(.partner-surface) .scroller {
+  grid-column: 1 / -1;
+  padding: 16px 0 0;
+  scroll-padding-inline: 0;
+  gap: var(--service-gap);
+}
+.home-polished:not(.partner-surface) .voice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  gap: 32px 12px;
+  flex-basis: calc((100% - 2 * var(--service-gap)) / 3);
+  min-width: 0;
+  border-radius: 24px;
+  padding: clamp(20px, 2.6vw, 32px);
+  transition: background-color .2s;
+}
+.home-polished:not(.partner-surface) .voice:hover { transform: none; background: var(--store-tint); }
+.home-polished:not(.partner-surface) .voice:focus-visible { outline-offset: -3px; }
+.home-polished:not(.partner-surface) .voice q {
+  grid-area: 1 / 1 / 2 / -1;
+  align-self: start;
+  font-size: clamp(1.125rem, 1.8vw, 1.4375rem);
+  line-height: 1.45;
+  letter-spacing: -.02em;
+  margin: 0 0 0 -.4em;
+  text-wrap: balance;
+}
+.home-polished:not(.partner-surface) .voice span { margin: 0; font-size: .875rem; }
+.home-polished:not(.partner-surface) .voice img {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  border: 1px solid var(--hair);
+}
+.home-polished:not(.partner-surface) .voice::after {
+  content: "";
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: linear-gradient(currentColor 0 0) center / 14px 2px no-repeat,
+    linear-gradient(currentColor 0 0) center / 2px 14px no-repeat, var(--white);
+}
+.home-polished:not(.partner-surface) dialog.shot { background: var(--white); border-radius: 24px; max-height: 92dvh; }
+
+.home-polished:not(.partner-surface) .help-card { display: flex; flex-direction: column; }
+.home-polished:not(.partner-surface) .help-card :is(.more, .wx) {
+  min-height: 44px;
+  align-self: flex-start;
+  margin-top: auto;
+}
+.home-polished:not(.partner-surface) .help-card .more { display: inline-flex; align-items: center; font-size: 1rem; }
+.home-polished:not(.partner-surface) .help-card .more::after { transform: rotate(45deg); }
+.home-polished:not(.partner-surface) .help-card .status { color: inherit; font: inherit; }
+.home-polished:not(.partner-surface) .help-card .status i { flex: none; animation: none; }
+.home-polished:not(.partner-surface) .reply-window { display: block; }
+.home-polished:not(.partner-surface) .status.on + .reply-window { display: none; }
+.home-polished:not(.partner-surface) .wx strong { font-size: 1.125rem; }
+.home-polished:not(.partner-surface) .wx button { min-height: 44px !important; }
+
+.home-polished:not(.partner-surface) .footer { padding: 24px 0 0; line-height: 1.7; }
+.home-polished:not(.partner-surface) .crumbs svg { stroke: var(--blue); }
+.home-polished:not(.partner-surface) .fcols { overflow-wrap: anywhere; font-size: .8125rem; }
+.home-polished:not(.partner-surface) .fcols h4 { font-size: .875rem; }
+.home-polished:not(.partner-surface) .fcols li { margin: 0; min-height: 34px; display: flex; align-items: center; }
+.home-polished:not(.partner-surface) .fcols a:hover { color: var(--blue); }
+
+@media (max-width: 980px) {
+  .home-polished:not(.partner-surface) .voice { flex-basis: calc((100% - var(--service-gap)) / 2); }
+}
+@media (max-width: 734px) {
+  .home-polished:not(.partner-surface) :is(.trust, .section, .footer) {
+    --service-width: calc(100% - 32px);
+    --service-gap: 16px;
+  }
+  .home-polished:not(.partner-surface) .trust-head { gap: 12px; padding-bottom: 24px; margin-bottom: 28px; }
+  .home-polished:not(.partner-surface) .rail li { column-gap: 10px; }
+  .home-polished:not(.partner-surface) .rail .node { margin: 0; top: -8px; box-shadow: none; }
+  .home-polished:not(.partner-surface) .node svg { width: 28px; height: 28px; }
+  .home-polished:not(.partner-surface) .rail b { margin-bottom: 4px; }
+  .home-polished:not(.partner-surface) .fcols a { min-height: 44px; }
+}
+@media (max-width: 620px) {
+  .home-polished:not(.partner-surface) .voices .wrap { grid-column: 1 / -1; }
+  .home-polished:not(.partner-surface) .voice { flex-basis: min(84%, 330px); }
+  .home-polished:not(.partner-surface) .scroller { padding-top: 8px; }
+  .home-polished:not(.partner-surface) .scroll-ctrl { grid-area: auto / 1 / auto / -1; }
+}
