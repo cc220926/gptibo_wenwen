@@ -92,8 +92,8 @@
 .chatgpt-email-flow .purchase-email-input input { height:50px; font-size:16px; background:color-mix(in srgb,var(--secondary) 40%,var(--card)); }
 .chatgpt-email-flow .purchase-email-form .email-validation { margin-bottom:12px; }
 .chatgpt-email-flow .purchase-email-form .email-validation>p { font-size:12px; }
-.chatgpt-email-flow .primary-action { height:50px; margin-top:18px; font-size:15px; }
-.chatgpt-email-flow .order-verification { margin-top:22px; margin-bottom:4px; padding-top:18px; border-top:1px solid var(--border); }
+.chatgpt-email-flow .primary-action { height:50px; margin-top:8px; font-size:15px; }
+.chatgpt-email-flow .order-verification { margin-block:6px 0; }
 .chatgpt-email-flow .flow-footer[data-email-step=true] { justify-content:center; padding-top:8px; border:0; }
 .purchase-terms { display:grid; gap:16px; margin-top:22px; border-top:1px solid var(--border); padding-top:18px; }
 .purchase-terms-emphasis { display:flex; align-items:flex-start; gap:9px; margin:0; line-height:1.6; font-size:13px; }
@@ -116,7 +116,7 @@
   .chatgpt-email-flow .flow-steps li { flex-direction:column; gap:6px; font-size:10px; }
   .chatgpt-email-flow .flow-stage { padding-top:22px; }
   .chatgpt-email-flow .flow-title { font-size:21px; margin-bottom:20px; }
-  .chatgpt-email-flow .primary-action { margin-top:14px; }
+  .chatgpt-email-flow .purchase-terms { gap:10px; margin-top:14px; padding-top:12px; }
 }
 
 /* After-sales expands within the same focus scope and backdrop. */

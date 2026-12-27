@@ -16,6 +16,9 @@ export interface Env {
   STOREFRONT_BLOG_ORIGIN?: string
   INDEXNOW_KEY?: string
   BLOG_INDEXNOW_KEY?: string
+  ALTCHA_ENABLED?: string
+  ALTCHA_HMAC_KEY?: string
+  ALTCHA_HOSTNAMES?: string
   TURNSTILE_ENABLED?: string
   TURNSTILE_SITE_KEY?: string
   TURNSTILE_SECRET_KEY?: string

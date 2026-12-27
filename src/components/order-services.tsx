@@ -1,3 +1,4 @@
+import type { VerificationProof, VerificationState } from '@/lib/order-client'
 import { storefrontShopSlug } from '@/lib/storefront-routing'
 import { useAuthVerification } from './use-auth-verification'
 import { OrderVerification } from './order-verification'
@@ -24,8 +25,8 @@ import '@/styles/order-services.css'
 
 import { refundCaseLabel, refundLabel, type RefundCase, type RefundEvent } from '@/lib/refunds'
 
-export function PurchaseEmail({ couponAvailable = false, shopSlug, purchasePlan, plan, price, paymentMethods, chatgptTerms, initialEmail, busy, error, inputRef, onSubmit }: { couponAvailable?: boolean; shopSlug?: string; purchasePlan?: string; plan?: string; price: number; paymentMethods?: PaymentMethodOption[]; chatgptTerms?: { planName: string; purchaseNote?: string; supportsWarranty?: boolean }; initialEmail?: string | null; busy: boolean; error: string; inputRef: RefObject<HTMLInputElement | null>; onSubmit: (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, turnstileToken?: string, couponCode?: string, couponPrice?: number) => Promise<void> }) {
-  const [verification, setVerification] = useState({ ready: false, token: '' })
+export function PurchaseEmail({ couponAvailable = false, shopSlug, purchasePlan, plan, price, paymentMethods, chatgptTerms, initialEmail, busy, error, inputRef, onSubmit }: { couponAvailable?: boolean; shopSlug?: string; purchasePlan?: string; plan?: string; price: number; paymentMethods?: PaymentMethodOption[]; chatgptTerms?: { planName: string; purchaseNote?: string; supportsWarranty?: boolean }; initialEmail?: string | null; busy: boolean; error: string; inputRef: RefObject<HTMLInputElement | null>; onSubmit: (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, couponCode?: string, couponPrice?: number) => Promise<void> }) {
+  const [verification, setVerification] = useState<VerificationState>({ ready: false })
   const [verificationRevision, setVerificationRevision] = useState(0)
   const [email, setEmail] = useState(initialEmail ?? '')
   const showCoupon = Boolean(shopSlug && couponAvailable)
@@ -79,8 +80,8 @@ export function PurchaseEmail({ couponAvailable = false, shopSlug, purchasePlan,
         return
       }
       if (!verification.ready) { setCheckError('请先完成人机验证。'); return }
-      try { await onSubmit(email.trim().toLowerCase(), plan ? normalized ?? undefined : undefined, plan ? check?.token : undefined, method, paymentMethods ? feeBps : undefined, verification.token, appliedCoupon?.code, appliedCoupon ? appliedCoupon.priceCents / 100 : undefined) }
-      finally { setVerification({ ready: false, token: '' }); setVerificationRevision(v => v + 1) }
+      try { await onSubmit(email.trim().toLowerCase(), plan ? normalized ?? undefined : undefined, plan ? check?.token : undefined, method, paymentMethods ? feeBps : undefined, verification.proof, appliedCoupon?.code, appliedCoupon ? appliedCoupon.priceCents / 100 : undefined) }
+      finally { setVerification({ ready: false }); setVerificationRevision(v => v + 1) }
     } catch (e) { setCheckError(errorMessage(e)) }
     finally { submitting.current = false; setChecking(false) }
   }
@@ -99,10 +100,9 @@ export function PurchaseEmail({ couponAvailable = false, shopSlug, purchasePlan,
       <details className="purchase-terms-details"><summary>下单须知</summary><div><p>请核对 {chatgptTerms.planName} 套餐及金额。付款后按订单指引连接 ChatGPT 账号，在原订单查看进度与结果。等待或超时时请勿重复下单。</p>{chatgptTerms.supportsWarranty === false && <p>该商品不支持售后质保，购买后无法提交售后申请。</p>}{chatgptTerms.purchaseNote?.trim() && <p>{chatgptTerms.purchaseNote}</p>}</div></details>
       <label className="purchase-terms-consent"><input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)} disabled={busy} /><span>我已确认套餐、金额及下单须知。</span></label>
     </div>}
-    {!chatgptTerms && <OrderVerification key={verificationRevision} onChange={setVerification} />}
+    <OrderVerification key={verificationRevision} onChange={setVerification} />
     {(checkError || error) && <p className="purchase-submit-error" role="alert">{checkError || error}</p>}
     <AsyncButton className="primary-action" type="submit" loading={busy || checking} pendingLabel={checking ? "正在验证账号" : "正在创建订单"} disabled={Boolean(problem) || methodMissing || (Boolean(chatgptTerms) && !termsAccepted) || (!!plan && !normalized) || ((!plan || verified) && !verification.ready)}>{plan ? verified ? "确认账号，继续付款" : "验证账号" : "继续付款"} <ArrowRight size={16} /></AsyncButton>
-    {chatgptTerms && <OrderVerification key={verificationRevision} onChange={setVerification} />}
     <div className="checkout-action-feedback">{busy && <RequestNotice label="正在保存订单，完成后自动进入付款。" slowLabel="订单仍在确认中，请勿重复下单。" />}</div>
   </form>
 }

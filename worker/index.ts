@@ -52,6 +52,10 @@ export default {
     // Cosmetic activity statistics must not interrupt financial reconciliation.
     await runScheduled('Checkout activity cleanup', () => expireCheckoutPresence(env))
     const fullReconciliation = event.scheduledTime === undefined || Math.floor(event.scheduledTime / 60_000) % 5 === 0
+    if (fullReconciliation && env.ALTCHA_ENABLED === 'true') {
+      await runScheduled('ALTCHA expiry', () =>
+        env.INTEREST_DB.prepare('DELETE FROM altcha_redemptions WHERE expires_at <= unixepoch()').run())
+    }
     // Reserve reads for refunds first. Between full sweeps only process due
     // external refunds and orders flagged by a verified notification.
     if (fullReconciliation) await runScheduled('Recharge refund queue', () => reconcileRechargeRefunds(env))

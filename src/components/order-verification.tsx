@@ -2,6 +2,7 @@ import '@/styles/order-verification.css'
 import { useEffect, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'
 import { api } from '@/lib/api'
+import type { VerificationState } from '@/lib/order-client'
 
 type Turnstile = {
   render: (element: HTMLElement, options: Record<string, unknown>) => string
@@ -9,61 +10,163 @@ type Turnstile = {
 }
 declare global { interface Window { turnstile?: Turnstile } }
 
-let scriptReady: Promise<Turnstile> | undefined
-function loadTurnstile() {
-  if (window.turnstile) return Promise.resolve(window.turnstile)
-  return scriptReady ??= new Promise<Turnstile>((resolve, reject) => {
+// Removing an in-flight script cannot prevent its execution. Share the download
+// and its original deadline across retries, dialog remounts and other widgets.
+let pendingScript: { ready: Promise<Turnstile>; startedAt: number } | undefined
+function loadTurnstileScript() {
+  if (pendingScript) return pendingScript
+  const ready = new Promise<Turnstile>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
     script.async = true
-    const fail = () => { clearTimeout(timer); script.remove(); scriptReady = undefined; reject(new Error('verification unavailable')) }
-    const timer = setTimeout(fail, 15000)
-    script.onload = () => { clearTimeout(timer); if (window.turnstile) resolve(window.turnstile); else fail() }
-    script.onerror = fail
+    function finish(client?: Turnstile) {
+      pendingScript = undefined
+      script.onload = script.onerror = null
+      if (client) resolve(client)
+      else {
+        script.remove()
+        reject(new Error('verification unavailable'))
+      }
+    }
+    script.onload = () => finish(window.turnstile)
+    script.onerror = () => finish()
     document.head.appendChild(script)
   })
+  pendingScript = { ready, startedAt: Date.now() }
+  return pendingScript
+}
+
+type Phase = 'loading' | 'downloading' | 'stalled' | 'verifying' | 'interactive' | 'passed' | 'expired' | 'error'
+const verificationHelp: Record<Phase, string> = {
+  loading: '正在加载安全验证…',
+  downloading: '正在加载安全验证…',
+  stalled: '验证加载超时。可继续等候，或刷新页面重试。刷新后需重新填写表单。',
+  verifying: '正在验证，请稍候。',
+  interactive: '请勾选「请验证您是真人」后继续。',
+  passed: '验证已通过，可以继续。',
+  expired: '验证已过期，请点「重新验证」。',
+  error: '验证未通过，请点「重新验证」。若仍失败，可以换网络或浏览器再试。',
+}
+const slowVerificationMs = 8000
+const scriptTimeoutMs = 15000
+
+function slowHelp(phase: Phase) {
+  if (phase === 'downloading') return '验证服务加载较慢，请稍候。超时后可刷新页面重试。'
+  if (phase === 'interactive') return '请勾选「请验证您是真人」。若无法勾选或没有反应，请点「重新验证」。'
+  return '验证等待时间较长。可以继续等候，或点「重新验证」再试。'
 }
 
 // Read public configuration at checkout time so API enforcement and widget keys agree.
-export function OrderVerification({ onChange, action = "order_create", label = "安全验证" }: { action?: string; label?: string; onChange: (value: { ready: boolean; token: string }) => void }) {
+export function OrderVerification({ onChange, action = "order_create", label = "安全验证" }: { action?: string; label?: string; onChange: (value: VerificationState) => void }) {
   const container = useRef<HTMLDivElement>(null)
+  const attempt = useRef<AbortController>(null)
   const [enabled, setEnabled] = useState(true)
-  const [error, setError] = useState('')
-  const [phase, setPhase] = useState<'loading' | 'verifying' | 'passed' | 'expired' | 'error'>('loading')
+  const [status, setStatus] = useState<{ phase: Phase; message?: string }>({ phase: 'loading' })
+  const [slow, setSlow] = useState(false)
   const [retry, setRetry] = useState(0)
   useEffect(() => {
-    let cancelled = false
+    const abort = new AbortController()
+    attempt.current = abort
     let widget: string | undefined
     let client: Turnstile | undefined
-    onChange({ ready: false, token: '' })
-    const abort = new AbortController()
-    void api<{ enabled: boolean; siteKey?: string; purpose?: string }>('/api/orders/verification' + (action === 'order_create' ? '' : '?purpose=auth'), undefined, abort.signal).then(async config => {
-      if (cancelled) return
-      if (config.enabled === false || (action !== "order_create" && config.purpose !== "auth")) { setEnabled(false); onChange({ ready: true, token: '' }); return }
-      if (config.enabled !== true || !config.siteKey) throw new Error('missing site key')
-      client = await loadTurnstile()
-      if (cancelled || !container.current) return
+    let currentPhase: Phase = 'loading'
+    const startWait = () => window.setTimeout(() => {
+      if (!abort.signal.aborted) setSlow(true)
+    }, slowVerificationMs)
+    let wait = startWait()
+    let downloadTimeout: number | undefined
+    const update = (phase: Phase, message?: string) => {
+      if (abort.signal.aborted || currentPhase === 'error' || currentPhase === 'expired') return false
+      clearTimeout(downloadTimeout)
+      // Config, SDK and initial verification share a wait. User interaction
+      // and the check after it each get their own chance to complete.
+      const continuesWait = phase === 'downloading' ||
+        (phase === 'verifying' && (currentPhase === 'loading' || currentPhase === 'downloading'))
+      if (!continuesWait) {
+        clearTimeout(wait)
+        setSlow(false)
+        if (phase === 'interactive' || phase === 'verifying') wait = startWait()
+      }
+      currentPhase = phase
+      setStatus({ phase, message })
+      return true
+    }
+    const reject = (phase: 'error' | 'expired', message?: string) => {
+      if (update(phase, message)) onChange({ ready: false })
+    }
+    onChange({ ready: false })
+    void api<{ enabled: boolean; provider?: string; siteKey?: string; purpose?: string }>('/api/orders/verification' + (action === 'order_create' ? '' : '?purpose=auth'), undefined, abort.signal).then(async config => {
+      if (abort.signal.aborted) return
+      if (config.enabled === false || (action !== "order_create" && config.purpose !== "auth")) {
+        update('passed')
+        setEnabled(false)
+        onChange({ ready: true })
+        return
+      }
+      if (config.enabled !== true) throw new Error('missing verification config')
+      if (config.provider === 'altcha' && action === 'order_create' && config.purpose === action) {
+        // An older open tab can refer to assets removed by a newer release.
+        const module = await import('@/lib/altcha').catch(() => {
+          update('stalled', '验证组件加载失败，请刷新页面重试。刷新后需重新填写表单。')
+        })
+        if (!module || abort.signal.aborted || !container.current) return
+        update('verifying')
+        return module.mountAltcha(container.current, abort.signal, altcha => {
+          if (update('passed')) onChange({ ready: true, proof: { altcha } })
+        }, reject)
+      }
+      // Existing Workers and Go configurations omit the Turnstile provider name.
+      if ((config.provider && config.provider !== 'turnstile') || !config.siteKey) throw new Error('invalid verification config')
+      client = window.turnstile
+      if (!client) {
+        const download = loadTurnstileScript()
+        update('downloading')
+        const remaining = download.startedAt + scriptTimeoutMs - Date.now()
+        downloadTimeout = window.setTimeout(() => update('stalled'), Math.max(0, remaining))
+        client = await download.ready
+      }
+      if (abort.signal.aborted || !container.current) return
+      update('verifying')
       widget = client.render(container.current, {
         sitekey: config.siteKey, action, theme: 'auto', size: container.current.clientWidth < 300 ? 'compact' : 'flexible', language: 'zh-cn',
-        'response-field': false,
-        callback: (token: string) => { if (!cancelled) { setError(''); setPhase('passed'); onChange({ ready: true, token }) } },
-        'expired-callback': () => { if (!cancelled) { setError('验证已过期，请重新验证。'); setPhase('expired'); onChange({ ready: false, token: '' }) } },
-        'error-callback': () => { if (!cancelled) { setError('验证暂时不可用，请重试。'); setPhase('error'); onChange({ ready: false, token: '' }) } },
-        'timeout-callback': () => { if (!cancelled) { setError('验证超时，请重试。'); setPhase('error'); onChange({ ready: false, token: '' }) } },
+        'response-field': false, retry: 'never', 'refresh-expired': 'never', 'refresh-timeout': 'never',
+        'before-interactive-callback': () => { if (currentPhase === 'verifying') update('interactive') },
+        'after-interactive-callback': () => { if (currentPhase === 'interactive') update('verifying') },
+        callback: (token: string) => { if (update('passed')) onChange({ ready: true, proof: { turnstileToken: token } }) },
+        'expired-callback': () => reject('expired'),
+        'error-callback': () => reject('error'),
+        'timeout-callback': () => reject('error', '验证已超时，请点「重新验证」。'),
+        'unsupported-callback': () => reject('error', '当前浏览器无法完成验证。请换浏览器打开后再试。'),
       })
-      setPhase(current => current === 'loading' ? 'verifying' : current)
-    }).catch(() => { if (!cancelled) { setError('验证暂时不可用，请检查网络后重试。'); setPhase('error') } })
-    return () => { cancelled = true; abort.abort(); if (widget !== undefined) client?.remove(widget) }
+    }).catch(() => reject('error', '验证暂时无法加载。请检查网络，再点「重新验证」。'))
+    return () => {
+      abort.abort()
+      clearTimeout(wait)
+      clearTimeout(downloadTimeout)
+      if (widget !== undefined) client?.remove(widget)
+    }
   }, [retry, onChange, action])
+  const retryVerification = () => {
+    attempt.current?.abort()
+    onChange({ ready: false })
+    setStatus({ phase: 'loading' })
+    setSlow(false)
+    setRetry(value => value + 1)
+  }
+  const { phase, message } = status
+  const failed = phase === 'error' || phase === 'expired'
+  const canRetry = failed || (slow && phase !== 'downloading')
+  const stalled = phase === 'stalled'
   return <div className="order-verification" hidden={!enabled} role="group" aria-label={label}>
     <div className="order-verification-heading">
       <span>{label}</span>
-      {(phase === 'error' || phase === 'expired') && <button className="order-verification-retry" type="button" onClick={() => { onChange({ ready: false, token: '' }); setError(''); setPhase('loading'); setRetry(v => v + 1) }}><RotateCw size={14} aria-hidden="true" />重新验证</button>}
+      {(canRetry || stalled) && <button className="order-verification-retry" type="button" onClick={stalled ? () => window.location.reload() : retryVerification}><RotateCw size={14} aria-hidden="true" />{stalled ? '刷新页面' : '重新验证'}</button>}
     </div>
-    <div className="order-verification-body" data-phase={phase}>
+    <p className="order-verification-status" data-slow={slow || undefined} data-error={failed || stalled || undefined} role={failed || stalled ? 'alert' : 'status'}>
+      {slow ? slowHelp(phase) : message ?? verificationHelp[phase]}
+    </p>
+    <div className="order-verification-body" data-phase={phase} hidden={failed}>
       <div className="order-verification-widget" ref={container} />
-      {phase === 'loading' && <div className="order-verification-loading" role="status">正在加载验证…</div>}
     </div>
-    {error && <p className="order-verification-error" role="alert">{error}</p>}
   </div>
 }
