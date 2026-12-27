@@ -555,6 +555,8 @@ test('public Session disclosures distinguish account top-ups from delivered good
   assert.match(guide, /成品[号账]/)
   assert.match(guide, /接码/)
   assert.match(guide, /(?:无需|不需(?:要)?|不用)[^。<]{0,30}Session/)
+  assert.match(guide, /第三方[^。]*查看你的对话和附件/)
+  assert.match(guide, /找客服查单也要发 Session 吗？\s*不用。[^。]*订单号/)
 })
 
 test('paid top-up help distinguishes connecting the account from an order already processing', async t => {
@@ -806,6 +808,7 @@ test('help search finds buying, order and billing questions and the search snipp
     ['会员失效 质保', 'is-it-safe', '30 天'],
     ['苹果账号代充', 'apple-login', '转发地址'],
     ['充值慢', 'recharge-in-progress', '刷新进度'],
+    ['下单邮箱 Session', 'account-credentials', '充值目标账号'],
   ]
   for (const [query, slug, detail] of queries) {
     const path = '/help/' + slug
