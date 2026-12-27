@@ -19,8 +19,8 @@ export function SessionAccountCard({ email, phase, result }: { email: string | n
   const copy: Record<SessionPrecheck['state'], [string, string]> = {
     eligible: ['检测通过', '检测通过，正在提交充值。'],
     wait: ['暂不可充值', result?.code === 'store_wait_72h' ? 'iOS／Google Play 订阅到期后等 72 小时。' : '网页订阅到期后可续费。'],
-    expired: ['Session 已过期', '请重新获取并粘贴完整 Session。'],
-    invalid: ['校验无效', '当前 Session 无效，请重新获取 Session 重试，或联系客服。'],
+    expired: ['Session 已过期', '请在本订单的表单里提交新的完整 Session。'],
+    invalid: ['校验无效', '请在本订单提交新的 Session 进行重试。需要客服核对时，请提供订单号和报错原文。'],
     ineligible: ['不符合升级条件', '您当前订阅的账单地区不符合升级条件。'],
     limited: ['查询繁忙', '查询限流，请稍后重试。'],
     timeout: ['检测超时', '检测超时，请重新检测。'],

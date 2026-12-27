@@ -4,6 +4,7 @@ import { ArrowRight, Headset, Info, Mail, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from './copy-button'
 import type { SupportContacts } from '../../shared/support-contacts'
+import { orderSupportInstructions } from '../../shared/storefront-order-copy'
 import './order-support-button.css'
 
 function WeChatIcon({ size = 16, className }: { size?: number; className?: string }) {
@@ -190,7 +191,7 @@ export function OrderSupportButton({
             <footer className="order-support-footer">
               <div className="order-support-tip">
                 <Info size={13} className="order-support-tip-icon" aria-hidden="true" />
-                <span>咨询时请提供订单号，客服处理更快捷</span>
+                <span>查单时请{orderSupportInstructions}</span>
               </div>
             </footer>
           </Popover.Popup>

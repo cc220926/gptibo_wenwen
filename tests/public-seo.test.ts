@@ -359,6 +359,7 @@ test('public pages carry structured data and share tags without ratings', async 
   const productHtml = await (await s.get('/product/chatgpt')).text()
   assert.match(productHtml, /<title>ChatGPT Plus \/ Pro 代充 · 支付宝付款 · /)
   const service = jsonLd(productHtml).find(item => item['@type'] === 'Service')
+  assert.match(service.description, /付款后，在原订单的「连接你的账号」里提交完整的 Session/)
   assert.equal(service.provider['@id'], shop['@id'])
   assert.equal(service.provider.name, shop.name)
   assert.equal(service.brand, undefined)
@@ -368,6 +369,7 @@ test('public pages carry structured data and share tags without ratings', async 
     assert.equal(offer.url, origin + '/product/chatgpt')
   }
   const credits = jsonLd(await (await s.get('/product/codex-credits')).text()).find(item => item['@type'] === 'Service')
+  assert.match(credits.description, /付款后，在原订单的「连接你的账号」里提交完整的 Session/)
   assert.equal(credits.provider['@id'], shop['@id'])
   assert.equal(credits.url, origin + '/product/codex-credits')
   const sms = jsonLd(await (await s.get('/product/codex-sms')).text()).find(item => item['@type'] === 'Product')

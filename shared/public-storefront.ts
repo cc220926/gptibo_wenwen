@@ -1,6 +1,7 @@
 import { STOREFRONT_PRODUCTS } from './product-order.ts'
 import { serviceProductRoute } from './service-presentation.ts'
 import { smsDescription, storefrontOffer } from './storefront-sales.ts'
+import { sessionSubmissionInstructions } from './storefront-order-copy.ts'
 
 export type PublicOffer = {
   id: string; product_id: string; name: string; price_cents: number; enabled: number
@@ -14,8 +15,8 @@ export type PublicCatalog = {
 }
 export type PublicProduct = { id: string; path: string; name: string; description: string; offers: PublicOffer[] }
 const descriptions: Record<string, string> = {
-  chatgpt: '在自己的 ChatGPT 账号上开通或续费 Plus、Pro，需要该账号的完整 Session。付款后在原订单核对账号和充值进度。',
-  'codex-credits': 'Codex 点数包一次性补充你账号的 Codex 用量。点数直充需要目标 ChatGPT 账号的完整 Session。',
+  chatgpt: '在自己的 ChatGPT 账号上开通或续费 Plus、Pro。' + sessionSubmissionInstructions + '充值进度可在「我的订单」查看。',
+  'codex-credits': 'Codex 250 点或 500 点一次性点数包，直充到自己的 ChatGPT 账号。' + sessionSubmissionInstructions,
   'codex-sms': smsDescription,
 }
 export function publicProducts(catalog: PublicCatalog): PublicProduct[] {
