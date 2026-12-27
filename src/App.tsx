@@ -196,6 +196,9 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     : undefined
   const productPath = listing?.path ?? '/' + page
   const salesMode = productPath === '/product/gpt-plus' ? 'contact' : productPath === '/product/codex-sms' ? 'external' : undefined
+  const canPreloadCheckout = store.ready && store.checkoutEnabled && !store.shopUnavailable && (
+    (showPurchase && plan.enabled) || Boolean(serviceProductId && !store.hiddenProductIds.some(id => id === serviceProductId) &&
+      store.catalog.some(p => p.product_id === serviceProductId && p.enabled && p.delivery_type && p.delivery_type !== 'legacy' && !p.delisted && !storefrontSalesMode(p))))
   const beginServicePurchase = (offer: CatalogPlan, noticeRead: boolean) => { setPurchaseDraft({ plan: offer.id as PlanId, price: offer.price_cents / 100, purchaseNote: offer.purchase_note, supportsWarranty: true, productId: offer.product_id, productName: offer.product_name, planName: offer.name, deliveryType: offer.delivery_provider === 'muse' ? 'muse' : offer.delivery_type as 'stock' | 'manual' }); setAcceptedPlan(noticeRead ? offer.id as PlanId : null); setEmailOpen(true); setPurchaseNoticeOpen(!noticeRead); setCheckoutOpen(true) }
   const isGmail = product.id === 'gmail'
   const isEmailProduct = product.id === 'gemini' || product.id === 'duolingo' || isGmail
@@ -391,7 +394,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       </DialogContent></Dialog>
     <Dialog open={helpOpen} onOpenChange={setHelpOpen}><DialogContent data-storefront-polished="true" className="info-dialog catalog-help motion-dialog"><DialogHeader><DialogTitle>{t('购买帮助')}</DialogTitle><DialogDescription>{t('先选择商品，再查看对应套餐和服务流程。')}</DialogDescription></DialogHeader><Accordion className="faq-list">{generalFaq.filter(([q]) => !partnerShop || q !== "目前有哪些商品？").map(([q, a], i) => <AccordionItem key={t(q)} value={`general-${i}`}><AccordionTrigger>{t(q)}</AccordionTrigger><AccordionContent>{t(platformBrand && q === '目前有哪些商品？' ? mainStoreCatalogAnswer : a)}</AccordionContent></AccordionItem>)}</Accordion></DialogContent></Dialog>
     {interest && <LaunchInterestDialog product={interest} open onOpenChange={open => { if (!open) setInterest(undefined) }} />}
-    <DeferredOrderDialogs
+    <DeferredOrderDialogs preload={canPreloadCheckout}
       recovery={{ polishedLayout: true, open: recoveryOpen, onClose: () => setRecoveryOpen(false), onUpdated: () => void store.refresh(true) }}
       purchase={{ polishedLayout: true, marketingMetric, presenceOthers, onPresenceActivityChange: setCheckingOut,
         couponAvailable: store.catalog.find(item => item.id === purchaseDraft.plan)?.has_coupons === true,

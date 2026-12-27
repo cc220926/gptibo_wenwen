@@ -132,6 +132,153 @@ check('Main Chinese home keeps the inline announcement', { partner: false, annou
   assert.equal(await page.locator('.announcement-dialog:visible').count(), 0)
 })
 
+check('Checkout preloads on a purchasable product without starting a challenge before purchase',
+  { partner: false }, async (page, catalog) => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    const configurations = []
+    const scripts = []
+    const chunks = []
+    page.on('request', request => {
+      if (/\/assets\/storefront-order-dialogs-.*\.js$/.test(request.url())) chunks.push(request.url())
+    })
+    await page.route('**/api/orders/verification*', route => {
+      configurations.push(route.request().url())
+      return route.fulfill({ json: { enabled: true, purpose: 'order_create', siteKey: 'fixture-key' } })
+    })
+    await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', route => {
+      scripts.push(route.request().url())
+      return route.fulfill({ contentType: 'text/javascript', body: `
+        window.turnstile = {
+          render(_, options) {
+            window.renderCount = (window.renderCount || 0) + 1
+            options.callback('test-token')
+            return 'fixture'
+          },
+          remove() {},
+        }` })
+    })
+    await page.waitForLoadState('networkidle')
+    assert.equal(configurations.length + scripts.length + chunks.length, 0, 'no checkout preload on home')
+    catalog.plans[0].enabled = 0
+    await page.goto(origin + '/product/chatgpt#plan-plus')
+    const buy = page.locator('#detail .lnav [data-buy]')
+    await page.locator('#detail .lnav [data-buy]:disabled').waitFor()
+    await page.waitForLoadState('networkidle')
+    assert.equal(configurations.length + scripts.length + chunks.length, 0, 'no preload for a paused plan')
+    catalog.plans[0].enabled = 1
+    await page.reload()
+    await page.waitForFunction(() => !!window.turnstile)
+    await page.waitForLoadState('networkidle')
+    assert.equal(chunks.length, 1)
+    assert.equal(configurations.length, 1)
+    assert.equal(new URL(configurations[0]).search, '?preload=1')
+    assert.equal(await page.locator('.purchase-email-form').count(), 0)
+    assert.equal(await page.evaluate(() => window.renderCount ?? 0), 0)
+    await buy.click()
+    await page.getByText(/验证已通过/).waitFor()
+    assert.equal(configurations.length, 2)
+    assert.equal(new URL(configurations[1]).search, '', 'checkout checks the current provider')
+    assert.equal(scripts.length, 1)
+    assert.equal(chunks.length, 1)
+    assert.equal(await page.evaluate(() => window.renderCount), 1)
+  })
+
+check('Checkout waits for a visible product and respects data saver',
+  { partner: false }, async page => {
+    const requests = []
+    page.on('request', request => {
+      if (/storefront-order-dialogs-.*\.js$|\/api\/orders\/verification/.test(request.url())) requests.push(request.url())
+    })
+    await page.addInitScript(() => {
+      const saveData = location.search === '?save'
+      Object.defineProperty(navigator, 'connection', { value: { saveData } })
+      Object.defineProperty(document, 'hidden', { value: !saveData, configurable: true })
+    })
+    const product = origin + '/product/chatgpt'
+    await page.goto(product + '?save#plan-plus')
+    const buy = page.locator('#detail .lnav [data-buy]:enabled')
+    await buy.waitFor()
+    await page.waitForLoadState('networkidle')
+    assert.deepEqual(requests, [])
+    await page.goto(product + '#plan-plus')
+    await buy.waitFor()
+    await page.waitForLoadState('networkidle')
+    assert.deepEqual(requests, [])
+    const warm = page.waitForResponse('**/api/orders/verification?preload=1')
+    await page.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await warm
+    await page.waitForLoadState('networkidle')
+    assert.equal(requests.length, 2)
+  })
+
+check('Checkout reloads the current verification settings after a failed, disabled or stale preload',
+  { partner: false }, async page => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    const active = { enabled: true, siteKey: 'live-fixture' }
+    let config = { enabled: false }
+    let warmups = 0
+    let opens = 0
+    let scripts = 0
+    await page.route('**/api/orders/verification*', route => {
+      if (new URL(route.request().url()).searchParams.has('preload')) {
+        warmups++
+        return config ? route.fulfill({ json: config }) : route.abort()
+      }
+      opens++
+      return route.fulfill({ json: active })
+    })
+    await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', route => {
+      scripts++
+      return route.fulfill({ contentType: 'text/javascript', body: `
+        window.turnstile = {
+          render(_, options) {
+            window.activeSiteKey = options.sitekey
+            options.callback('fresh')
+            return 'fixture'
+          },
+          remove() {},
+        }` })
+    })
+    for (const preset of [{ enabled: false }, null, { enabled: true, siteKey: 'stale-fixture' }]) {
+      config = preset
+      await page.goto(origin + '/product/chatgpt?fixture=' + warmups + '#plan-plus')
+      await page.locator('#detail .lnav [data-buy]:enabled').waitFor()
+      await page.waitForLoadState('networkidle')
+      assert.equal(warmups, opens + 1)
+      if (preset?.siteKey) {
+        await page.waitForFunction(() => !!window.turnstile)
+      } else assert.equal(scripts, opens, 'a disabled or failed prefetch must not contact Cloudflare')
+      await page.locator('#detail .lnav [data-buy]').click()
+      await page.getByText(/验证已通过/).waitFor()
+      assert.equal(await page.evaluate(() => window.activeSiteKey), active.siteKey)
+      assert.equal(opens, warmups)
+      assert.equal(scripts, opens)
+    }
+  })
+
+check('A failed checkout stylesheet blocks the form and reloading preserves the selected Pro plan',
+  { partner: false }, async page => {
+    const stylesheet = '**/assets/purchase-flow-*.css'
+    await page.route(stylesheet, route => route.abort())
+    const failed = page.waitForEvent('requestfailed', req => /purchase-flow-.*\.css/.test(req.url()))
+    await page.goto(origin + '/product/chatgpt#plan-pro-5x')
+    await failed
+    await assertProDetail(page)
+    await page.locator('#detail .lnav [data-buy]').click()
+    await page.getByText('订单窗口暂时无法加载').waitFor()
+    assert.equal(await page.locator('.purchase-email-form').count(), 0)
+    await page.unroute(stylesheet)
+    const [response] = await Promise.all([
+      page.waitForResponse(stylesheet),
+      page.getByRole('button', { name: '重新加载页面' }).click(),
+    ])
+    assert.ok(response.ok())
+    await assertProDetail(page)
+  })
+
 check('Mobile checkout shares one stalled verification download and recovers when it arrives late',
   { partner: false, route: '/product/chatgpt#plan-plus' }, async page => {
     await page.setViewportSize({ width: 393, height: 852 })
@@ -349,22 +496,91 @@ check('Mobile ChatGPT checkout explains a slow or failed verification and keeps 
 
 const altchaConfig = { enabled: true, provider: 'altcha', purpose: 'order_create' }
 
-check('Mobile ALTCHA checkout offers a full reload when an old page references a missing module',
-  { partner: false, route: '/product/chatgpt#plan-plus' }, async page => {
-    await page.setViewportSize({ width: 393, height: 852 })
-    await page.route('**/api/orders/verification', route => route.fulfill({ json: altchaConfig }))
-    await page.route('**/assets/altcha-*.js', route => route.fulfill({ status: 404, body: 'Missing release asset' }))
-    await page.locator('#detail .lnav [data-buy]').click()
-    const widget = page.getByRole('group', { name: '安全验证' })
-    await widget.getByRole('alert').filter({ hasText: /加载失败.*刷新页面.*重新填写/ }).waitFor()
-    assert.ok(await widget.getByRole('button', { name: '重新验证' }).isHidden())
-    assert.ok(await page.getByRole('button', { name: '继续付款' }).isDisabled())
-    await Promise.all([
-      page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
-      widget.getByRole('button', { name: '刷新页面' }).click(),
-    ])
-    await page.locator('#detail .lnav [data-buy]:enabled').waitFor()
+async function altchaFixture(page) {
+  const { customerFixture } = await import('../tests/customer-fixture.ts')
+  const { db, env, request } = await customerFixture()
+  page.once('close', () => db.close())
+  Object.assign(env, {
+    ALTCHA_ENABLED: 'true', ALTCHA_HOSTNAMES: 'shop.example.invalid', ALTCHA_HMAC_KEY: randomBytes(32).toString('hex'),
   })
+  return request
+}
+
+for (const [asset, button] of [['storefront-order-dialogs', '重新加载页面'], ['altcha', '刷新页面']]) {
+  check('Mobile checkout recovers after the ' + asset + ' preload stalls across the first click',
+    { partner: false }, async page => {
+      const request = await altchaFixture(page)
+      const buyer = (await request('/api/orders/client', {})).headers.get('Set-Cookie').split(';')[0]
+      const queries = []
+      await page.route('**/api/orders/verification*', async route => {
+        const url = new URL(route.request().url())
+        queries.push(url.search)
+        const res = await request(url.pathname + url.search, undefined, buyer)
+        return route.fulfill({ status: res.status, json: await res.json() })
+      })
+      const chunk = '**/assets/' + asset + '-*.js'
+      const release = Promise.withResolvers()
+      let downloads = 0
+      await page.route(chunk, async route => {
+        downloads++
+        await release.promise
+        return route.fallback()
+      })
+      await page.setViewportSize({ width: 393, height: 852 })
+      await page.clock.install()
+      const reload = page.getByRole('button', { name: button, exact: true })
+      try {
+        await Promise.all([
+          page.waitForRequest(chunk),
+          page.waitForResponse('**/api/orders/verification?preload=1'),
+          page.goto(origin + '/product/chatgpt#plan-plus', { waitUntil: 'domcontentloaded' }),
+        ])
+        assert.deepEqual(queries, ['?preload=1'])
+        await page.locator('#detail .lnav [data-buy]').click()
+        if (asset === 'altcha') {
+          await page.locator('.order-verification-body[data-phase=downloading]').waitFor({ state: 'attached' })
+        } else {
+          await page.getByText('正在打开订单窗口').waitFor()
+        }
+        await page.clock.fastForward(8000)
+        assert.ok(await reload.isHidden())
+        await page.clock.fastForward(7001)
+        await reload.waitFor()
+        assert.ok(!queries.includes('?challenge=altcha'))
+      } finally {
+        release.resolve()
+      }
+      await page.locator('.purchase-email-form altcha-widget').getByText('已验证', { exact: true }).waitFor({ timeout: 15000 })
+      assert.ok(await reload.isHidden())
+      assert.deepEqual(queries, ['?preload=1', '', '?challenge=altcha'])
+      assert.equal(downloads, 1)
+    })
+}
+
+for (const extension of ['js', 'css']) {
+  check('Mobile ALTCHA checkout offers a reload after a failed ' + extension + ' preload',
+    { partner: false }, async page => {
+      await page.setViewportSize({ width: 393, height: 852 })
+      await page.route('**/api/orders/verification*', route => route.fulfill({ json: altchaConfig }))
+      const asset = '**/assets/altcha-*.' + extension
+      await page.route(asset, route => route.fulfill({ status: 404, body: 'Missing release asset' }))
+      const missing = page.waitForResponse(asset)
+      await page.goto(origin + '/product/chatgpt#plan-plus')
+      assert.equal((await missing).status(), 404)
+      await page.waitForLoadState('networkidle')
+      await page.locator('#detail .lnav [data-buy]').click()
+      const widget = page.getByRole('group', { name: '安全验证' })
+      await widget.getByRole('alert').filter({ hasText: /加载失败.*刷新页面.*重新填写/ }).waitFor()
+      assert.ok(await widget.getByRole('button', { name: '重新验证' }).isHidden())
+      assert.ok(await page.getByRole('button', { name: '继续付款' }).isDisabled())
+      await page.unroute(asset)
+      await Promise.all([
+        page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
+        widget.getByRole('button', { name: '刷新页面' }).click(),
+      ])
+      await page.waitForFunction(() => !!customElements.get('altcha-widget'))
+    })
+}
 
 check('Mobile ALTCHA checkout stops after one buyer refresh when the browser rejects cookies',
   { partner: false, route: '/product/chatgpt#plan-plus' }, async page => {
@@ -391,12 +607,7 @@ check('Mobile ALTCHA checkout stops after one buyer refresh when the browser rej
 
 check('Mobile ALTCHA checkout recovers a missing buyer cookie and submits a fresh proof under the storefront CSP',
   { partner: false, route: '/product/chatgpt#plan-plus', plans: [offer('plus', 'Plus', 13900)] }, async page => {
-    const { customerFixture } = await import('../tests/customer-fixture.ts')
-    const { db, env, request } = await customerFixture()
-    page.once('close', () => db.close())
-    Object.assign(env, {
-      ALTCHA_ENABLED: 'true', ALTCHA_HOSTNAMES: 'shop.example.invalid', ALTCHA_HMAC_KEY: randomBytes(32).toString('hex'),
-    })
+    const request = await altchaFixture(page)
     await page.locator('#detail .lnav [data-buy]:enabled').waitFor()
     const cookie = async req => await req.headerValue('cookie') ?? ''
     let clients = 0
@@ -427,6 +638,9 @@ check('Mobile ALTCHA checkout recovers a missing buyer cookie and submits a fres
     await page.setViewportSize({ width: 393, height: 852 })
     await page.clock.install()
     assert.equal((await page.reload()).headers()['content-security-policy'], csp)
+    await page.waitForFunction(() => !!customElements.get('altcha-widget'))
+    assert.deepEqual(challenges, [], 'preparing the local widget must not request a challenge')
+    assert.equal(await page.locator('altcha-widget').count(), 0)
     await page.locator('#detail .lnav [data-buy]').click()
     const form = page.locator('.purchase-email-form')
     const widget = form.getByRole('group', { name: '安全验证' })

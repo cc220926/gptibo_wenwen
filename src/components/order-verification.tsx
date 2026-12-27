@@ -1,40 +1,8 @@
 import '@/styles/order-verification.css'
 import { useEffect, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'
-import { api } from '@/lib/api'
+import { loadAltcha, loadTurnstileScript, readVerificationConfig, type Download, type Turnstile } from '@/lib/checkout-preload'
 import type { VerificationState } from '@/lib/order-client'
-
-type Turnstile = {
-  render: (element: HTMLElement, options: Record<string, unknown>) => string
-  remove: (id: string) => void
-}
-declare global { interface Window { turnstile?: Turnstile } }
-
-// Removing an in-flight script cannot prevent its execution. Share the download
-// and its original deadline across retries, dialog remounts and other widgets.
-let pendingScript: { ready: Promise<Turnstile>; startedAt: number } | undefined
-function loadTurnstileScript() {
-  if (pendingScript) return pendingScript
-  const ready = new Promise<Turnstile>((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-    script.async = true
-    function finish(client?: Turnstile) {
-      pendingScript = undefined
-      script.onload = script.onerror = null
-      if (client) resolve(client)
-      else {
-        script.remove()
-        reject(new Error('verification unavailable'))
-      }
-    }
-    script.onload = () => finish(window.turnstile)
-    script.onerror = () => finish()
-    document.head.appendChild(script)
-  })
-  pendingScript = { ready, startedAt: Date.now() }
-  return pendingScript
-}
 
 type Phase = 'loading' | 'downloading' | 'stalled' | 'verifying' | 'interactive' | 'passed' | 'expired' | 'error'
 const verificationHelp: Record<Phase, string> = {
@@ -56,7 +24,6 @@ function slowHelp(phase: Phase) {
   return '验证等待时间较长。可以继续等候，或点「重新验证」再试。'
 }
 
-// Read public configuration at checkout time so API enforcement and widget keys agree.
 export function OrderVerification({ onChange, action = "order_create", label = "安全验证" }: { action?: string; label?: string; onChange: (value: VerificationState) => void }) {
   const container = useRef<HTMLDivElement>(null)
   const attempt = useRef<AbortController>(null)
@@ -91,11 +58,18 @@ export function OrderVerification({ onChange, action = "order_create", label = "
       setStatus({ phase, message })
       return true
     }
+    // Offer a reload without abandoning an in-flight script that can still arrive.
+    const waitForDownload = <T,>({ ready, startedAt }: Download<T>) => {
+      update('downloading')
+      const remaining = startedAt + scriptTimeoutMs - Date.now()
+      downloadTimeout = window.setTimeout(() => update('stalled'), Math.max(0, remaining))
+      return ready
+    }
     const reject = (phase: 'error' | 'expired', message?: string) => {
       if (update(phase, message)) onChange({ ready: false })
     }
     onChange({ ready: false })
-    void api<{ enabled: boolean; provider?: string; siteKey?: string; purpose?: string }>('/api/orders/verification' + (action === 'order_create' ? '' : '?purpose=auth'), undefined, abort.signal).then(async config => {
+    void readVerificationConfig(action, abort.signal).then(async config => {
       if (abort.signal.aborted) return
       if (config.enabled === false || (action !== "order_create" && config.purpose !== "auth")) {
         update('passed')
@@ -106,7 +80,7 @@ export function OrderVerification({ onChange, action = "order_create", label = "
       if (config.enabled !== true) throw new Error('missing verification config')
       if (config.provider === 'altcha' && action === 'order_create' && config.purpose === action) {
         // An older open tab can refer to assets removed by a newer release.
-        const module = await import('@/lib/altcha').catch(() => {
+        const module = await waitForDownload(loadAltcha()).catch(() => {
           update('stalled', '验证组件加载失败，请刷新页面重试。刷新后需重新填写表单。')
         })
         if (!module || abort.signal.aborted || !container.current) return
@@ -117,14 +91,7 @@ export function OrderVerification({ onChange, action = "order_create", label = "
       }
       // Existing Workers and Go configurations omit the Turnstile provider name.
       if ((config.provider && config.provider !== 'turnstile') || !config.siteKey) throw new Error('invalid verification config')
-      client = window.turnstile
-      if (!client) {
-        const download = loadTurnstileScript()
-        update('downloading')
-        const remaining = download.startedAt + scriptTimeoutMs - Date.now()
-        downloadTimeout = window.setTimeout(() => update('stalled'), Math.max(0, remaining))
-        client = await download.ready
-      }
+      client = window.turnstile ?? await waitForDownload(loadTurnstileScript())
       if (abort.signal.aborted || !container.current) return
       update('verifying')
       widget = client.render(container.current, {

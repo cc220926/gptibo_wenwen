@@ -16,6 +16,7 @@ export const englishMessages: Readonly<Record<string, string>> = {
   '正在打开订单窗口': 'Opening the order window',
   '请重新加载页面后继续，已有订单可通过下单邮箱找回。': 'Reload the page to continue. Existing orders can be recovered with your purchase email.',
   '正在加载，请稍候。': 'Loading, please wait.',
+  '加载时间较长，可以继续等待或重新加载页面。': 'Loading is taking longer than usual. You can wait or reload the page.',
   '重新加载页面': 'Reload page',
   '查看购买指南': 'View buying guides',
   '该套餐已下架': 'This plan is no longer available',
