@@ -13,7 +13,11 @@ import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 import { searchPage } from './search-pages.ts'
 
-export type SeoEnv = Env & { STOREFRONT_BLOG_GUIDES?: string; SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> } }
+export type SeoEnv = Env & {
+  STOREFRONT_BLOG_GUIDES?: string
+  STOREFRONT_SEO_BRAND_NAME?: string
+  SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> }
+}
 function structuredDataForHelpArticle(origin: string, brand: string, article: PublicArticle): StructuredData {
   const url = origin + '/help/' + article.slug
   const category = publicHelpCategories.find(group => group.id === article.category)!
@@ -596,6 +600,8 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     } else {
       const cached = cachedCatalog(env, origin)
       brand = cached?.platformBranding?.name ?? ''
+      // Direct article visits must not read the database or consume a catalog request.
+      if (article && !brand) brand = env.STOREFRONT_SEO_BRAND_NAME?.trim() ?? ''
       if (!article && !brand) {
         try {
           const branding = await readOnlyDatabase(env.INTEREST_DB)

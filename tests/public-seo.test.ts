@@ -117,6 +117,7 @@ test('help pages provide standalone answers and no transactional scripts', async
 
 test('partner help uses the shared guides with scoped search, product, and order links', async t => {
   const s = await fixture(); t.after(() => s.db.close())
+  Object.assign(s.env, { STOREFRONT_SEO_BRAND_NAME: '仅用于主站' })
   const partner = await s.agent('Scoped Shop')
   s.db.prepare("UPDATE partners SET slug='ABC123' WHERE id=?").run(partner.id)
   s.db.prepare("INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES (?,'plus',11500,15900)").run(partner.id)
@@ -140,7 +141,7 @@ test('partner help uses the shared guides with scoped search, product, and order
       assert.equal(res.headers.get('Set-Cookie'), null)
       assert.match(res.headers.get('X-Robots-Tag') ?? '', /noindex/)
       const html = await res.text()
-      assert.doesNotMatch(html, /about#|FAQPage/)
+      assert.doesNotMatch(html, /about#|FAQPage|仅用于主站/)
       assert.ok(html.includes(`href="${base}/orders">查看或找回订单`))
       assert.ok(html.includes(`class="public-store-brand" href="${base}"`))
       assert.ok(html.includes(`href="${base}/help/" aria-current="location"`))
@@ -877,6 +878,45 @@ test('main help index shows the shop name with a cold or expired catalog', async
   const expired = await s.get('/help/')
   assert.equal(expired.status, 200)
   assert.match(await expired.text(), /<title>ChatGPT 代充帮助中心：付款、Session、到账与售后 · 更新后的商店<\/title>/)
+})
+
+test('main help articles use the public brand on a cold or expired catalog and prefer a warm catalog without reads', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  Object.assign(s.env, { STOREFRONT_SEO_BRAND_NAME: ' 甲 & 乙 ', MAIL_BRAND_NAME: '仅用于邮件' })
+  s.db.prepare("UPDATE platform_branding SET name='当前店名' WHERE id=1").run()
+  const prepare = t.mock.method(s.env.INTEREST_DB, 'prepare')
+  async function check(name: string) {
+    prepare.mock.resetCalls()
+    const response = await s.get('/help/order-recovery')
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    assert.ok(html.includes(' · ' + name + '</title>'))
+    assert.ok(html.includes('property="og:site_name" content="' + name + '"'))
+    assert.ok(html.includes('class="public-store-brand" href="/">' + name + '</a>'))
+    assert.ok(html.includes('class="public-document-footer">' + name + ' · 独立服务商'))
+    assert.doesNotMatch(html, /仅用于邮件/)
+    assert.equal(prepare.mock.callCount(), 0)
+  }
+  await check('甲 &amp; 乙')
+  assert.equal((await s.get('/')).status, 200)
+  await check('当前店名')
+  const expiredAt = Date.now() + 16_000
+  t.mock.method(Date, 'now', () => expiredAt)
+  await check('甲 &amp; 乙')
+})
+
+test('help articles stay available without a configured name or database', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.env.INTEREST_DB = { prepare() { throw new Error('PRIVATE FAILURE') }, batch() { throw new Error('write') } }
+  const response = await s.get('/help/order-recovery')
+  assert.equal(response.status, 200)
+  const html = await response.text()
+  assert.ok(html.includes('class="public-store-brand" href="/">商店</a>'))
+  assert.match(html, /下单邮箱/)
+  assert.ok(html.includes('href="/orders">查看或找回订单'))
+  assert.doesNotMatch(html, /PRIVATE FAILURE|public-seo-fallback/)
+  Object.assign(s.env, { STOREFRONT_SEO_BRAND_NAME: '  ' })
+  assert.equal(await (await s.get('/help/order-recovery')).text(), html)
 })
 
 test('home startup keeps purchase facts and product startup lists live prices', async t => {
