@@ -470,7 +470,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
 }
 
 export const mainHelpTitle = 'ChatGPT 代充帮助中心：付款、Session、到账与售后'
-export const mainHelpDescription = '选购 ChatGPT Plus、Pro 或 Codex 点数前，了解套餐区别、支持地区和提供 Session 的风险。已经付款？在这里查看如何找回订单、确认到账、申请售后和开具发票。'
+export const mainHelpDescription = 'ChatGPT Plus 和 Pro 代充怎么选？Codex 点数买多少合适？商城帮助中心介绍支付宝付款、会员续费和账号安全，也能帮你找回订单、确认到账、申请开票或售后。'
 function helpCenter(query: string, base: string, blogHome?: string) {
   const normalize = (text: string) => text.normalize('NFKC').toLowerCase()
   const terms = normalize(query).split(/[\s,，、。？！?!：:]+/).filter(Boolean)

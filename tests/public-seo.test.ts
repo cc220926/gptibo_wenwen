@@ -515,6 +515,8 @@ test('public buying guidance distinguishes payment, fulfilment, warranty, locati
   assert.ok(alipayGuide.includes('href="/product/chatgpt"'))
   assert.ok(alipayGuide.includes('datetime="2026-12-27"'))
   const sellerGuide = await read('/help/seller-check')
+  assert.match(articleCopy(sellerGuide), /自有账号开通.*仅续费.*我的订单/)
+  assert.ok(sellerGuide.includes('href="/product/chatgpt"'))
   assert.match(articleCopy(sellerGuide), /付款方式不会改变 ChatGPT 的地区限制/)
   assert.match(articleCopy(sellerGuide), /中国大陆目前未列入 OpenAI 的支持地区/)
   assert.ok(sellerGuide.includes(regions.href))
@@ -796,6 +798,14 @@ test('help search finds buying, order and billing questions and the search snipp
     ['支付宝 海外信用卡', 'open-plus-in-china', '复制金额'],
     ['支付宝 地区限制', 'seller-check', '中国大陆'],
     ['提交待确认', 'retry-original-order', '核对原提交'],
+    ['第一次 仅续费', 'seller-check', '购买须知'],
+    ['Plus 人民币价格', 'plus-rmb-price', '实付金额'],
+    ['Pro 10x 25x', 'plus-vs-pro', 'Pro 200'],
+    ['Codex 250 点数包', 'codex-credits', '一次性点数包'],
+    ['补点 月费', 'codex-top-up-or-upgrade', '当月的点数费'],
+    ['会员失效 质保', 'is-it-safe', '30 天'],
+    ['苹果账号代充', 'apple-login', '转发地址'],
+    ['充值慢', 'recharge-in-progress', '刷新进度'],
   ]
   for (const [query, slug, detail] of queries) {
     const path = '/help/' + slug
