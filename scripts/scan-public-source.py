@@ -177,6 +177,7 @@ def scan(root, files):
                         ('help.openai.com', '/en/articles/9793128-about-chatgpt-pro-tiers'),
                         ('learn.chatgpt.com', '/docs/agent-configuration/speed'),
                         ('learn.chatgpt.com', '/docs/auth'),
+                        ('openai.com', '/policies/terms-of-use/'),
                         ('support.apple.com', '/en-us/118223'),
                         ('support.apple.com', '/zh-cn/118428'),
                     }

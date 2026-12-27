@@ -509,8 +509,16 @@ test('public buying guidance distinguishes payment, fulfilment, warranty, locati
     assert.ok(page.includes('充值成功') && page.includes('30 天') && page.includes('封号'))
   }
   const domesticGuide = await read('/help/open-plus-in-china')
-  assert.match(domesticGuide, /class="help-article-answer">可以。/)
-  assert.ok(domesticGuide.includes('datetime="2026-11-24"'))
+  assert.match(articleCopy(domesticGuide), /中国大陆目前不在 OpenAI 公布的支持地区名单内/)
+  assert.match(articleCopy(domesticGuide), /支付宝付款[^。]+不会改变[^。]+地区限制/)
+  assert.ok(domesticGuide.includes(regions.href))
+  assert.ok(domesticGuide.includes('datetime="2026-12-27"'))
+  assert.match(articleCopy(credentials), /禁止共享登录凭据/)
+  const terms = publicArticles.find(a => a.slug === 'account-credentials')?.sources?.find(source => {
+    const url = new URL(source.href)
+    return url.hostname === 'openai.com' && url.pathname === '/policies/terms-of-use/'
+  })
+  assert.ok(terms && credentials.includes(terms.href))
 })
 
 function articleCopy(html: string) {
@@ -724,7 +732,7 @@ test('revised buying guides preserve canonical URLs and report their own review 
     assert.ok(html.includes(detail))
     assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>' + updated + '</lastmod>'))
   }
-  assert.ok(sitemap.includes('<loc>' + origin + '/help/order-recovery</loc><lastmod>2026-11-24</lastmod>'))
+  assert.ok(sitemap.includes('<loc>' + origin + '/help/order-recovery</loc><lastmod>2026-12-27</lastmod>'))
 })
 
 test('subscription help has distinct canonical pages, official sources and current sitemap dates', async t => {
@@ -748,7 +756,25 @@ test('subscription help has distinct canonical pages, official sources and curre
   }
 })
 
-test('help search finds feature and billing questions and the search snippet matches the answer', async t => {
+test('help questions have distinct answers and follow-up links lead to existing guides without loops', () => {
+  const bySlug = new Map(publicArticles.map(a => [a.slug, a]))
+  assert.equal(bySlug.size, publicArticles.length)
+  assert.equal(new Set(publicArticles.map(a => a.title)).size, publicArticles.length)
+  assert.equal(new Set(publicArticles.map(a => a.answer)).size, publicArticles.length)
+  for (const article of publicArticles) {
+    const seen = new Set([article.slug])
+    let next = article.nextHelp
+    while (next) {
+      assert.ok(!seen.has(next), 'Circular nextHelp link to ' + next)
+      seen.add(next)
+      const guide = bySlug.get(next)
+      assert.ok(guide, 'Missing nextHelp target ' + next)
+      next = guide.nextHelp
+    }
+  }
+})
+
+test('help search finds buying, order and billing questions and the search snippet matches the answer', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   const summary = await (await s.get('/llms.txt')).text()
   const queries = [
@@ -759,16 +785,25 @@ test('help search finds feature and billing questions and the search snippet mat
     ['隐藏邮箱', 'apple-login', '转发地址'],
     ['电子收据', 'invoice', 'Google Play'],
     ['截图 打码', 'after-sales', '邮件标题'],
+    ['邮箱找回订单', 'order-recovery', '验证并查看订单'],
+    ['72小时', 'renewal-before-expiry', '北京时间'],
+    ['取消保存', 'save-session', '30 天'],
+    ['支付宝 地区限制', 'open-plus-in-china', '中国大陆'],
+    ['提交待确认', 'retry-original-order', '核对原提交'],
   ]
   for (const [query, slug, detail] of queries) {
     const path = '/help/' + slug
     const results = await (await s.get('/help/?q=' + encodeURIComponent(query))).text()
     const visible = [...results.matchAll(/<li data-help-article data-search="[^"]*"><a [^>]*href="([^"]+)"/g)]
     assert.ok(visible.some(match => match[1] === path), query)
-    const article = publicArticles.find(item => item.slug === slug)!
+    assert.ok((await (await s.get(path)).text()).includes(detail), slug)
+  }
+  for (const article of publicArticles) {
+    const path = '/help/' + article.slug
     const html = await (await s.get(path)).text()
     assert.ok(summary.includes('[' + article.title + '](' + origin + path + ')'))
-    assert.ok(html.includes(detail), slug)
+    assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), article.slug)
+    assert.doesNotMatch(articleCopy(html), /多数订单\s*3\s*分钟/, article.slug)
     assert.ok(html.includes('<meta name="description" content="' + article.answer + '">'))
     assert.ok(html.includes('<meta property="og:description" content="' + article.answer + '">'))
     const question = jsonLd(html).find(item => item['@type'] === 'FAQPage').mainEntity[0]

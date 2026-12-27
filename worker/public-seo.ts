@@ -450,7 +450,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
       </nav>` : ''}
       <section class="help-article-support" aria-labelledby="help-article-support-title">
         <h2 id="help-article-support-title">订单问题还没解决？</h2>
-        <p>打开原订单，按页面提示联系支持或查看售后进度。联系客服时请提供订单号和报错文字。</p>
+        <p>在原订单里可以联系客服，也可以查看售后进度。请准备好订单号和报错信息，别把密码、Session 或验证码发给客服。</p>
         <div class="help-article-actions">
           <a class="help-article-primary" href="${base}/orders">查看或找回订单 <span aria-hidden="true">→</span></a>
           ${productHref ? `<a href="${escape(productHref)}">查看商品与教程</a>` : ''}
@@ -470,7 +470,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
 }
 
 export const mainHelpTitle = 'ChatGPT 代充帮助中心：付款、Session、到账与售后'
-export const mainHelpDescription = '购买 ChatGPT Plus / Pro 代充和 Codex 点数前后的常见问题：怎么选套餐，付款后怎么提交 Session，多久到账，怎样找回订单、申请发票，以及 30 天订阅质保的范围。'
+export const mainHelpDescription = '选购 ChatGPT Plus、Pro 或 Codex 点数前，了解套餐区别、支持地区和提供 Session 的风险。已经付款？在这里查看如何找回订单、确认到账、申请售后和开具发票。'
 function helpCenter(query: string, base: string, blogHome?: string) {
   const normalize = (text: string) => text.normalize('NFKC').toLowerCase()
   const terms = normalize(query).split(/[\s,，、。？！?!：:]+/).filter(Boolean)
@@ -494,11 +494,11 @@ function helpCenter(query: string, base: string, blogHome?: string) {
       <h1>${base ? '帮助中心' : 'ChatGPT 代充帮助中心'}</h1>
       <form class="help-search" action="${base}/help/" method="get" data-help-search role="search">
         <label class="help-visually-hidden" for="help-search-input">搜索帮助</label>
-        <input type="search" id="help-search-input" name="q" value="${escape(query)}" maxlength="120" autocomplete="off" placeholder="搜索问题，例如 Session 过期" aria-controls="help-topics">
+        <input type="search" id="help-search-input" name="q" value="${escape(query)}" maxlength="120" autocomplete="off" placeholder="例如 Session 过期" aria-controls="help-topics">
         <button type="submit">搜索</button>
       </form>
     </div>
-    <nav class="help-quick-links" aria-label="常用问题">${base ? '' : `<a href="${pricingPath}">价格表</a>`}<a href="${base}/help/order-recovery">找回订单</a><a href="${base}/help/session-expired">Session 过期</a><a href="${base}/help/completed-still-free">已完成但未显示会员</a></nav>
+    <nav class="help-quick-links" aria-label="常用问题">${base ? '' : `<a href="${pricingPath}">价格表</a>`}<a href="${base}/help/order-recovery">找回订单</a><a href="${base}/help/session-expired">Session 过期</a><a href="${base}/help/completed-still-free">订单已完成，仍是免费版</a></nav>
     <p class="help-results" data-help-results role="status"${terms.length ? '' : ' hidden'}>${terms.length ? result : ''}</p>
     <div class="help-topics" id="help-topics">${groups}</div>
     <p class="help-order-action">已经下单？ <a href="${base}/orders">回到我的订单</a></p>
