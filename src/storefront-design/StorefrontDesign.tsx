@@ -14,6 +14,9 @@ import type { StoreBranding } from '../../shared/store-branding'
 import type { SupportContacts } from '../../shared/support-contacts'
 import { startEffects, type DesignState } from './effects.js'
 import markup from './storefront.html?raw'
+import simpleCatalog from './simple-catalog.html?raw'
+import simpleCss from './simple-catalog.css?inline'
+import serviceCss from './simple-service.css?inline'
 import css from './storefront.css?inline'
 import passCss from './membership.css?inline'
 import mainShopCss from './main-shop.css?inline'
@@ -154,6 +157,18 @@ function partnerTiles(root: ShadowRoot, products: PublicProduct[], props: Props)
   })
 }
 
+function setupMainShop(template: DocumentFragment) {
+  const tiles = template.querySelector('.tiles')!
+  tiles.innerHTML = simpleCatalog
+  for (const heading of tiles.querySelectorAll<HTMLElement>('[data-brand]')) {
+    const mark = template.querySelector('.chiclets .mark-' + heading.dataset.brand)!.cloneNode(true) as HTMLElement
+    // Gemini uses the gradient definition in the original navigation icon.
+    mark.querySelector('defs')?.remove()
+    mark.setAttribute('aria-hidden', 'true')
+    heading.prepend(mark)
+  }
+}
+
 function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const one = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!
   const all = <T extends HTMLElement = HTMLElement>(selector: string) => Array.from(root.querySelectorAll<T>(selector))
@@ -172,9 +187,15 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const announcement = props.announcement
   const show = announcement && announcementApplies(announcement, 'store')
   notice.hidden = !show
+  if (!props.partner) {
+    const inline = chat && /^购前须知(?:[｜|]|$)/.test(announcement?.title ?? '')
+    if (inline && !notice.closest('.plan-guidance')) one('.plan-guidance').append(notice)
+    if (!inline && notice.closest('.plan-guidance')) one('.tiles').before(notice)
+  }
   if (show) {
-    one('.home-notice summary span').textContent = announcement.title || '站点公告'
-    one('.home-notice p').textContent = announcement.content
+    const compact = notice.closest('.plan-guidance') && announcement.title !== '购前须知'
+    one('.home-notice summary span').textContent = compact ? '购前须知' : announcement.title || '站点公告'
+    one('.home-notice p').textContent = (compact ? announcement.title + '\n' : '') + announcement.content
   } else {
     notice.open = false
   }
@@ -194,13 +215,13 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   for (const node of all('[data-wechat]')) node.textContent = state.wechat
   one('[data-contact=wechat]').textContent = '微信 ' + (state.wechat || '—')
   one('[data-contact=qq]').textContent = 'QQ ' + (props.contacts?.qq || '—')
+  one('[data-contact=wechat]').hidden = !state.wechat
+  one('[data-contact=qq]').hidden = !props.contacts?.qq
+  one('.wx button').textContent = state.wechat ? '复制微信号' : '联系支持'
   if (props.partner) {
     one('#service-protection').setAttribute('aria-label', '售后说明')
-    one('[data-contact=wechat]').hidden = !state.wechat
-    one('[data-contact=qq]').hidden = !props.contacts?.qq
     const supportLink = one<HTMLAnchorElement>('.ask a')
     supportLink.firstChild!.textContent = state.wechat ? '复制客服微信 ' : '联系支持'
-    one('.wx button').textContent = state.wechat ? '复制微信号' : '联系支持'
   }
   for (const link of all<HTMLAnchorElement>('[data-blog]')) {
     link.hidden = !props.blog
@@ -221,19 +242,21 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const links = id === 'chatgpt' ? '[data-chatgpt-link], .fcols > div:first-child li:first-child' : '[data-jump="' + id + '"]'
     for (const el of all(links)) el.hidden = !visible
   }
-  const plus = tiers[0]
-  const pro = tiers.slice(1).filter(p => p.enabled && p.price !== null)
-  const status = subscriptionSaleStatus(props.checkoutEnabled, tiers.some(p => p.enabled))
-  one('#chatgpt .ctas .pill').textContent = status ? '查看套餐' : '选择套餐'
-  const priceSummary = [
-    plus.enabled ? 'Plus ' + state.prices.plus + ' / 月' : '',
-    pro.length ? 'Pro ' + money(Math.min(...pro.map(p => p.price!)) * 100) + (pro.length > 1 ? ' / 月起' : ' / 月') : '',
-  ].filter(Boolean)
-  const summary = one('#chatgpt .fine')
-  summary.toggleAttribute('data-prices', !status)
-  summary.textContent = status || priceSummary.join('  ·  ')
   const deck = subscriptionDeck(tiers, props.partner)
-  one('.plan-stage').classList.toggle('single-plan', deck.length === 1)
+  if (props.partner) {
+    const plus = tiers[0]
+    const pro = tiers.slice(1).filter(p => p.enabled && p.price !== null)
+    const status = subscriptionSaleStatus(props.checkoutEnabled, tiers.some(p => p.enabled))
+    one('#chatgpt .ctas .pill').textContent = status ? '查看套餐' : '选择套餐'
+    const priceSummary = [
+      plus.enabled ? 'Plus ' + state.prices.plus + ' / 月' : '',
+      pro.length ? 'Pro ' + money(Math.min(...pro.map(p => p.price!)) * 100) + (pro.length > 1 ? ' / 月起' : ' / 月') : '',
+    ].filter(Boolean)
+    const summary = one('#chatgpt .fine')
+    summary.toggleAttribute('data-prices', !status)
+    summary.textContent = status || priceSummary.join('  ·  ')
+    one('.plan-stage').classList.toggle('single-plan', deck.length === 1)
+  }
   for (const tier of tiers) {
     const price = state.prices[tier.id] ?? '—'
     const tierStatus = subscriptionSaleStatus(props.checkoutEnabled, tier.enabled)
@@ -241,19 +264,31 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const input = one<HTMLInputElement>('input[name=plan][value="' + tier.id + '"]')
     input.disabled = !tier.enabled
     const option = input.closest('label')!
+    option.querySelector('.p')!.firstChild!.textContent = price
+    option.querySelector('.p small')!.textContent = ' ' + period
+    const shortcut = one('.lineup a[href$="#plan-' + tier.id + '"]')
+    shortcut.toggleAttribute('data-unavailable', Boolean(tierStatus))
+    const amount = shortcut.querySelector('em')!
+    const layer = deck.indexOf(tier.id)
+    option.hidden = layer < 0
+    shortcut.hidden = tier.price === null
+    if (!props.partner) {
+      const unit = document.createElement('small')
+      unit.textContent = '/月'
+      amount.replaceChildren(price, unit)
+      const label = shortcut.querySelector('strong')!
+      label.dataset.tier = tier.name
+      label.textContent = tierStatus || '选购'
+      continue
+    }
+    amount.textContent = price + '/月' + (tierStatus ? '\n' + tierStatus : '')
     const pass = one('[data-plan="' + tier.id + '"]')
     pass.toggleAttribute('data-unavailable', Boolean(tierStatus))
     const galleryPrice = pass.querySelector('.c-price')!
     galleryPrice.firstChild!.textContent = tierStatus || price
     galleryPrice.querySelector('small')!.textContent = tierStatus ? '' : '/月'
-    option.querySelector('.p')!.firstChild!.textContent = price
-    option.querySelector('.p small')!.textContent = ' ' + period
-    const shortcut = one('.lineup a[href$="#plan-' + tier.id + '"]')
-    shortcut.toggleAttribute('data-unavailable', Boolean(tierStatus))
-    shortcut.querySelector('em')!.textContent = price + '/月' + (tierStatus ? '\n' + tierStatus : '')
-    const layer = deck.indexOf(tier.id)
     pass.dataset.layer = String(layer)
-    option.hidden = shortcut.hidden = pass.hidden = layer < 0
+    pass.hidden = layer < 0
     if (pass.hidden && pass.hasAttribute('data-preview')) {
       pass.removeAttribute('data-preview')
       one('.plan-stage').removeAttribute('data-previewing')
@@ -287,9 +322,11 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const [creditTile, smsTile] = all('.codex-item')
   creditTile.hidden = !credits
   smsTile.hidden = !sms
-  one('#term').hidden = !credits
-  one('#codex .sub').textContent = credits && sms ? '点数直充到账，接码可前往外站购买。'
-    : credits ? '一次性点数包，充到你自己的账号。' : '本站接码缺货，可前往外站购买。'
+  if (props.partner) {
+    one('#term').hidden = !credits
+    one('#codex .sub').textContent = credits && sms ? '点数直充到账，接码可前往外站购买。'
+      : credits ? '一次性点数包，充到你自己的账号。' : '本站接码缺货，可前往外站购买。'
+  }
   one('.chiclet[data-jump=codex] small').textContent = credits && sms ? '点数 · 接码' : credits ? '点数' : '接码'
   const rows = creditTile.querySelector('.rows')!
   const creditRows = document.createDocumentFragment()
@@ -301,7 +338,10 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   }
   rows.replaceChildren(creditRows)
   const muse = available('muse')
-  one('#muse .fine').textContent = muse.length ? money(muse[0].price_cents) + ' 起。' + muse.map(p => p.name.replace(/^Muse\s*/i,'').split(' · ')[0] + ' ' + money(p.price_cents)).join('，') + '。' : '暂停售卖'
+  const musePrice = one('#muse .fine')
+  if (!muse.length) musePrice.textContent = '暂停售卖'
+  else if (!props.partner) musePrice.textContent = money(muse[0].price_cents) + (muse.length > 1 ? ' 起' : '')
+  else musePrice.textContent = money(muse[0].price_cents) + ' 起。' + muse.map(p => p.name.replace(/^Muse\s*/i,'').split(' · ')[0] + ' ' + money(p.price_cents)).join('，') + '。'
   if (props.partner) {
     const gemini = product('gemini')
     one('#gemini').hidden = !gemini
@@ -330,7 +370,8 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss].join('\n')
+    const homeStyles = latest.current.props.partner ? [] : [simpleCss, serviceCss]
+    style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss, ...homeStyles].join('\n')
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'
     // Only the checked-in template is parsed as markup. Store values are bound as text.
@@ -341,6 +382,8 @@ export function StorefrontDesign(props: Props) {
       template.content.querySelectorAll<HTMLElement>('[data-partner-label]').forEach(node => {
         node.textContent = node.dataset.partnerLabel!
       })
+    } else {
+      setupMainShop(template.content)
     }
     surface.append(template.content)
     root.replaceChildren(style, surface)
@@ -349,7 +392,7 @@ export function StorefrontDesign(props: Props) {
     renderData(root, latest.current.props, latest.current.state)
     active.current = startEffects(root, () => latest.current.state)
     return () => { active.current?.dispose(); active.current = null; root.replaceChildren() }
-  }, [activitySlot])
+  }, [activitySlot, props.partner])
   useLayoutEffect(() => {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)

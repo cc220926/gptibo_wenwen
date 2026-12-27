@@ -127,6 +127,47 @@ check('Main Chinese home keeps the inline announcement', { partner: false, annou
   assert.equal(await page.locator('.announcement-dialog:visible').count(), 0)
 })
 
+check('Main shop aligns the four live prices, and keeps the purchase notice when plans disappear',
+  { partner: false, announcement: { ...notice, title: '购前须知｜下单前请仔细阅读' }, plans: [...tiers, ...credits] },
+  async (page, catalog, refresh) => {
+    const offers = page.locator('#home-plans a:visible')
+    const noticeToggle = page.locator('.home-notice summary')
+    await offers.first().waitFor()
+    assert.equal(await page.locator('#home .plan-stage, #home .terminal').count(), 0)
+    const positions = () => offers.evaluateAll(nodes => nodes.map(node => {
+      const { y, right } = node.querySelector('em').getBoundingClientRect()
+      return { y, right }
+    }))
+    const desktop = await positions()
+    assert.equal(desktop.length, 4)
+    assert.equal(new Set(desktop.map(p => p.y)).size, 1)
+    assert.equal(await noticeToggle.innerText(), '购前须知')
+    await page.setViewportSize({ width: 390, height: 844 })
+    const mobile = await positions()
+    assert.equal(new Set(mobile.map(p => p.y)).size, 4)
+    assert.equal(new Set(mobile.map(p => p.right)).size, 1)
+    const plus = offers.first()
+    await plus.focus()
+    catalog.plans[0].price_cents = 13200
+    catalog.plans[1].enabled = 0
+    catalog.plans[2].delisted = 1
+    await refresh()
+    await page.locator('#home-plans a[data-unavailable]:visible').waitFor()
+    assert.equal(await offers.count(), 3)
+    assert.equal(await plus.locator('em').textContent(), '¥132/月')
+    assert.ok(await plus.evaluate(el => el.matches(':focus')))
+    assert.equal(await offers.nth(1).locator('strong').textContent(), '暂停售卖')
+    await noticeToggle.click()
+    assert.match(await page.locator('.home-notice p').innerText(), /下单前请仔细阅读/)
+    catalog.plans = credits
+    await refresh()
+    await page.locator('#chatgpt').waitFor({ state: 'hidden' })
+    assert.equal(await offers.count(), 0)
+    assert.equal(await noticeToggle.innerText(), catalog.announcement.title)
+    assert.equal(await page.locator('.home-notice p').innerText(), notice.content)
+    await page.locator('#codex .codex-item:visible').waitFor()
+  })
+
 check('English partner deck follows added and removed offers', { locale: 'en', plans: [tiers[0]] },
   async (page, catalog, refresh) => {
     // Exercise the rotating deck as well as the static layout used for single offers.

@@ -67,7 +67,9 @@ export function startEffects(root, get) {
     setPlan(event.target.value, true)
   })
   const scrollTo = (id, smooth = true) => {
-    const element = root.getElementById(id)
+    const element = id === 'codex' && !get().partner
+      ? $('#codex .codex-item:not([hidden])')
+      : root.getElementById(id)
     if (!element) return
     if (element.hasAttribute('tabindex')) element.focus({ preventScroll: true })
     element.scrollIntoView({ behavior: smooth && !reduced() ? 'smooth' : 'instant' })
@@ -98,27 +100,31 @@ export function startEffects(root, get) {
   if (sharedHeader) headerObserver.observe(sharedHeader)
   headerObserver.observe(nav)
   observers.push(headerObserver)
-  const stage = $('.plan-stage')
-  const lineup = $('.lineup')
-  const passes = $$('.plan-stage [data-plan]')
-  const links = $$('.lineup a')
-  const previewPlan = link => {
-    const active = passes.find(card => !card.hidden && link?.hash === '#plan-' + card.dataset.plan)
-    stage.toggleAttribute('data-previewing', Boolean(active))
-    for (const card of passes) card.toggleAttribute('data-preview', card === active)
+  let previewPlan
+  if (get().partner) {
+    const stage = $('.plan-stage')
+    const lineup = $('.lineup')
+    const passes = $$('.plan-stage [data-plan]')
+    const links = $$('.lineup a')
+    previewPlan = link => {
+      const active = passes.find(card => !card.hidden && link?.hash === '#plan-' + card.dataset.plan)
+      stage.toggleAttribute('data-previewing', Boolean(active))
+      for (const card of passes) card.toggleAttribute('data-preview', card === active)
+    }
+    links.forEach(link => {
+      const preview = () => previewPlan(link)
+      on(link, 'pointerenter', event => { if (event.pointerType !== 'touch') preview() })
+      on(link, 'focus', preview)
+    })
+    on($('.membership'), 'pointerleave', () => previewPlan(links.find(link => link === root.activeElement)))
+    on(lineup, 'focusout', () => previewPlan(null))
+    // The artwork isn't a focus target. Keep focus on its price link until click
+    // so that mousedown doesn't remove the very card receiving the press.
+    on(stage, 'mousedown', event => {
+      if (event.button === 0 && lineup.contains(root.activeElement)) event.preventDefault()
+    })
+    passes.forEach(c => on(c, 'click', () => { get().navigate('product/chatgpt', '#plan-' + c.dataset.plan) }))
   }
-  links.forEach(link => {
-    const preview = () => previewPlan(link)
-    on(link, 'pointerenter', event => { if (event.pointerType !== 'touch') preview() })
-    on(link, 'focus', preview)
-  })
-  on($('.membership'), 'pointerleave', () => previewPlan(links.find(link => link === root.activeElement)))
-  on(lineup, 'focusout', () => previewPlan(null))
-  // The artwork isn't a focus target. Keep focus on its price link until click
-  // so that mousedown doesn't remove the very card receiving the press.
-  on(stage, 'mousedown', event => {
-    if (event.button === 0 && lineup.contains(root.activeElement)) event.preventDefault()
-  })
   const present = () => {
     const state = get()
     const detail = state.detail
@@ -126,7 +132,7 @@ export function startEffects(root, get) {
     $('#home').hidden = detail
     $('#detail').hidden = !detail
     if (changed) {
-      previewPlan(null)
+      previewPlan?.(null)
       watchPurchaseOptions()
       const page = detail ? $('#detail') : $('#home')
       page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter')
@@ -147,7 +153,7 @@ export function startEffects(root, get) {
   on(root, 'click', event => {
     const el = event.target.closest('a,button')
     if (!el) {
-      if (event.target.closest('#claude')) $('[data-claude]')?.click()
+      if (get().partner && event.target.closest('#claude')) $('[data-claude]')?.click()
       return
     }
     if (el.hasAttribute('data-buy')) {
@@ -180,7 +186,7 @@ export function startEffects(root, get) {
     if (el.tagName === 'BUTTON' && el.dataset.action === 'orders') get().action('orders')
   })
   /* ---------- motion ---------- */
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const calm = !get().partner || reduced()
   if (!calm) {
     $('.surface').classList.add('motion')
     // rise-in for tile copy and art, staggered within each tile
@@ -210,7 +216,6 @@ export function startEffects(root, get) {
     }
     box.innerHTML = '<span class="caret"></span>'; later(step, 400)
   }
-  passes.forEach(c => on(c, 'click', () => { get().navigate('product/chatgpt', '#plan-' + c.dataset.plan) }))
   /* ---------- trust bits ---------- */
   // support is online 9:00–23:00 Beijing time
   const bjHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(new Date()))

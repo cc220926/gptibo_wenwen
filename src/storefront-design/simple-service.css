@@ -1,0 +1,126 @@
+/* Keep the information below the catalog on the same grid as the products. */
+.surface.home-polished:not(.partner-surface) :is(.trust,.voices,#help,.footer) .wrap { width: var(--shop-width); }
+.surface.home-polished:not(.partner-surface) #home :is(.trust,.voices,#help) {
+  --section-title: 24px;
+  --panel-inset: 22px;
+  padding: 36px 0 0;
+  background: var(--white);
+}
+.surface.home-polished:not(.partner-surface) #home .trust { border-top: 1px solid var(--shop-border); }
+.surface.home-polished:not(.partner-surface) #home #help { padding-bottom: 40px; }
+.surface.home-polished:not(.partner-surface) :is(.trust,.voices,[id=help]) :is(h2,.flow-title) {
+  margin: 0 0 18px;
+  font-size: var(--section-title);
+  font-weight: 620;
+  line-height: 1.35;
+}
+.surface.home-polished:not(.partner-surface) :is(.trust,.voices,[id=help]) :is(p,.more) { font-size: 14px; line-height: 1.6; }
+.surface.home-polished:not(.partner-surface) :is(.trust,.voices,#help) [data-rise] { opacity: 1; transform: none; transition: none; }
+.surface.home-polished:not(.partner-surface) .trust .trust-head { align-items: center; gap: 16px; padding: 0 0 20px; margin-bottom: 24px; }
+.surface.home-polished:not(.partner-surface) .trust .count { font-size: 32px; line-height: 1.2; color: var(--ink); background: none; }
+.surface.home-polished:not(.partner-surface) .trust .count small { font-size: 16px; }
+.surface.home-polished:not(.partner-surface) .trust .trust-head h2 { font-size: 17px; margin: 0 0 2px; }
+.surface.home-polished:not(.partner-surface) .trust .flow { padding: 0 0 22px; }
+.surface.home-polished:not(.partner-surface) .trust .rail { gap: 18px 26px; }
+.surface.home-polished:not(.partner-surface) .trust .rail::before,
+.surface.home-polished:not(.partner-surface) .trust .rail::after { content: none; }
+.surface.home-polished:not(.partner-surface) .trust .rail li {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  column-gap: 9px;
+  align-content: start;
+  opacity: 1;
+  transition: none;
+}
+.surface.home-polished:not(.partner-surface) .trust .rail .node {
+  width: 20px;
+  height: 22px;
+  grid-row: span 2;
+  margin: 0;
+  color: var(--shop-blue);
+  background: none;
+  box-shadow: none;
+}
+.surface.home-polished:not(.partner-surface) .trust .node svg { width: 20px; height: 20px; }
+.surface.home-polished:not(.partner-surface) .trust .rail p { max-width: none; }
+.surface.home-polished:not(.partner-surface) .trust b,
+.surface.home-polished:not(.partner-surface) #help :is(h3,strong) { font-size: 16px; font-weight: 600; line-height: 1.45; }
+.surface.home-polished:not(.partner-surface) .trust .proof,
+.surface.home-polished:not(.partner-surface) #help .help { gap: var(--shop-gap); }
+.surface.home-polished:not(.partner-surface) .trust .ticket[hidden] + .extras { grid-column: 1 / -1; }
+.surface.home-polished:not(.partner-surface) .trust :is(.ticket,.extras),
+.surface.home-polished:not(.partner-surface) #help .help-card {
+  padding: var(--panel-inset);
+  background: var(--shop-soft);
+  border-radius: var(--shop-radius);
+  box-shadow: none;
+}
+.surface.home-polished:not(.partner-surface) .trust .ticket { display: block; }
+.surface.home-polished:not(.partner-surface) .trust .ticket::before,
+.surface.home-polished:not(.partner-surface) .trust .ticket::after { content: none; }
+.surface.home-polished:not(.partner-surface) .trust :is(.stub,.stamp) { display: none; }
+.surface.home-polished:not(.partner-surface) .trust .ticket-body { padding: 0; }
+.surface.home-polished:not(.partner-surface) .trust .t-days { margin: 3px 0 12px; font-size: 24px; font-weight: 620; line-height: 1.3; }
+.surface.home-polished:not(.partner-surface) .trust .t-days small { font-size: 16px; margin-left: 4px; }
+.surface.home-polished:not(.partner-surface) .trust .ticket dl { gap: 6px; }
+.surface.home-polished:not(.partner-surface) .trust .ticket dl div { padding-top: 6px; border-top: 1px solid var(--shop-border); }
+.surface.home-polished:not(.partner-surface) .trust .extras { gap: 14px; align-content: center; }
+.surface.home-polished:not(.partner-surface) .trust .extras div { padding: 0; background: none; border-radius: 0; }
+.surface.home-polished:not(.partner-surface) .trust .extras div + div { padding-top: 14px; border-top: 1px solid var(--shop-border); }
+
+/* Customer quotes use thumbnails. The existing dialog shows the full screenshot. */
+.surface.home-polished:not(.partner-surface) #home .voices {
+  width: var(--shop-width);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.surface.home-polished:not(.partner-surface) #home .voices .wrap { width: 100%; }
+.surface.home-polished:not(.partner-surface) .voices h2 { margin-bottom: 4px; }
+.surface.home-polished:not(.partner-surface) .voices .voices-sub { margin: 0; }
+.surface.home-polished:not(.partner-surface) .voices .scroll-ctrl { grid-area: 1 / 2; width: auto; gap: 6px; }
+.surface.home-polished:not(.partner-surface) .voices .scroll-ctrl button { background: var(--shop-soft); border-radius: 9px; }
+.surface.home-polished:not(.partner-surface) .voices .scroll-ctrl button:hover { color: var(--shop-blue); }
+.surface.home-polished:not(.partner-surface) .voices .scroller { grid-column: 1 / -1; gap: var(--shop-gap); padding: 0; scroll-padding: 0; }
+.surface.home-polished:not(.partner-surface) .voices .voice {
+  flex-basis: calc((100% - 2 * var(--shop-gap)) / 3);
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 5px 14px;
+  align-content: center;
+  padding: 18px;
+  background: var(--white);
+  border: 1px solid var(--shop-border);
+  border-radius: var(--shop-radius);
+  transition: none;
+  outline-offset: -3px;
+}
+.surface.home-polished:not(.partner-surface) .voices .voice:hover { transform: none; border-color: var(--shop-blue); }
+.surface.home-polished:not(.partner-surface) .voices .voice img { grid-row: span 2; width: 52px; height: 52px; align-self: center; border: 0; border-radius: 7px; }
+.surface.home-polished:not(.partner-surface) .voices .voice q { margin: 0; font-size: 15px; line-height: 1.45; font-weight: 550; }
+.surface.home-polished:not(.partner-surface) .voices .voice span { margin: 0; }
+.surface.home-polished:not(.partner-surface) #help .help-card { display: flex; flex-direction: column; align-items: flex-start; }
+.surface.home-polished:not(.partner-surface) #help :is(.more,.wx) { min-height: 44px; max-width: 100%; margin-top: auto; display: flex; align-items: center; }
+.surface.home-polished:not(.partner-surface) #help .pill { border-radius: 9px; transition: none; }
+.surface.home-polished:not(.partner-surface) #help .status.on i { animation: none; box-shadow: none; }
+.surface.home-polished:not(.partner-surface) .footer { background: var(--shop-soft); line-height: 1.65; overflow-wrap: anywhere; }
+.surface.home-polished:not(.partner-surface) .footer .fcols { padding-bottom: 0; font-size: 13px; }
+.surface.home-polished:not(.partner-surface) .footer .fcols li { margin-bottom: 4px; }
+@media (max-width: 960px) {
+  .surface.home-polished:not(.partner-surface) .voices .voice { flex-basis: calc((100% - var(--shop-gap)) / 2); }
+}
+@media (max-width: 734px) {
+  .surface.home-polished:not(.partner-surface) #home :is(.trust,.voices,#help) { --section-title: 20px; --panel-inset: 16px; padding-top: 28px; }
+  .surface.home-polished:not(.partner-surface) #home #help { padding-bottom: 28px; }
+  .surface.home-polished:not(.partner-surface) .trust .ticket dl div { grid-template-columns: 90px 1fr; gap: 8px; }
+  .surface.home-polished:not(.partner-surface) .voices .voice { flex-basis: min(94%, 330px); padding: 15px; }
+  .surface.home-polished:not(.partner-surface) .footer .fcols a { min-height: 40px; }
+}
+@media (max-width: 500px) {
+  .surface.home-polished:not(.partner-surface) #home .voices { display: block; position: relative; }
+  .surface.home-polished:not(.partner-surface) .voices h2 { padding-right: 96px; }
+  .surface.home-polished:not(.partner-surface) .voices .scroll-ctrl { position: absolute; top: 19px; right: 0; }
+  .surface.home-polished:not(.partner-surface) .voices .scroller { margin-top: 14px; }
+}
