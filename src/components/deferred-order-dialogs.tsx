@@ -1,21 +1,32 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { preloadVerification } from '@/lib/checkout-preload'
+import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import type { StorefrontOrderDialogsProps } from './storefront-order-dialogs'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 
 function LoadingDialog({ purchase, recovery, failed = false }: StorefrontOrderDialogsProps & { failed?: boolean }) {
   const { t } = useStorefrontI18n()
+  const open = purchase.open || recovery.open
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!open || failed) return
+    const timer = window.setTimeout(() => setSlow(true), 15000)
+    return () => clearTimeout(timer)
+  }, [open, failed])
   const close = () => {
     purchase.onOpenChange(false)
     purchase.onCloseComplete?.()
     recovery.onClose()
   }
-  return <Dialog open={purchase.open || recovery.open} onOpenChange={open => { if (!open) close() }}>
+  return <Dialog open={open} onOpenChange={open => { if (!open) close() }}>
     <DialogContent><DialogHeader>
       <DialogTitle>{t(failed ? '订单窗口暂时无法加载' : '正在打开订单窗口')}</DialogTitle>
-      <DialogDescription>{t(failed ? '请重新加载页面后继续，已有订单可通过下单邮箱找回。' : '正在加载，请稍候。')}</DialogDescription>
-    </DialogHeader>{failed && <a href="">{t('重新加载页面')}</a>}</DialogContent>
+      <DialogDescription>{t(failed ? '请重新加载页面后继续，已有订单可通过下单邮箱找回。'
+        : slow ? '加载时间较长，可以继续等待或重新加载页面。' : '正在加载，请稍候。')}</DialogDescription>
+    </DialogHeader>
+    {(failed || slow) && <Button type="button" onClick={() => window.location.reload()}>{t('重新加载页面')}</Button>}
+    </DialogContent>
   </Dialog>
 }
 
@@ -36,13 +47,21 @@ export function DeferredOrderDialogs({ preload, ...props }: StorefrontOrderDialo
     const controller = new AbortController()
     // Give product rendering priority and skip short visits. Loading the module
     // early avoids suspending on the first click without mounting any dialogs.
-    const timer = window.setTimeout(() => {
+    let timer: number | undefined
+    const warm = () => {
       if (document.hidden) return
+      document.removeEventListener('visibilitychange', schedule)
       void preloadVerification(controller.signal).catch(() => {}) // The live check can retry.
       void loadDialogs().then(module => {
         if (!controller.signal.aborted) setLoaded(() => module.default)
       })
-    }, 250)
+    }
+    const schedule = () => {
+      clearTimeout(timer)
+      if (!document.hidden) timer = window.setTimeout(warm, 250)
+    }
+    document.addEventListener('visibilitychange', schedule, { signal: controller.signal })
+    schedule()
     return () => { controller.abort(); clearTimeout(timer) }
   }, [preload, requested])
   // Keep the loaded dialogs mounted for their existing closing transitions and steps.

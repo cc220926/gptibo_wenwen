@@ -253,6 +253,37 @@ check('Checkout preloads on a purchasable product without starting a challenge b
     assert.equal(await page.evaluate(() => window.renderCount), 1)
   })
 
+check('Checkout waits for a visible product and respects data saver',
+  { partner: false }, async page => {
+    const requests = []
+    page.on('request', request => {
+      if (/storefront-order-dialogs-.*\.js$|\/api\/orders\/verification/.test(request.url())) requests.push(request.url())
+    })
+    await page.addInitScript(() => {
+      const saveData = location.search === '?save'
+      Object.defineProperty(navigator, 'connection', { value: { saveData } })
+      Object.defineProperty(document, 'hidden', { value: !saveData, configurable: true })
+    })
+    const product = origin + '/product/chatgpt'
+    await page.goto(product + '?save#plan-plus')
+    const buy = page.locator('#detail .lnav [data-buy]:enabled')
+    await buy.waitFor()
+    await page.waitForLoadState('networkidle')
+    assert.deepEqual(requests, [])
+    await page.goto(product + '#plan-plus')
+    await buy.waitFor()
+    await page.waitForLoadState('networkidle')
+    assert.deepEqual(requests, [])
+    const warm = page.waitForResponse('**/api/orders/verification?preload=1')
+    await page.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await warm
+    await page.waitForLoadState('networkidle')
+    assert.equal(requests.length, 2)
+  })
+
 check('Checkout reloads the current verification settings after a failed, disabled or stale preload',
   { partner: false }, async page => {
     await page.setViewportSize({ width: 393, height: 852 })
@@ -298,16 +329,24 @@ check('Checkout reloads the current verification settings after a failed, disabl
     }
   })
 
-check('Failed checkout stylesheet preload never opens a partially styled payment form',
+check('A failed checkout stylesheet blocks the form and reloading preserves the selected Pro plan',
   { partner: false }, async page => {
-    await page.route('**/assets/purchase-flow-*.css', route => route.abort())
+    const stylesheet = '**/assets/purchase-flow-*.css'
+    await page.route(stylesheet, route => route.abort())
     const failed = page.waitForEvent('requestfailed', req => /purchase-flow-.*\.css/.test(req.url()))
-    await page.goto(origin + '/product/chatgpt#plan-plus')
+    await page.goto(origin + '/product/chatgpt#plan-pro-5x')
     await failed
-    await page.waitForLoadState('networkidle')
+    await assertProDetail(page)
     await page.locator('#detail .lnav [data-buy]').click()
     await page.getByText('订单窗口暂时无法加载').waitFor()
     assert.equal(await page.locator('.purchase-email-form').count(), 0)
+    await page.unroute(stylesheet)
+    const [response] = await Promise.all([
+      page.waitForResponse(stylesheet),
+      page.getByRole('button', { name: '重新加载页面' }).click(),
+    ])
+    assert.ok(response.ok())
+    await assertProDetail(page)
   })
 
 check('Mobile checkout shares one stalled verification download and recovers when it arrives late',
@@ -527,6 +566,67 @@ check('Mobile ChatGPT checkout explains a slow or failed verification and keeps 
 
 const altchaConfig = { enabled: true, provider: 'altcha', purpose: 'order_create' }
 
+async function altchaFixture(page) {
+  const { customerFixture } = await import('../tests/customer-fixture.ts')
+  const { db, env, request } = await customerFixture()
+  page.once('close', () => db.close())
+  Object.assign(env, {
+    ALTCHA_ENABLED: 'true', ALTCHA_HOSTNAMES: 'shop.example.invalid', ALTCHA_HMAC_KEY: randomBytes(32).toString('hex'),
+  })
+  return request
+}
+
+for (const [asset, button] of [['storefront-order-dialogs', '重新加载页面'], ['altcha', '刷新页面']]) {
+  check('Mobile checkout recovers after the ' + asset + ' preload stalls across the first click',
+    { partner: false }, async page => {
+      const request = await altchaFixture(page)
+      const buyer = (await request('/api/orders/client', {})).headers.get('Set-Cookie').split(';')[0]
+      const queries = []
+      await page.route('**/api/orders/verification*', async route => {
+        const url = new URL(route.request().url())
+        queries.push(url.search)
+        const res = await request(url.pathname + url.search, undefined, buyer)
+        return route.fulfill({ status: res.status, json: await res.json() })
+      })
+      const chunk = '**/assets/' + asset + '-*.js'
+      const release = Promise.withResolvers()
+      let downloads = 0
+      await page.route(chunk, async route => {
+        downloads++
+        await release.promise
+        return route.fallback()
+      })
+      await page.setViewportSize({ width: 393, height: 852 })
+      await page.clock.install()
+      const reload = page.getByRole('button', { name: button, exact: true })
+      try {
+        await Promise.all([
+          page.waitForRequest(chunk),
+          page.waitForResponse('**/api/orders/verification?preload=1'),
+          page.goto(origin + '/product/chatgpt#plan-plus', { waitUntil: 'domcontentloaded' }),
+        ])
+        assert.deepEqual(queries, ['?preload=1'])
+        await page.locator('#detail .lnav [data-buy]').click()
+        if (asset === 'altcha') {
+          await page.locator('.order-verification-body[data-phase=downloading]').waitFor({ state: 'attached' })
+        } else {
+          await page.getByText('正在打开订单窗口').waitFor()
+        }
+        await page.clock.fastForward(8000)
+        assert.ok(await reload.isHidden())
+        await page.clock.fastForward(7001)
+        await reload.waitFor()
+        assert.ok(!queries.includes('?challenge=altcha'))
+      } finally {
+        release.resolve()
+      }
+      await page.locator('.purchase-email-form altcha-widget').getByText('已验证', { exact: true }).waitFor({ timeout: 15000 })
+      assert.ok(await reload.isHidden())
+      assert.deepEqual(queries, ['?preload=1', '', '?challenge=altcha'])
+      assert.equal(downloads, 1)
+    })
+}
+
 for (const extension of ['js', 'css']) {
   check('Mobile ALTCHA checkout offers a reload after a failed ' + extension + ' preload',
     { partner: false }, async page => {
@@ -577,12 +677,7 @@ check('Mobile ALTCHA checkout stops after one buyer refresh when the browser rej
 
 check('Mobile ALTCHA checkout recovers a missing buyer cookie and submits a fresh proof under the storefront CSP',
   { partner: false, route: '/product/chatgpt#plan-plus', plans: [offer('plus', 'Plus', 13900)] }, async page => {
-    const { customerFixture } = await import('../tests/customer-fixture.ts')
-    const { db, env, request } = await customerFixture()
-    page.once('close', () => db.close())
-    Object.assign(env, {
-      ALTCHA_ENABLED: 'true', ALTCHA_HOSTNAMES: 'shop.example.invalid', ALTCHA_HMAC_KEY: randomBytes(32).toString('hex'),
-    })
+    const request = await altchaFixture(page)
     await page.locator('#detail .lnav [data-buy]:enabled').waitFor()
     const cookie = async req => await req.headerValue('cookie') ?? ''
     let clients = 0
