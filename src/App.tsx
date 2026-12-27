@@ -1,6 +1,5 @@
 import { syncPublicPageMetadata } from '@/lib/public-seo-metadata'
 import { StorefrontDesign } from './storefront-design/StorefrontDesign'
-import { HomeNav } from './storefront-design/HomeNav'
 import { ServiceProductPage } from '@/components/service-product'
 import { isMuseOffer } from '../shared/service-presentation'
 import { publicProductForPath, publicProducts } from '../shared/public-storefront'
@@ -45,7 +44,6 @@ import './styles/catalog-conversion.css'
 import './styles/storefront-i18n.css'
 import './styles/home-guidance.css'
 import './styles/storefront-layout.css'
-import './storefront-design/home-nav.css'
 
 const faq = [
   ['Pro 10× 可以新开吗？', '可以。Pro 10× 支持新开与续费，Pro 25× 也支持新开和自动充值。'],
@@ -189,7 +187,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   }, [showChatgptSales])
   const browsingProducts = page === 'store' || page.startsWith('product/')
   const design = store.catalogReady && locale === 'zh-CN' && (page === 'store' || (page === 'product/chatgpt' && showPurchase))
-  const studioHome = design && platformBrand && page === 'store'
+  const inlineAnnouncement = design && platformBrand && page === 'store'
   const [purchaseDraft, setPurchaseDraft] = useState<{ plan: PlanId; price: number; purchaseNote?: string; supportsWarranty?: boolean; productId?: string; productName?: string; planName?: string; deliveryType?: 'stock' | 'manual' | 'muse' }>(() => ({ plan: plan.id, price: plan.price }))
   const customId = page.startsWith('product/custom-') ? page.slice('product/'.length) : null
   const serviceProductId = page === 'product/muse' ? store.catalog.find(o => isMuseOffer(o) && !storefrontSalesMode(o))?.product_id ?? 'muse' : customId
@@ -336,25 +334,20 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       case 'help': setHelpOpen(true); break
     }
   }
-  return <div className={studioHome ? "store-layout store-polished studio-home" : "store-layout store-polished"}>
+  return <div className="store-layout store-polished">
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>{t('跳转至内容')}</a>
     <header ref={headerRef} className="site-header"><div className="header-inner">
       <button className="brand" onClick={() => navigate('store')} aria-label={brandName + (locale === 'en' ? ' home' : ' 首页')}><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></button>
-      {studioHome ? <HomeNav name={brandName} branding={branding} orders={orders.length} helpHref={helpHref} blogHref={blogHref}
-        dark={dark} supportOpen={supportOpen} catalogOpen={catalogOpen} onOrders={() => navigate('orders')}
-        onHelp={() => setHelpOpen(true)} onSupport={openSupport} onSearch={() => setCatalogOpen(true)}
-        onLanguage={() => setLocale('en')} onTheme={toggleAppearance} /> : <>
       <nav aria-label={t('主导航')}><button aria-current={page === 'store' ? 'page' : browsingProducts ? 'location' : undefined} className={browsingProducts ? 'nav-link selected' : 'nav-link'} onClick={() => navigate('store')}>{t('全部商品')}</button><button aria-current={page === 'orders' ? 'page' : undefined} className={page === 'orders' ? 'nav-link selected' : 'nav-link'} onClick={() => navigate('orders')}>{t('我的订单')}{orders.length > 0 && <span className="nav-count">{orders.length}</span>}</button>{helpHref
         ? <a className="nav-link help-nav" href={helpHref}>{t('帮助中心')}</a>
         : <button type="button" className="nav-link help-nav" onClick={() => setHelpOpen(true)}>{t('帮助中心')}</button>}
         {blogHref && <a className="nav-link help-nav" href={blogHref}>{t('教程笔记')}</a>}
       </nav>
       <div className="header-actions"><Button variant="ghost" size="icon" className="header-search" aria-label={t('搜索商品')} aria-haspopup="dialog" aria-expanded={catalogOpen} onClick={() => setCatalogOpen(true)}><Search size={18} /></Button><Button variant="ghost" className="language-button" lang={locale === 'en' ? 'zh-CN' : 'en'} aria-label={locale === 'en' ? '切换为简体中文' : 'Switch to English'} onClick={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}>{locale === 'en' ? '中文' : 'EN'}</Button><Button variant="ghost" size="icon" className="theme-button" aria-label={t(dark ? '切换亮色模式' : '切换暗色模式')} onClick={toggleAppearance}>{dark ? <Sun size={18} /> : <Moon size={18} />}</Button><span className="header-divider" /><Button variant="ghost" className="support-button" aria-label={t('联系支持')} aria-haspopup="dialog" aria-expanded={supportOpen} onClick={openSupport}><LifeBuoy data-icon="inline-start" /><span>{t('联系支持')}</span></Button></div>
-      </>}
     </div></header>
     {design ? <div id="main-content" tabIndex={-1}>
       {store.error && <div className="storage-warning" role="alert">{store.error} <Button onClick={() => void store.refresh()}>重试</Button></div>}
-      <StorefrontDesign detail={isDetail} partner={partnerShop} productOrder={store.productOrder} helpHref={helpHref} checkoutEnabled={store.checkoutEnabled} offers={store.catalog} hidden={store.hiddenProductIds} selected={isDetail ? plan.id : 'plus'} canBuy={store.ready && !store.busy && store.checkoutEnabled && plan.enabled && !productHidden} name={brandName} branding={branding} contacts={store.supportContacts} completed={platformBrand && !store.testingEnabled ? store.completedOrdersByProduct.chatgpt : undefined} blog={blogHref} announcement={studioHome ? store.announcement : undefined} homeActivity={homeActivity} salesCount={showChatgptSales ? salesCount : undefined} navigate={navigate} select={selectPlan} buy={beginPurchase} action={designAction} />
+      <StorefrontDesign detail={isDetail} partner={partnerShop} productOrder={store.productOrder} helpHref={helpHref} checkoutEnabled={store.checkoutEnabled} offers={store.catalog} hidden={store.hiddenProductIds} selected={isDetail ? plan.id : 'plus'} canBuy={store.ready && !store.busy && store.checkoutEnabled && plan.enabled && !productHidden} name={brandName} branding={branding} contacts={store.supportContacts} completed={platformBrand && !store.testingEnabled ? store.completedOrdersByProduct.chatgpt : undefined} blog={blogHref} announcement={inlineAnnouncement ? store.announcement : undefined} homeActivity={homeActivity} salesCount={showChatgptSales ? salesCount : undefined} navigate={navigate} select={selectPlan} buy={beginPurchase} action={designAction} />
     </div> : <>
     <main id="main-content" tabIndex={-1}>
       {store.error && <div className="storage-warning" role="alert">{t(store.error)} <Button variant="ghost" onClick={() => void store.refresh()}>{t('重试')}</Button></div>}
@@ -413,7 +406,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
         onAction, onOrders: () => { changeCheckoutOpen(false); navigate('orders') } }}
     />
     <SupportContactsDialog polishedLayout open={supportOpen} onOpenChange={setSupportOpen} contacts={store.supportContacts} name={brandName} description={supportProduct === 'gpt-plus' ? t('ChatGPT Plus 成品号 · ¥{price} / 1 个月。请联系客服购买，由客服人工发货。', { price: GPT_ACCOUNT_PRICE_CENTS / 100 }) : supportProduct === 'gemini' ? t('Gemini Pro 由人工交付，不支持站内下单。请联系客服确认套餐与交付方式。') : supportProduct === 'claude-api' ? t('Claude API 的套餐、价格与接入方式，请联系客服确认。') : undefined} error={store.error} onHelp={help} onRetry={() => void store.refresh(true)} />
-    <StoreAnnouncement announcement={store.announcement} shop={partnerSlug ?? (platformBrand ? '@platform' : undefined)} page={isDetail ? page : page === 'store' ? 'store' : 'orders'} blocked={studioHome || store.shopUnavailable || storefrontDialogOpen} />
+    <StoreAnnouncement announcement={store.announcement} shop={partnerSlug ?? (platformBrand ? '@platform' : undefined)} page={isDetail ? page : page === 'store' ? 'store' : 'orders'} blocked={inlineAnnouncement || store.shopUnavailable || storefrontDialogOpen} />
     <Dialog open={noticeOpen} onOpenChange={setNoticeOpen}><DialogContent className="info-dialog motion-dialog"><DialogHeader><DialogTitle>{t('购买前，先了解。')}</DialogTitle><DialogDescription>{brandName} · {t('服务须知')}</DialogDescription></DialogHeader><ul className="notice-list"><li><Check />{t('选择所需服务，确认套餐、金额与适用范围。Pro 10× 支持新开与续费，Pro 25× 支持新开与自动充值。')}</li><li><ShieldCheck />{t('下单需填写可接收邮件的邮箱，付款与服务进度以订单记录为准。')}</li><li><Monitor />{t('订单可通过邮箱验证跨设备找回。遇到问题，请在原订单申请售后。')}</li></ul><Button onClick={() => setNoticeOpen(false)}>{t('了解了')}</Button></DialogContent></Dialog>
   </div>
 }
