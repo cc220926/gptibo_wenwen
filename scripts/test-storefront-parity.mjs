@@ -12,7 +12,11 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const html = await readFile(path.join(dist, 'index.html'), 'utf8')
 const origin = 'https://storefront.test'
 const { CHROME_PATH } = process.env
-const browser = await chromium.launch(CHROME_PATH ? { executablePath: CHROME_PATH } : { channel: 'chrome' })
+const browser = await chromium.launch({
+  ...(CHROME_PATH ? { executablePath: CHROME_PATH } : { channel: 'chrome' }),
+  // Route mocks intercept HTTP requests but not browser preconnections.
+  args: ['--host-resolver-rules=MAP challenges.cloudflare.com ~NOTFOUND'],
+})
 after(() => browser.close())
 
 function offer(id, name, price_cents) {
@@ -196,6 +200,82 @@ check('Mobile home opens navigation, comparison, and the selected plan', { partn
   await compare.locator('a[href$="#plan-pro-25x"]').click()
   await page.locator('#opts input[value="pro-25x"]:checked').waitFor({ state: 'attached' })
 })
+
+check('Mobile ChatGPT checkout explains a slow or failed verification and keeps payment gated through retries',
+  { partner: false, route: '/product/chatgpt#plan-plus' }, async page => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    await page.clock.install()
+    await page.route('**/api/orders/verification', route => route.fulfill({
+      json: { enabled: true, purpose: 'order_create', siteKey: 'fixture-public-key' },
+    }))
+    let scriptRequests = 0
+    await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', route => {
+      if (++scriptRequests === 1) return route.abort()
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: `window.testChallenges = []; window.turnstile = {
+          render(_, options) {
+            return String(window.testChallenges.push({ options }));
+          },
+          remove(id) { window.testChallenges[Number(id) - 1].removed = true; },
+        };`,
+      })
+    })
+    let submissions = 0
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/orders') submissions++
+    })
+    await page.locator('#detail .lnav [data-buy]').click()
+    const form = page.locator('.purchase-email-form')
+    const widget = form.getByRole('group', { name: '安全验证' })
+    const pay = form.getByRole('button', { name: '继续付款' })
+    const retry = widget.getByRole('button', { name: '重新验证' })
+    const slowHint = widget.getByText(/等待时间较长/)
+    const email = form.getByRole('combobox', { name: /下单邮箱/ })
+    const address = 'checkout-fixture@qq.com'
+    const terms = form.getByRole('checkbox', { name: /确认套餐/ })
+    const waitForAttempt = count => page.waitForFunction(expected => window.testChallenges?.length === expected, count)
+    const challenge = (index, callback, value) => page.evaluate(({ index, callback, value }) => {
+      window.testChallenges[index].options[callback](value)
+    }, { index, callback, value })
+
+    await widget.waitFor()
+    assert.ok((await widget.boundingBox()).y < (await pay.boundingBox()).y)
+    await widget.getByRole('alert').filter({ hasText: /检查网络.*重新验证/ }).waitFor()
+    await email.fill(address)
+    await email.blur()
+    await form.getByText('我已确认套餐、金额及下单须知。', { exact: true }).click()
+    assert.ok(await terms.isChecked())
+    assert.ok(await pay.isDisabled())
+    await retry.click()
+    await waitForAttempt(1)
+
+    await page.clock.fastForward(8000)
+    await slowHint.waitFor()
+    await retry.click()
+    await waitForAttempt(2)
+    await slowHint.waitFor({ state: 'hidden' })
+    assert.ok(await page.evaluate(() => window.testChallenges[0].removed))
+    await challenge(0, 'callback', 'stale-challenge')
+    await challenge(1, 'before-interactive-callback')
+    await widget.getByText(/请勾选.*真人/).waitFor()
+    assert.ok(await pay.isDisabled())
+
+    await challenge(1, 'error-callback', '300010')
+    await widget.getByRole('alert').filter({ hasText: /重新验证/ }).waitFor()
+    await retry.click()
+    await waitForAttempt(3)
+    assert.equal(await email.inputValue(), address)
+    assert.ok(await terms.isChecked())
+
+    await page.clock.fastForward(8000)
+    await slowHint.waitFor()
+    await challenge(2, 'callback', 'current-challenge')
+    await form.locator('button[type="submit"]:enabled').waitFor()
+    await slowHint.waitFor({ state: 'hidden' })
+    assert.equal(scriptRequests, 2, 'a failed script is fetched again and then reused')
+    assert.equal(submissions, 0)
+  })
 
 check('English partner deck follows added and removed offers', { locale: 'en', plans: [tiers[0]] },
   async (page, catalog, refresh) => {
