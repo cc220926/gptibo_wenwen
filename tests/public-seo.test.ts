@@ -166,6 +166,7 @@ test('every help article has category navigation, reading time and existing orde
     assert.match(html, /aria-label="浏览帮助分类"/, article.slug)
     assert.match(html, /<section[^>]*aria-labelledby="help-article-support-title"/, article.slug)
     assert.match(html, /href="\/orders">查看或找回订单/, article.slug)
+    assert.match(html, /在原订单点「联系客服」，提供订单号。有报错的话，把提示原文一并发给客服。/, article.slug)
     const sameCategory = publicArticles.filter(item => item.category === article.category)
     const position = sameCategory.indexOf(article)
     const previous = sameCategory[position - 1]
@@ -555,9 +556,9 @@ test('public Session disclosures distinguish account top-ups from delivered good
   assert.match(guide, /成品[号账]/)
   assert.match(guide, /接码/)
   assert.match(guide, /(?:无需|不需(?:要)?|不用)[^。<]{0,30}Session/)
-  assert.match(guide, /通过原订单提供完整的 Session/)
+  assert.match(guide, /在原订单的「连接你的账号」里提交完整的 Session/)
   assert.match(guide, /Session 是登录凭据[^。]*访问[^。]*ChatGPT 账号/)
-  assert.match(guide, /找客服查单也要发 Session 吗？\s*不用。[^。]*订单号/)
+  assert.match(guide, /找客服查单要提供什么？\s*在原订单点「联系客服」，提供订单号[^。]*。[^。]*提示原文/)
 })
 
 test('paid top-up help distinguishes connecting the account from an order already processing', async t => {
@@ -565,7 +566,7 @@ test('paid top-up help distinguishes connecting the account from an order alread
   for (const path of ['/help/after-payment', '/help/recharge-in-progress']) {
     const guide = articleCopy(await (await s.get(path)).text())
     assert.match(guide, /连接[^。<]{0,5}账号/, path)
-    assert.match(guide, /Session/, path)
+    assert.match(guide, /在原订单[^。]*提交完整的 Session/, path)
     if (path.endsWith('/recharge-in-progress')) assert.match(guide, /正在充值[^。]{0,60}(?:处理|等待|稍后)/)
   }
 })
@@ -810,6 +811,7 @@ test('help search finds buying, order and billing questions and the search snipp
     ['苹果账号代充', 'apple-login', '转发地址'],
     ['充值慢', 'recharge-in-progress', '刷新进度'],
     ['下单邮箱 Session', 'account-credentials', '充值目标账号'],
+    ['待提交凭据 Session', 'after-payment', '连接你的账号'],
   ]
   for (const [query, slug, detail] of queries) {
     const path = '/help/' + slug
@@ -824,6 +826,7 @@ test('help search finds buying, order and billing questions and the search snipp
     assert.ok(summary.includes('[' + article.title + '](' + origin + path + ')'))
     assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), article.slug)
     assert.doesNotMatch(articleCopy(html), /多数订单\s*3\s*分钟/, article.slug)
+    assert.doesNotMatch(html, /(?:请勿|不要|别)[^。<]{0,35}(?:上传|发送|提供|发给)[^。<]{0,20}Session|(?:请勿|不要|别)把[^。<]{0,20}Session[^。<]{0,20}发|截图[^。<]{0,18}Session[^。<]{0,10}遮住|遮住\s*Session/i, article.slug)
     assert.ok(html.includes('<meta name="description" content="' + article.answer + '">'))
     assert.ok(html.includes('<meta property="og:description" content="' + article.answer + '">'))
     const question = jsonLd(html).find(item => item['@type'] === 'FAQPage').mainEntity[0]

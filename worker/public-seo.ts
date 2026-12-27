@@ -450,7 +450,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
       </nav>` : ''}
       <section class="help-article-support" aria-labelledby="help-article-support-title">
         <h2 id="help-article-support-title">订单问题还没解决？</h2>
-        <p>在原订单里可以联系客服，也可以查看售后进度。请准备好订单号和报错信息，别把密码、Session 或验证码发给客服。</p>
+        <p>在原订单点「联系客服」，提供订单号。有报错的话，把提示原文一并发给客服。已申请售后的，可以在订单里查进度。</p>
         <div class="help-article-actions">
           <a class="help-article-primary" href="${base}/orders">查看或找回订单 <span aria-hidden="true">→</span></a>
           ${productHref ? `<a href="${escape(productHref)}">查看商品与教程</a>` : ''}
