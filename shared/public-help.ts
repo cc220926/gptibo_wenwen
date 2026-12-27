@@ -289,7 +289,7 @@ export const publicArticles: readonly PublicArticle[] = [
     slug: 'account-credentials', category: 'account', title: 'ChatGPT 原号充值为什么需要 Session？',
     updated: '2026-12-27',
     keywords: '自有账号 直充 Session 登录凭据 密码 验证码 账号安全 下单邮箱 充值目标账号 收件邮箱 Plus Pro Codex 点数 成品号 接码',
-    answer: '按本站现有流程，充值服务需要用完整的 Session 访问你的 ChatGPT 账号。Session 是登录凭据。即使不知道密码，第三方也可能用它查看你的对话和附件。',
+    answer: '本站给自有账号充值时，需要通过原订单提供完整的 Session。Session 是登录凭据，充值服务可以用它访问你要充值的 ChatGPT 账号。',
     sections: [
       { title: '哪些订单涉及 Session？', paragraphs: ['给自己的账号开通或续费 Plus、Pro，以及充值 Codex 点数，都属于原号充值。' + separateDelivery, 'OpenAI 的个人使用条款禁止共享登录凭据或让他人使用你的账号。本站要求提供完整 Session 的做法与这项规定不符。'] },
       { title: '下单邮箱和充值账号必须一致吗？', paragraphs: ['可以不同。下单邮箱用来收通知和找回订单，不能代替登录凭据。想确认会员或点数充到哪个账号，看订单里的「充值目标账号」就行。'] },

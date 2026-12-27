@@ -555,7 +555,8 @@ test('public Session disclosures distinguish account top-ups from delivered good
   assert.match(guide, /成品[号账]/)
   assert.match(guide, /接码/)
   assert.match(guide, /(?:无需|不需(?:要)?|不用)[^。<]{0,30}Session/)
-  assert.match(guide, /第三方[^。]*查看你的对话和附件/)
+  assert.match(guide, /通过原订单提供完整的 Session/)
+  assert.match(guide, /Session 是登录凭据[^。]*访问[^。]*ChatGPT 账号/)
   assert.match(guide, /找客服查单也要发 Session 吗？\s*不用。[^。]*订单号/)
 })
 
