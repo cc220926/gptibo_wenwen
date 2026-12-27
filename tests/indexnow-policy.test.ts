@@ -92,8 +92,15 @@ test('IndexNow only acknowledges the successful batch and retries at most 50 pat
   await send(start + 5 * minute, pages, reply(429), blog)
   assert.equal(batches[1].length, 13)
   assert.equal(new Set(batches.flat()).size, 63)
-  await send(start + 5 * minute + hour, pages, reply(202), blog)
-  assert.deepEqual(batches[2], batches[1])
+  const retry = start + 5 * minute + hour
+  await send(retry, pages, reply(202), blog)
+  assert.equal(batches[2].length, 10)
+  assert.equal(row(blog).pending.length, 3)
+  await send(retry + 30 * minute - 1, pages, reply(200), blog)
+  assert.equal(batches.length, 3)
+  await send(retry + 30 * minute, pages, reply(200), blog)
+  assert.deepEqual([...batches[2], ...batches[3]].sort(), batches[1])
+  assert.equal(row(blog).retry_at, 0)
   assert.deepEqual(row(blog).pending, [])
   assert.deepEqual(JSON.parse(String(row(blog).accepted_snapshot)), pages)
 })
@@ -161,4 +168,75 @@ test('IndexNow delayed cron leases from actual dispatch and Retry-After starts a
   assert.equal(row.last_sent, at)
   assert.equal(row.retry_at, at + 2 * hour)
   assert.equal(row.lease_until, 0)
+})
+
+test('IndexNow waits at least ten minutes after a 429 even with a short Retry-After', async t => {
+  const { batches, send, row } = await fixture(t)
+  await send(start, initial, reply(429, '15'))
+  assert.equal(row().retry_at, start + 10 * minute)
+  await send(start + 5 * minute, initial, reply(200))
+  assert.equal(batches.length, 1)
+  await send(start + 10 * minute, initial, reply(200))
+  assert.deepEqual(row().pending, [])
+})
+
+test('IndexNow probes one change per throttled host and drains 22 and 51 changes independently', async t => {
+  const { batches, send, row } = await fixture(t)
+  const pages = (folder: string, count: number) => ({
+    ...initial, ...Object.fromEntries(Array.from({ length: count - 1 }, (_, i) => [folder + i, 'v2'])),
+  })
+  const storePages = pages('/help/h', 22)
+  const blogPages = pages('/posts/p', 51)
+  const due = start + hour + day
+  for (const [origin, next] of [[shop, storePages], [blog, blogPages]] as const) {
+    await send(start, next, reply(429), origin)
+    await send(start + hour, next, reply(429), origin)
+    await send(due - 1, next, reply(200), origin)
+    assert.equal(row(origin).retry_at, due)
+    assert.equal(row(origin).pending.length, Object.keys(next).length)
+  }
+  assert.deepEqual(batches.map(batch => batch.length), [22, 10, 50, 10])
+  await send(due, storePages, reply(429), shop)
+  await send(due, blogPages, reply(202), blog)
+  assert.deepEqual(batches[4], [shop + '/help/h0'])
+  assert.deepEqual(batches[5], [blog + '/posts/p0'])
+  assert.deepEqual(row().pending, Object.keys(storePages).sort())
+  assert.equal(row().retry_at, due + day)
+  assert.deepEqual(JSON.parse(String(row(blog).accepted_snapshot)), { '/posts/p0': 'v2' })
+  assert.equal(row(blog).pending.length, 50)
+  for (let i = 1; i <= 5; i++) {
+    const at = due + i * 30 * minute
+    assert.equal(row(blog).retry_at, at)
+    await send(at - 1, blogPages, reply(200), blog)
+    await send(at, storePages, reply(200))
+    assert.equal(batches.length, 5 + i)
+    await send(at, blogPages, reply(200), blog)
+    assert.equal(batches.at(-1)!.length, 10)
+  }
+  assert.deepEqual(batches.slice(5).flat().sort(), Object.keys(blogPages).map(path => blog + path).sort())
+  assert.equal(row(blog).retry_at, 0)
+  assert.deepEqual(row(blog).pending, [])
+  assert.deepEqual(JSON.parse(String(row(blog).accepted_snapshot)), blogPages)
+  await send(due + day, storePages, reply(200))
+  assert.deepEqual(batches.at(-1), [shop + '/help/h0'])
+  assert.equal(row().pending.length, 21)
+  await send(due + day, {}, reply(200), blog)
+  assert.equal(batches.at(-1)!.length, 50)
+})
+
+test('IndexNow skips removed articles for the probe, then drops reverted edits without duplicating the probe', async t => {
+  const { batches, send, row } = await fixture(t)
+  const before = { '/posts/old': '1', '/posts/edit': '1' }
+  const after = { '/posts/edit': '2' }
+  await send(start, before, reply(200))
+  await send(start + minute, after, reply(429))
+  await send(start + minute + hour, after, reply(429))
+  const probeAt = start + minute + hour + day
+  await send(probeAt, after, reply(200))
+  assert.deepEqual(batches.at(-1), [shop + '/posts/edit'])
+  assert.deepEqual(row().pending, ['/posts/old'])
+  await send(probeAt + minute, { ...before, ...after }, reply(200))
+  assert.equal(batches.length, 4)
+  assert.deepEqual(row().pending, [])
+  assert.equal(row().retry_at, 0)
 })

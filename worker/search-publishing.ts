@@ -79,7 +79,7 @@ function indexNowRetryAt(status: number, header: string | null, previous: number
   }
   if (status === 429) {
     if (previous === 429) return Math.max(requested, at + 24 * 60 * publishMinuteMs)
-    return requested || at + 60 * publishMinuteMs
+    return requested ? Math.max(requested, at + 10 * publishMinuteMs) : at + 60 * publishMinuteMs
   }
   if (requested) return requested
   return at + Math.min(1440, 10 * 2 ** Math.min(10, attempts - 1)) * publishMinuteMs
@@ -98,18 +98,30 @@ export async function publishChanges(db: Database, origin: string, key: string, 
   const pending = Object.keys({ ...delivered, ...next }).filter(path => delivered[path] !== next[path])
   if (pending.some(p => !/^\/[a-zA-Z0-9_/-]*$/.test(p) || p.includes('//'))) throw new Error('Invalid path')
   const due = pending.length > 0 && (!row || row.retry_at <= claimTime)
+  // A nonzero retry_at on an accepted batch paces the remaining backlog.
+  // If edits revert, only clear that pacing delay, never a server cooldown.
+  const recovering = Boolean(row?.retry_at)
   const lease = due ? claimTime + publishMinuteMs : 0
   // Compare both fields: a prior sender may have completed between read and claim.
   const claim = await db.prepare(`INSERT INTO search_publications(site,snapshot,pending,attempts,retry_at,checked,accepted_snapshot,lease_until)
     VALUES(?,?,?,0,0,?,?,?)
     ON CONFLICT(site) DO UPDATE SET snapshot=excluded.snapshot,pending=excluded.pending,checked=excluded.checked,
+      retry_at=CASE WHEN excluded.pending='[]' AND search_publications.last_status IN (200,202)
+        THEN 0 ELSE search_publications.retry_at END,
       accepted_snapshot=excluded.accepted_snapshot,lease_until=excluded.lease_until
     WHERE search_publications.checked=? AND search_publications.lease_until=? RETURNING checked`)
     .bind(origin, JSON.stringify(next), JSON.stringify(pending), now, JSON.stringify(delivered), lease, row?.checked ?? -1, row?.lease_until ?? 0).first()
   if (!claim || !due) return
   let status = 0
   let retryAfter: string | null = null
-  const batch = pending.slice(0, 50)
+  // Probe with one live article if possible. Keep it at the head so the
+  // acknowledged prefix below still matches exactly what was sent.
+  const probe = row?.last_status === 429 && row.attempts >= 2
+  if (probe) {
+    const article = pending.findIndex(path => next[path] !== undefined && /^\/(posts|help)\/[^/]/.test(path))
+    if (article > 0) pending.unshift(...pending.splice(article, 1))
+  }
+  const batch = pending.slice(0, probe ? 1 : recovering ? 10 : 50)
   try {
     const result = await fetcher('https://api.indexnow.org/indexnow', {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000),
@@ -123,7 +135,10 @@ export async function publishChanges(db: Database, origin: string, key: string, 
   const at = Math.max(claimTime, receivedAt())
   const accepted = status === 200 || status === 202
   const attempts = accepted ? 0 : (row?.attempts ?? 0) + 1
-  const retryAt = accepted ? 0 : indexNowRetryAt(status, retryAfter, row?.last_status ?? null, attempts, at)
+  const delayNextBatch = recovering && pending.length > batch.length
+  const retryAt = accepted
+    ? (delayNextBatch ? at + 30 * publishMinuteMs : 0)
+    : indexNowRetryAt(status, retryAfter, row?.last_status ?? null, attempts, at)
   if (accepted) {
     for (const path of batch) {
       if (next[path] === undefined) delete delivered[path]
