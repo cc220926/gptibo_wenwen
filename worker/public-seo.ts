@@ -19,7 +19,8 @@ function structuredDataForHelpArticle(origin: string, brand: string, article: Pu
   const category = publicHelpCategories.find(group => group.id === article.category)!
   return {
     jsonLd: ld(
-      { '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: article.title, acceptedAnswer: { '@type': 'Answer', text: article.answer } }] },
+      { '@type': 'FAQPage', url, publisher: { '@id': origin + '/#organization' },
+        mainEntity: [{ '@type': 'Question', name: article.title, acceptedAnswer: { '@type': 'Answer', text: article.answer } }] },
       { '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: '帮助中心', item: origin + '/help/' },
         { '@type': 'ListItem', position: 2, name: category.title, item: origin + '/help/#help-' + category.id },
@@ -151,7 +152,7 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
   const body = `<div class="help-article pricing-page">
     <nav class="help-article-breadcrumb" aria-label="当前位置"><a href="/">${escape(brand)}</a><span aria-hidden="true">›</span><span aria-current="page">价格表</span></nav>
     <h1 id="pricing-title">ChatGPT 订阅与 Codex 点数价格表</h1>
-    <p class="pricing-lead">这里列出各商品的价格和购买方式。站内订单的最终金额和可用支付方式以结算页为准。</p>
+    <p class="pricing-lead">人民币标价来自本站商品目录。若「对应档位」一栏显示美元月费，可用它核对订阅档位。站内订单的最终金额和可用支付方式以结算页为准。</p>
     ${purchasable ? '' : '<p class="pricing-notice" role="status">商店当前暂停下单，价格仅供参考。</p>'}
     ${listed.length > 1 ? `<nav class="pricing-index" aria-label="按商品查看价格">${productLinks}</nav>` : ''}
     ${tables || '<p class="pricing-notice">当前没有在售商品。</p>'}
@@ -412,7 +413,14 @@ function helpChecklist(section: PublicArticle['sections'][number]) {
     <tbody>${list.rows.map(([label, action]) => `<tr><th scope="row">${escape(label)}</th><td>${escape(action)}</td></tr>`).join('')}</tbody>
   </table>`
 }
+const priceGuideLinks: Record<string, string> = {
+  'plus-rmb-price': '核对本站 Plus 人民币标价',
+  'plus-vs-pro': '比较 Plus 和各档 Pro 的差价',
+  'codex-credits': '查看不同规格的 Codex 点数价格',
+  'codex-top-up-or-upgrade': '对照点数包价格和订阅差价',
+}
 function helpArticle(article: PublicArticle, base: string, productHref?: string, guide?: BlogGuide) {
+  const priceLink = !base && priceGuideLinks[article.slug]
   const category = publicHelpCategories.find(group => group.id === article.category)!
   const updated = article.updated ?? publicHelpUpdated
   const categoryArticles = publicArticles.filter(item => item.category === article.category)
@@ -441,7 +449,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
       </header>
       <div class="help-article-body">${sections}
         ${nextHelp ? `<p><a href="${base}/help/${nextHelp.slug}">${escape(nextHelp.title)}</a></p>` : ''}
-        ${!base && article.category === 'buying' ? '<p><a href="/pricing">比较 ChatGPT 套餐差价和 Codex 点数价格</a></p>' : ''}
+        ${priceLink ? `<p><a href="/pricing">${escape(priceLink)}</a></p>` : ''}
         ${article.sources?.length ? `<section aria-labelledby="help-article-sources"><h2 id="help-article-sources">官方参考</h2><ul>${article.sources.map(source => `<li><a href="${escape(source.href)}">${escape(source.title)}</a></li>`).join('')}</ul></section>` : ''}
       </div>
       ${previous || next ? `<nav class="help-article-pagination" aria-label="同分类文章翻页">
@@ -456,7 +464,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
           ${productHref ? `<a href="${escape(productHref)}">查看商品与教程</a>` : ''}
         </div>
       </section>
-      <p class="public-date">内容核对日期 <time datetime="${updated}">${updated}</time></p>
+      <p class="public-date">内容核对日期 <time datetime="${updated}">${updated}</time>${base ? '' : ' · <a href="/about#editorial">本站编辑与纠错说明</a>'}</p>
     </article>
     <aside class="help-article-rail" aria-label="帮助导航">
       <nav class="help-topic" aria-label="浏览帮助分类">
@@ -469,7 +477,8 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
   </div>`
 }
 
-export const mainHelpTitle = 'ChatGPT 代充帮助中心：付款、Session、到账与售后'
+const mainHelpHeading = 'ChatGPT 代充帮助中心'
+export const mainHelpTitle = mainHelpHeading + '：付款、Session、到账与售后'
 export const mainHelpDescription = '购买 ChatGPT Plus / Pro 代充和 Codex 点数前后的常见问题：怎么选套餐，付款后怎么提交 Session，多久到账，怎样找回订单、申请发票，以及 30 天订阅质保的范围。'
 function helpCenter(query: string, base: string, blogHome?: string) {
   const normalize = (text: string) => text.normalize('NFKC').toLowerCase()
@@ -491,7 +500,7 @@ function helpCenter(query: string, base: string, blogHome?: string) {
   const result = count ? `找到 ${count} 个相关问题` : '没找到相关问题。试试「查单」「付款」或「Session」。'
   return `<div class="help-center">
     <div class="help-intro">
-      <h1>${base ? '帮助中心' : 'ChatGPT 代充帮助中心'}</h1>
+      <h1>${base ? '帮助中心' : mainHelpHeading}</h1>
       <form class="help-search" action="${base}/help/" method="get" data-help-search role="search">
         <label class="help-visually-hidden" for="help-search-input">搜索帮助</label>
         <input type="search" id="help-search-input" name="q" value="${escape(query)}" maxlength="120" autocomplete="off" placeholder="搜索问题，例如 Session 过期" aria-controls="help-topics">
@@ -502,6 +511,7 @@ function helpCenter(query: string, base: string, blogHome?: string) {
     <p class="help-results" data-help-results role="status"${terms.length ? '' : ' hidden'}>${terms.length ? result : ''}</p>
     <div class="help-topics" id="help-topics">${groups}</div>
     <p class="help-order-action">已经下单？ <a href="${base}/orders">回到我的订单</a></p>
+    ${base ? '' : '<p class="help-order-action">说明有误？ <a href="/about#corrections">反馈内容问题</a></p>'}
     ${blogHome ? `<p class="help-order-action">想先弄清怎么选、怎么用？ <a href="${escape(blogHome)}">看教程笔记</a></p>` : ''}
   </div><script src="/help-search.js" defer></script>`
 }
@@ -604,7 +614,10 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     const title = article?.title ?? (scope ? '帮助中心' : mainHelpTitle)
     const description = article?.answer ?? (scope ? '商品选择、付款后操作、订单找回及售后说明。' : mainHelpDescription)
     const structured = scope ? undefined : article ? structuredDataForHelpArticle(origin, brand, article)
-      : { jsonLd: '', ogTags: og('website', origin + '/help/', brand ? title + ' · ' + brand : title, description, brand) }
+      : {
+        jsonLd: index ? ld({ '@type': 'CollectionPage', name: mainHelpHeading, url: origin + '/help/', inLanguage: 'zh-CN', publisher: { '@id': origin + '/#organization' } }) : '',
+        ogTags: og('website', origin + '/help/', brand ? title + ' · ' + brand : title, description, brand),
+      }
     return htmlResponse(request, document(brand ? title + ' · ' + brand : title, description, origin + canonicalPath, body, brand, index, Boolean(article), base, structured), 200, index)
   }
   if (normalized === pricingPath && path !== pricingPath) return secureResponse(request, new Response(null, { status: 308, headers: { Location: pricingPath + url.search, 'Cache-Control': 'no-store' } }))

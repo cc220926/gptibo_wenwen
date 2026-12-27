@@ -6,26 +6,41 @@ import { priceOffers } from './search-publishing.ts'
 export async function searchPage(path: string, origin: string, brand: string, products: PublicProduct[], db: Database, blog?: string) {
   const about = path === '/about'
   const heading = about ? '关于' + brand : 'ChatGPT 与 Codex 历史报价'
-  const title = about ? heading + ' · 商品与教程' : heading + ' · ' + brand
-  const description = about ? `${brand}提供 AI 订阅与点数服务。查看公开价格、选购教程、订单查询和联系支持的入口。`
+  const title = about ? heading + ' · 内容来源与纠错' : heading + ' · ' + brand
+  const description = about ? `${brand}是独立第三方服务商。了解谁负责帮助中心的内容，如何核对教程、标价和订单金额，以及怎样反馈错误。`
     : '按规格查看本站公开人民币标价的变化，比较 ChatGPT 订阅和 Codex 点数的历史报价。'
   const url = origin + path
   const organization = { '@type': 'Organization', '@id': origin + '/#organization', name: brand, url: origin + '/', ...(blog ? { sameAs: [blog] } : {}) }
-  const entity = about ? { '@type': 'AboutPage', url, name: heading, mainEntity: organization }
+  const entity = about ? { '@type': 'AboutPage', url, name: heading, mainEntity: {
+    ...organization, publishingPrinciples: url + '#editorial', correctionsPolicy: url + '#corrections',
+  } }
     : { '@type': 'CollectionPage', name: heading, url, publisher: organization }
   const body = `<article class="help-article pricing-page">
     <nav class="help-article-breadcrumb" aria-label="当前位置"><a href="/">${esc(brand)}</a><span>›</span><span aria-current="page">${about ? '关于我们' : '历史报价'}</span></nav>
     <h1>${esc(heading)}</h1>
     ${about ? `<div class="help-article-body">
-      <p>${esc(brand)}是独立第三方服务商，与 OpenAI 没有授权、代理或合作关系。</p>
-      <h2>选订阅，还是补点数？</h2>
-      <p>想在自己的账号上使用 ChatGPT 会员功能，可以先<a href="/help/plus-vs-pro">比较 Plus 和 Pro</a>。已有订阅、只想补充 Codex 用量，可以先看<a href="/help/codex-credits">点数包的用途</a>。</p>
-      <h2>价格和教程从哪里来？</h2>
-      <p><a href="/pricing">人民币价格表</a>读取本站公开商品目录。<a href="/price-history">历史报价</a>记录我们观察到的标价变化，不代表官方定价或实际成交价。</p>
-      <p>本站<a href="/help/">帮助中心</a>按选购、付款、到账和售后分类，文章末尾标注内容核对日期。${blog ? `<a href="${esc(blog)}#guides">文文的 AI 教程笔记</a>按使用场景整理了选购、编程、订单和预算专题。` : ''}</p>
-      <h2>联系支持</h2><p>购买前可从<a href="/">商店首页</a>查看联系方式。已下单请<a href="/orders">打开或找回原订单</a>，查看进度和支持入口。</p>
-    </div>` : await historyTables(products, db)}
-    <div class="pricing-actions"><a class="pricing-primary" href="/pricing">查看当前价格</a><a href="/help/">购买指南</a></div>
+      <section id="editorial">
+        <h2>谁在写这些教程？</h2>
+        <p>${esc(brand)}是独立第三方服务商，与 OpenAI 没有授权、代理或合作关系。我们提供 ChatGPT 订阅和 Codex 点数充值服务，也负责编辑和维护<a href="/help/">帮助中心</a>的文章。</p>
+        ${blog ? `<p>本站和博客<a href="${esc(blog)}pages/about">文文的 AI 教程笔记</a>由同一方运营。如果你通过教程里的商品链接在本站下单，我们就是这笔交易的卖方。</p>` : ''}
+      </section>
+      <section>
+        <h2>教程和账号页面不一致，怎么核对？</h2>
+        <p>帮助中心的操作说明依据本站的下单和售后流程编写。先看文末的「内容核对日期」。如果页面已经改版，请按原订单上的提示操作。</p>
+        <p>套餐权益和用量可能变化。文章附有「官方参考」时，可以点开链接查阅原文，再对照自己账号里显示的套餐和剩余额度。</p>
+      </section>
+      <section>
+        <h2>教程里的价格和今天的标价为什么不同？</h2>
+        <p>教程举例时用的价格可能已经变了。请打开<a href="/pricing">人民币价格表</a>，找到相同的套餐和订阅周期。比较点数包时也要按相同的点数算。例如要补 500 点，就把两份 250 点的总价和一份 500 点的价格比较。</p>
+        <p><a href="/price-history">历史报价</a>只记录本站标价的变化。表里的时间是采集时间，调价可能发生得更早。付款前看结算页合计，已下单请核对原订单金额。</p>
+      </section>
+      <section id="corrections">
+        <h2>发现错误，怎么反馈？</h2>
+        <p>如果步骤变了、链接打不开或价格算错了，请<a href="/#store-help">联系商店客服</a>，发来页面网址、需要更正的原句和你实际看到的内容。有对应的官方说明，也可以附上链接。</p>
+        <p>查询进度或申请售后，请<a href="/orders">打开或找回原订单</a>，按订单页提示联系支持。</p>
+      </section>
+    </div>` : `${await historyTables(products, db)}
+    <div class="pricing-actions"><a class="pricing-primary" href="/pricing">查看当前价格</a><a href="/help/">购买指南</a></div>`}
   </article>`
   return { title, description, body, structured: { jsonLd: jsonLdTags(entity), ogTags: openGraphTags('website', url, title, description, brand) } }
 }

@@ -78,6 +78,30 @@ test('unknown and hidden public content is a real noindex 404', async t => {
   }
 })
 
+test('about identifies the seller, sources, quote timing and public correction route', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.prepare("UPDATE platform_branding SET name='甲 & 乙' WHERE id=1").run()
+  const plain = await (await s.get('/about')).text()
+  assert.doesNotMatch(plain, /pages\/about|教程笔记/)
+  s.env.STOREFRONT_BLOG_ORIGIN = 'https://blog.example.invalid'
+  const html = await (await s.get('/about')).text()
+  assert.ok(html.includes('甲 &amp; 乙是独立第三方服务商'))
+  assert.ok(html.includes('href="https://blog.example.invalid/pages/about"'))
+  assert.match(html, /同一方运营/)
+  assert.match(html, /内容核对日期/)
+  assert.match(html, /采集时间/)
+  for (const href of ['/help/', '/pricing', '/price-history', '/orders', '/#store-help']) {
+    assert.ok(html.includes('href="' + href + '"'), href)
+  }
+  assert.doesNotMatch(html, /pricing-primary/)
+  const [about] = jsonLd(html)
+  assert.equal(about.mainEntity.name, '甲 & 乙')
+  for (const [property, anchor] of [['publishingPrinciples', 'editorial'], ['correctionsPolicy', 'corrections']]) {
+    assert.equal(about.mainEntity[property], origin + '/about#' + anchor)
+    assert.ok(html.includes('id="' + anchor + '"'))
+  }
+})
+
 test('help pages provide standalone answers and no transactional scripts', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   const r = await s.get('/help/order-recovery')
@@ -108,6 +132,7 @@ test('partner help uses the shared guides with scoped search, product, and order
     assert.match(index.headers.get('X-Robots-Tag') ?? '', /noindex/)
     assert.match(index.headers.get('Content-Security-Policy') ?? '', /form-action 'self'/)
     const indexHtml = await index.text()
+    assert.doesNotMatch(indexHtml, /about#|CollectionPage/)
     assert.ok(indexHtml.includes(`action="${base}/help/"`))
     for (const guide of publicArticles) {
       const res = await s.get(base + '/help/' + guide.slug)
@@ -115,6 +140,7 @@ test('partner help uses the shared guides with scoped search, product, and order
       assert.equal(res.headers.get('Set-Cookie'), null)
       assert.match(res.headers.get('X-Robots-Tag') ?? '', /noindex/)
       const html = await res.text()
+      assert.doesNotMatch(html, /about#|FAQPage/)
       assert.ok(html.includes(`href="${base}/orders">查看或找回订单`))
       assert.ok(html.includes(`class="public-store-brand" href="${base}"`))
       assert.ok(html.includes(`href="${base}/help/" aria-current="location"`))
@@ -166,6 +192,10 @@ test('every help article has category navigation, reading time and existing orde
     assert.match(html, /aria-label="浏览帮助分类"/, article.slug)
     assert.match(html, /<section[^>]*aria-labelledby="help-article-support-title"/, article.slug)
     assert.match(html, /href="\/orders">查看或找回订单/, article.slug)
+    assert.ok(html.includes('href="/about#editorial"'), article.slug)
+    assert.equal(jsonLd(html)[0].publisher['@id'], origin + '/#organization', article.slug)
+    const priceGuide = ['plus-rmb-price', 'plus-vs-pro', 'codex-credits', 'codex-top-up-or-upgrade'].includes(article.slug)
+    assert.equal(html.includes('<p><a href="/pricing">'), priceGuide, article.slug)
     const sameCategory = publicArticles.filter(item => item.category === article.category)
     const position = sameCategory.indexOf(article)
     const previous = sameCategory[position - 1]
@@ -192,6 +222,12 @@ test('help center renders category headings and direct article links before sear
   assert.equal(response.status, 200)
   const html = await response.text()
   assert.match(html, /<h1>ChatGPT 代充帮助中心<\/h1>/)
+  assert.ok(html.includes('href="/about#corrections"'))
+  const [collection] = jsonLd(html)
+  assert.equal(collection['@type'], 'CollectionPage')
+  assert.equal(collection.name, 'ChatGPT 代充帮助中心')
+  assert.equal(collection.url, origin + '/help/')
+  assert.equal(collection.publisher['@id'], origin + '/#organization')
   assert.match(html, /href="\/help-center-v2.css"/)
   assert.doesNotMatch(html, /help-article-v2\.css/)
   assert.match(html, /<form class="help-search" action="\/help\/" method="get" data-help-search role="search">/)
@@ -213,6 +249,7 @@ test('help search submits on the same site and filters results without JavaScrip
   assert.match(response.headers.get('Content-Security-Policy')!, /form-action 'self'/)
   assert.match(response.headers.get('X-Robots-Tag')!, /noindex/)
   assert.match(html, /rel="canonical" href="https:\/\/shop.example.invalid\/help\/"/)
+  assert.doesNotMatch(html, /CollectionPage/)
   assert.match(html, /role="status">找到 1 个相关问题/)
   assert.match(html, /data-help-article data-search="充值与到账 订单已完成/)
   assert.match(html, /aria-labelledby="help-buying" hidden>/)
@@ -594,6 +631,7 @@ test('pricing page is a standalone server-rendered price list from the live cata
   assert.match(response.headers.get('X-Robots-Tag')!, /^index/)
   const html = await response.text()
   assert.match(html, /<h1[^>]*>ChatGPT 订阅与 Codex 点数价格表<\/h1>/)
+  assert.match(html, /人民币标价来自本站商品目录.*最终金额和可用支付方式以结算页为准/)
   assert.match(html, /<link rel="canonical" href="https:\/\/shop\.example\.invalid\/pricing">/)
   assert.match(html, /<link rel="stylesheet" href="\/pricing-v1\.css">/)
   assert.match(html, /<td>Plus<\/td><td>官方 Plus（\$20\/月）<\/td><td class="pricing-price">¥123\.45<\/td>/)
