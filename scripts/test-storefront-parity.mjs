@@ -525,7 +525,57 @@ check('Mobile ChatGPT checkout explains a slow or failed verification and keeps 
     assert.equal(submissions, 1)
   })
 
-check('Mobile ALTCHA checkout retries a failed challenge and submits a fresh proof under the storefront CSP',
+const altchaConfig = { enabled: true, provider: 'altcha', purpose: 'order_create' }
+
+for (const extension of ['js', 'css']) {
+  check('Mobile ALTCHA checkout offers a reload after a failed ' + extension + ' preload',
+    { partner: false }, async page => {
+      await page.setViewportSize({ width: 393, height: 852 })
+      await page.route('**/api/orders/verification*', route => route.fulfill({ json: altchaConfig }))
+      const asset = '**/assets/altcha-*.' + extension
+      await page.route(asset, route => route.fulfill({ status: 404, body: 'Missing release asset' }))
+      const missing = page.waitForResponse(asset)
+      await page.goto(origin + '/product/chatgpt#plan-plus')
+      assert.equal((await missing).status(), 404)
+      await page.waitForLoadState('networkidle')
+      await page.locator('#detail .lnav [data-buy]').click()
+      const widget = page.getByRole('group', { name: '安全验证' })
+      await widget.getByRole('alert').filter({ hasText: /加载失败.*刷新页面.*重新填写/ }).waitFor()
+      assert.ok(await widget.getByRole('button', { name: '重新验证' }).isHidden())
+      assert.ok(await page.getByRole('button', { name: '继续付款' }).isDisabled())
+      await page.unroute(asset)
+      await Promise.all([
+        page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
+        widget.getByRole('button', { name: '刷新页面' }).click(),
+      ])
+      await page.waitForFunction(() => !!customElements.get('altcha-widget'))
+    })
+}
+
+check('Mobile ALTCHA checkout stops after one buyer refresh when the browser rejects cookies',
+  { partner: false, route: '/product/chatgpt#plan-plus' }, async page => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    const buy = page.locator('#detail .lnav [data-buy]:enabled')
+    await buy.waitFor()
+    const calls = []
+    await page.route('**/api/orders/verification', route => route.fulfill({ json: altchaConfig }))
+    await page.route('**/api/orders/verification?challenge=altcha', route => {
+      calls.push('challenge')
+      return route.fulfill({ status: 401, json: { error: 'Missing buyer' } })
+    })
+    await page.route('**/api/orders/client', route => {
+      calls.push('refresh')
+      return route.fulfill({ json: { ok: true } })
+    })
+    await buy.click()
+    const widget = page.getByRole('group', { name: '安全验证' })
+    await widget.getByRole('alert').filter({ hasText: /启用本站 Cookie.*重新验证/ }).waitFor()
+    assert.deepEqual(calls, ['challenge', 'refresh', 'challenge'])
+    assert.ok(await widget.getByRole('button', { name: '重新验证' }).isEnabled())
+    assert.ok(await page.getByRole('button', { name: '继续付款' }).isDisabled())
+  })
+
+check('Mobile ALTCHA checkout recovers a missing buyer cookie and submits a fresh proof under the storefront CSP',
   { partner: false, route: '/product/chatgpt#plan-plus', plans: [offer('plus', 'Plus', 13900)] }, async page => {
     const { customerFixture } = await import('../tests/customer-fixture.ts')
     const { db, env, request } = await customerFixture()
@@ -533,7 +583,14 @@ check('Mobile ALTCHA checkout retries a failed challenge and submits a fresh pro
     Object.assign(env, {
       ALTCHA_ENABLED: 'true', ALTCHA_HOSTNAMES: 'shop.example.invalid', ALTCHA_HMAC_KEY: randomBytes(32).toString('hex'),
     })
-    const buyer = (await request('/api/orders/client', {})).headers.get('Set-Cookie').split(';')[0]
+    await page.locator('#detail .lnav [data-buy]:enabled').waitFor()
+    const cookie = async req => await req.headerValue('cookie') ?? ''
+    let clients = 0
+    await page.route('**/api/orders/client', async route => {
+      clients++
+      const res = await request('/api/orders/client', {}, await cookie(route.request()))
+      return route.fulfill({ headers: { 'Set-Cookie': res.headers.get('Set-Cookie') }, json: await res.json() })
+    })
     const headers = await readFile(path.join(dist, '_headers'), 'utf8')
     const csp = headers.match(/Content-Security-Policy: (.+)/)[1]
     await page.route(url => url.origin === origin && url.pathname === '/product/chatgpt', route => route.fulfill({
@@ -541,20 +598,23 @@ check('Mobile ALTCHA checkout retries a failed challenge and submits a fresh pro
     }))
     let turnstileRequests = 0
     page.on('request', req => { if (new URL(req.url()).hostname === 'challenges.cloudflare.com') turnstileRequests++ })
-    let challenges = 0
+    const challenges = []
     await page.route('**/api/orders/verification*', async route => {
       const url = new URL(route.request().url())
-      if (url.searchParams.get('challenge') === 'altcha' && ++challenges === 1) {
+      const challenge = url.searchParams.get('challenge') === 'altcha'
+      if (challenge && !challenges.length) {
+        challenges.push(503)
         return route.fulfill({ status: 503, json: { error: 'Fixture unavailable' } })
       }
-      const res = await request(url.pathname + url.search, undefined, buyer)
+      const res = await request(url.pathname + url.search, undefined, await cookie(route.request()))
+      if (challenge) challenges.push(res.status)
       return route.fulfill({ status: res.status, json: await res.json() })
     })
     await page.setViewportSize({ width: 393, height: 852 })
     await page.clock.install()
     assert.equal((await page.reload()).headers()['content-security-policy'], csp)
     await page.waitForFunction(() => !!customElements.get('altcha-widget'))
-    assert.equal(challenges, 0, 'preparing the local widget must not request a challenge')
+    assert.deepEqual(challenges, [], 'preparing the local widget must not request a challenge')
     assert.equal(await page.locator('altcha-widget').count(), 0)
     await page.locator('#detail .lnav [data-buy]').click()
     const form = page.locator('.purchase-email-form')
@@ -565,8 +625,13 @@ check('Mobile ALTCHA checkout retries a failed challenge and submits a fresh pro
     await form.getByRole('combobox', { name: /下单邮箱/ }).fill('checkout-fixture@qq.com')
     await form.getByText('我已确认套餐、金额及下单须知。', { exact: true }).click()
     assert.ok(await pay.isDisabled())
+    assert.equal(clients, 1)
+    assert.ok((await page.context().cookies(origin)).some(item => item.name === '__Host-ymx_buyer'))
+    await page.context().clearCookies()
     await widget.getByRole('button', { name: '重新验证' }).click()
     await passed.waitFor({ timeout: 15000 })
+    assert.equal(clients, 2)
+    assert.deepEqual(challenges, [503, 401, 200])
     assert.ok(await pay.isEnabled())
     assert.ok(await widget.evaluate(el => el.scrollWidth <= el.clientWidth))
 
@@ -582,10 +647,10 @@ check('Mobile ALTCHA checkout retries a failed challenge and submits a fresh pro
     const payload = submitted.postDataJSON()
     assert.ok(payload.altcha)
     assert.ok(!('turnstileToken' in payload))
-    assert.equal((await request('/api/orders', payload, buyer)).status, 201)
+    assert.equal((await request('/api/orders', payload, await cookie(submitted))).status, 201)
     await passed.waitFor({ timeout: 15000 })
     assert.ok(await pay.isEnabled())
-    assert.equal(challenges, 3)
+    assert.deepEqual(challenges, [503, 401, 200, 200])
     assert.equal(turnstileRequests, 0)
     assert.equal(await page.locator('link[rel=preconnect][href*="challenges.cloudflare.com"]').count(), 0)
     await page.clock.fastForward(301000)

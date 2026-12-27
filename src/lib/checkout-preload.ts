@@ -32,6 +32,13 @@ export function loadTurnstileScript() {
   return pendingScript
 }
 
+// A repeated Vite import can skip a failed stylesheet. Share the entire
+// result so checkout can offer a reload if either JS or CSS failed to load.
+let altchaModule: Promise<typeof import('./altcha')> | undefined
+export function loadAltcha() {
+  return altchaModule ??= import('./altcha')
+}
+
 type VerificationConfig = { enabled: boolean; provider?: string; siteKey?: string; purpose?: string }
 const configPath = '/api/orders/verification'
 // The hint only selects resources to warm. Checkout always reads the current
@@ -40,7 +47,7 @@ export async function preloadVerification(signal: AbortSignal) {
   const config = await api<VerificationConfig>(configPath + '?preload=1', undefined, signal)
   if (signal.aborted || config.enabled !== true) return
   if (config.provider === 'altcha' && config.purpose === 'order_create') {
-    await import('./altcha')
+    await loadAltcha()
   } else if ((!config.provider || config.provider === 'turnstile') && config.siteKey && !window.turnstile) {
     await loadTurnstileScript().ready
   }

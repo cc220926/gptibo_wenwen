@@ -1,7 +1,7 @@
 import '@/styles/order-verification.css'
 import { useEffect, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'
-import { loadTurnstileScript, readVerificationConfig, type Turnstile } from '@/lib/checkout-preload'
+import { loadAltcha, loadTurnstileScript, readVerificationConfig, type Turnstile } from '@/lib/checkout-preload'
 import type { VerificationState } from '@/lib/order-client'
 
 type Phase = 'loading' | 'downloading' | 'stalled' | 'verifying' | 'interactive' | 'passed' | 'expired' | 'error'
@@ -72,10 +72,13 @@ export function OrderVerification({ onChange, action = "order_create", label = "
       }
       if (config.enabled !== true) throw new Error('missing verification config')
       if (config.provider === 'altcha' && action === 'order_create' && config.purpose === action) {
-        const { mountAltcha } = await import('@/lib/altcha')
-        if (abort.signal.aborted || !container.current) return
+        // An older open tab can refer to assets removed by a newer release.
+        const module = await loadAltcha().catch(() => {
+          update('stalled', '验证组件加载失败，请刷新页面重试。刷新后需重新填写表单。')
+        })
+        if (!module || abort.signal.aborted || !container.current) return
         update('verifying')
-        return mountAltcha(container.current, abort.signal, altcha => {
+        return module.mountAltcha(container.current, abort.signal, altcha => {
           if (update('passed')) onChange({ ready: true, proof: { altcha } })
         }, reject)
       }

@@ -2,8 +2,8 @@ import 'altcha/external'
 import 'altcha/altcha.css'
 import 'altcha/i18n/zh-cn'
 import Pbkdf2Worker from 'altcha/workers/pbkdf2?worker'
-import { api } from './api'
-import { initializeClient } from './order-client'
+import { api, RequestError } from './api'
+import { initializeClient, refreshClient } from './order-client'
 
 // Serve the worker as a separate same-origin asset, without a blob: CSP exception.
 $altcha.algorithms.set('PBKDF2/SHA-256', () => new Pbkdf2Worker())
@@ -12,11 +12,23 @@ export async function mountAltcha(
   container: HTMLElement,
   signal: AbortSignal,
   passed: (payload: string) => void,
-  reject: (phase: 'error' | 'expired') => void,
+  reject: (phase: 'error' | 'expired', message?: string) => void,
 ) {
-  await initializeClient()
-  if (signal.aborted) return
-  const challenge = await api('/api/orders/verification?challenge=altcha', undefined, signal)
+  const client = initializeClient()
+  await client
+  let challenge: unknown
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (signal.aborted) return
+    try {
+      challenge = await api('/api/orders/verification?challenge=altcha', undefined, signal)
+      break
+    } catch (error) {
+      if (signal.aborted) return
+      if (!(error instanceof RequestError) || error.status !== 401) throw error
+      if (attempt === 1) return reject('error', '请启用本站 Cookie，再点「重新验证」。')
+      await refreshClient(client)
+    }
+  }
   if (signal.aborted) return
 
   const widget = document.createElement('altcha-widget')

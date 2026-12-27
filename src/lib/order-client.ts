@@ -9,3 +9,9 @@ let clientReady: Promise<unknown> | undefined
 export function initializeClient() {
   return clientReady ??= api('/api/orders/client', {}).catch(e => { clientReady = undefined; throw e })
 }
+
+// Concurrent 401s for the same missing cookie must share one replacement.
+export function refreshClient(previous: Promise<unknown>) {
+  if (clientReady === previous) clientReady = undefined
+  return initializeClient()
+}
