@@ -228,10 +228,11 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       conversionTracking.event(conversionScope, { kind: 'visit' })
       return
     }
-    const key = `${partnerSlug ?? ''}:${productPath}:${viewOffer.id}:${viewOffer.price_cents}`
+    const view = conversionOffer(viewOffer)
+    const key = `${partnerSlug ?? ''}:${productPath}:${view.plan ?? ''}:${view.cents ?? ''}`
     if (lastProductView.current === key) return
     lastProductView.current = key
-    conversionTracking.event(conversionScope, { kind: 'product', ...conversionOffer(viewOffer) })
+    conversionTracking.event(conversionScope, { kind: 'product', ...view })
   }, [browsingProducts, conversionScope, partnerSlug, productPath, viewOffer])
   const canPreloadCheckout = store.ready && store.checkoutEnabled && !store.shopUnavailable && (
     (showPurchase && plan.enabled) || Boolean(serviceProductId && !store.hiddenProductIds.some(id => id === serviceProductId) &&

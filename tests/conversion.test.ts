@@ -111,6 +111,94 @@ function pay(s:Fixture,orderId:string,at:number) {
     VALUES(?,?,'system','payment-confirmed','session',1,?)`).run(id(),orderId,at)
 }
 
+function verifiedCheckout(attempt:string) {
+  const offer={product:'chatgpt',plan:'plus',cents:13900}
+  return [
+    event('product',offer),event('buy',{...offer,attempt}),event('open',{attempt}),event('form',{attempt}),
+    event('verify_start',{attempt,round:1}),event('verify_ok',{attempt,round:1,ms:500}),
+  ]
+}
+
+async function recordOrder(s:Fixture,visit:string,attempt:string,at:number,price=13900) {
+  const order=id(),ctx=context()
+  s.db.prepare(`INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,created_at,updated_at,last_event_id,mode,payment_status,status,is_test)
+    VALUES(?,'buyer',?,'plus','Plus',?,?,?,?,'live','unpaid','pending',0)`).run(order,id(),price,at,at,id())
+  scheduleOutcome(ctx,request('/api/orders',{},analytics(visit,attempt)),s.env,{created:Response.json({order:{id:order}})})
+  await ctx.done()
+  return order
+}
+
+test('a live order proves a missing submit for its checkout only, starting at creation',async t=>{
+  const s=await fixture(); t.after(()=>s.db.close())
+  const at=Date.parse('2026-12-28T12:00:00+08:00'),visit=id(),attempt=id()
+  await recordConversions(request('/api/conversions',batch(verifiedCheckout(attempt),visit)),s.env,at-1000)
+  const order=await recordOrder(s,visit,attempt,at)
+  pay(s,order,at+500)
+  const load=async (now:number)=>{
+    const {current,funnel,verification}=await conversionReport(s.env,new URL(origin),now)
+    return [verification.passedNoSubmit,current.submit,funnel.submit,funnel.created,funnel.paid]
+  }
+  assert.deepEqual(await load(at-1),[1,0,0,0,0])
+  assert.deepEqual(await load(at),[0,1,1,1,0])
+  assert.deepEqual(await load(at+500),[0,1,1,1,1])
+  s.db.prepare('UPDATE orders SET is_test=1 WHERE id=?').run(order)
+  assert.deepEqual(await load(at+500),[1,0,0,0,0])
+  s.db.prepare("UPDATE orders SET is_test=0,mode='demo',payment_status='simulated' WHERE id=?").run(order)
+  assert.deepEqual(await load(at+500),[1,0,0,0,0])
+})
+
+test('server verification responses prove submission without joining different attempts, visits or shops',async t=>{
+  const s=await fixture(); t.after(()=>s.db.close())
+  const at=Date.parse('2026-12-28T12:00:00+08:00'),visit=id(),attempt=id(),other=id()
+  const partner=await s.agent('另一家店')
+  const slug=s.db.prepare('SELECT slug FROM partners WHERE id=?').get(partner.id)!.slug
+  const data=batch(verifiedCheckout(attempt),visit)
+  for(const payload of [data,{...data,visit:other},{...data,partner:slug}]) {
+    await recordConversions(request('/api/conversions',payload),s.env,at-1000)
+  }
+  const reject=s.db.prepare(`INSERT INTO conversion_outcomes(id,shop,visit,attempt,observed,order_id)
+    VALUES(?,'platform',?,?,?,NULL)`)
+  reject.run(id(),visit,id(),at-1)
+  reject.run(id(),visit,attempt,at)
+  reject.run(id(),visit,attempt,at+1)
+  const load=async (now:number)=>{
+    const {current,funnel,verification}=await conversionReport(s.env,new URL(origin),now)
+    return [verification.passed,verification.passedNoSubmit,current.submit,funnel.submit,funnel.created]
+  }
+  assert.deepEqual(await load(at-1),[3,3,1,0,0])
+  assert.deepEqual(await load(at+1),[3,2,1,1,0])
+  await recordConversions(request('/api/conversions',batch([event('submit',{attempt})],visit)),s.env,at+2)
+  assert.deepEqual(await load(at+2),[3,2,1,1,0])
+})
+
+test('retention follows the first visit batch across midnight and expires orphaned outcomes',async t=>{
+  const s=await fixture(); t.after(()=>s.db.close())
+  const cutoff=Date.parse('2026-12-01T00:00:00+08:00'),day=86400000
+  const now=cutoff+29*day+21*60000,visit=id(),attempt=id(),old=id()
+  const order=await recordOrder(s,visit,attempt,cutoff-100)
+  await recordConversions(request('/api/conversions',batch(verifiedCheckout(attempt),visit)),s.env,cutoff)
+  pay(s,order,cutoff+1000)
+  await recordConversions(request('/api/conversions',batch([event('visit')],old)),s.env,cutoff-1000)
+  await recordOrder(s,old,id(),cutoff+500)
+  await recordOrder(s,id(),id(),cutoff-1)
+  const pending=await recordOrder(s,id(),id(),cutoff)
+  const load=()=>conversionReport(s.env,new URL(origin+'/?period=30'),now)
+  const before=await load()
+  assert.equal(before.current.paidOrders,1)
+  await expireConversions(s.env,now)
+  await expireConversions(s.env,now)
+  const after=await load()
+  assert.deepEqual(after.current,before.current)
+  assert.deepEqual(after.funnel,before.funnel)
+  const remaining=s.db.prepare('SELECT order_id FROM conversion_outcomes').all().map(r=>r.order_id)
+  assert.deepEqual(remaining.sort(),[order,pending].sort())
+  await expireConversions(s.env,now+day)
+  const archived=s.db.prepare("SELECT submitted,orders,paid_orders FROM conversion_daily_totals WHERE day='2026-12-01'").get()
+  assert.deepEqual({...archived},{submitted:1,orders:1,paid_orders:1})
+  assert.equal(s.db.prepare('SELECT count(*) n FROM conversion_outcomes').get()!.n,0)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM orders').get()!.n,4)
+})
+
 test('real worker creation precedes browser batch; idempotency, catalogue price, payment and test isolation', async t=>{
   const s=await fixture(); t.after(()=>s.db.close())
   live(s,t)
@@ -180,19 +268,16 @@ test('excluded tests, automation and privacy signals leave no events; beacons ha
 test('China time comparisons exclude later steps and later payments; no history is distinct from a zero day', async t=>{
   const s=await fixture(); t.after(()=>s.db.close())
   const now=Date.parse('2026-12-28T15:36:00+08:00'),d=86400000
-  const [visit,attempt,order]=[id(),id(),id()]
+  const [visit,attempt]=[id(),id()]
   const log=(at:number,events:ConversionEvent[])=>recordConversions(request('/api/conversions',batch(events,visit)),s.env,at)
   await log(now-d-60000,[event('product',{product:'chatgpt'}),event('buy',{attempt})])
   await log(now-d+60000,[event('open',{attempt})])
-  s.db.prepare(`INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,created_at,updated_at,last_event_id,mode,payment_status,status,is_test)
-    VALUES(?,'buyer',?,'plus','Plus',13900,?,?,?,'live','unpaid','pending',0)`).run(order,id(),now-d,now-d,id())
-  const ctx=context()
-  scheduleOutcome(ctx,request('/api/orders',{},analytics(visit,attempt)),s.env,{created:Response.json({order:{id:order}})})
-  await ctx.done()
+  const order=await recordOrder(s,visit,attempt,now-d)
   pay(s,order,now-d+61000)
   const load=(query:string)=>conversionReport(s.env,new URL(origin+'/?'+query),now)
   const full=await load('period=yesterday')
   assert.deepEqual([full.current.paid,full.current.open,full.yesterday?.created,full.yesterday?.paid,full.yesterday?.open],[1,1,1,0,0])
+  assert.deepEqual([full.current.submit,full.yesterday?.submit,full.funnel.submit],[1,1,0])
   assert.equal(full.week[1],null)
   assert.equal((await load('period=custom&from=2026-12-27&to=2026-12-27')).current.visits,1)
   assert.equal((await load('period=7')).current.visits,1)
@@ -202,7 +287,7 @@ test('China time comparisons exclude later steps and later payments; no history 
   const totals=s.db.prepare('SELECT * FROM conversion_daily_totals').all()
   assert.equal(totals.length,1)
   assert.deepEqual({...totals[0]}, {day:'2026-12-27',shop:'platform',visits:1,product:1,buy:1,opened:1,
-    form:0,verified:0,submitted:0,created:1,paid:1,orders:1,paid_orders:1})
+    form:0,verified:0,submitted:1,created:1,paid:1,orders:1,paid_orders:1})
   for (const table of ['conversion_visits','conversion_events','conversion_outcomes']) {
     assert.equal(s.db.prepare('SELECT count(*) n FROM '+table).get()!.n,0)
   }
@@ -239,15 +324,11 @@ test('partial attempts cannot be stitched into a conversion, and fee-inclusive p
     event('submit',{attempt:b}),
   ],visit))
   await s.request('/api/conversions',batch([event('visit')],noView))
-  const oid=id(),now=Date.now()
-  s.db.prepare(`INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,created_at,updated_at,last_event_id,mode,payment_status,status,is_test)
-    VALUES(?,'buyer',?,'plus','Plus',12750,?,?,?,'live','unpaid','pending',0)`).run(oid,id(),now,now,id())
-  const ctx=context()
-  scheduleOutcome(ctx,request('/api/orders',{},analytics(noView,id())),s.env,{created:Response.json({order:{id:oid}})})
-  await ctx.done()
+  assert.equal((await report(s)).current.submit,1)
+  const now=Date.now(),oid=await recordOrder(s,noView,id(),now,12750)
   pay(s,oid,now)
   const {current,funnel,products}=await report(s)
-  assert.deepEqual([current.visits,current.verified,current.submit,current.paid],[2,1,1,1])
+  assert.deepEqual([current.visits,current.verified,current.submit,current.paid],[2,1,2,1])
   assert.deepEqual([funnel.product,funnel.buy,funnel.form,funnel.verified,funnel.submit,funnel.paid],[1,1,1,0,0,0])
   assert.equal(products.find(r=>r.cents===12750),undefined)
   assert.equal(products.find(r=>!r.plan)?.paidWithView,0)

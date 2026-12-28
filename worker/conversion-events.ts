@@ -2,6 +2,7 @@ import { conversionKinds, conversionSources, type ConversionEvent } from '../sha
 import { ApiError, body, hash, readCookie, type Env } from './platform.ts'
 import { archiveDailyConversions } from './conversion-report.ts'
 import { resolvePartner } from './partners.ts'
+import { searchLifetimeSeconds } from './search-conversions.ts'
 
 export type ConversionContext = { waitUntil(promise: Promise<unknown>): void }
 const uuid = (v: unknown): v is string => typeof v === 'string' &&
@@ -53,12 +54,30 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
   // persist the browser identifier or its hash in the conversion tables.
   const browser = visitorId ? await hash(visitorId) : null
   const day = new Date(now + 28800000).toISOString().slice(0,10)
+  // Standalone pages use no-referrer and do not send storefront events.
+  // Reuse only their source category in the main store's first batch. The
+  // short-lived search cookie identifies a browser, not an individual tab.
+  const searchId = shop === 'platform' && source === 'unknown' ? readCookie(request,'search') : undefined
   const first = db.prepare(`INSERT OR IGNORE INTO conversion_visits(shop,visit,started,device,source,audience)
-    SELECT ?,?,?,?,?,CASE WHEN ? IS NULL THEN 'unknown' WHEN EXISTS(
+    SELECT ?,?,?,?,coalesce(?,(
+      SELECT CASE
+        WHEN source='bing.com' THEN 'bing'
+        WHEN source='google' THEN 'google'
+        WHEN source='baidu.com' THEN 'baidu'
+        WHEN source='blog.gptpay1688.com' THEN 'blog'
+        WHEN source IN ('chatgpt.com','chat.openai.com','chatgpt-utm') THEN 'chatgpt'
+        WHEN source IN ('perplexity.ai','claude.ai','gemini.google.com','copilot.microsoft.com',
+          'deepseek.com','doubao.com','kimi.com') THEN 'other_ai'
+        WHEN source='duckduckgo.com' THEN 'other'
+      END FROM search_visits WHERE id=? AND started>? AND started<=?
+        AND (landing IN ('/pricing','/price-history','/about')
+          OR (landing GLOB '/help/*' AND substr(landing,7) NOT GLOB '*[^a-z0-9-]*'))
+    ),'unknown'),CASE WHEN ? IS NULL THEN 'unknown' WHEN EXISTS(
       SELECT 1 FROM visitor_days WHERE shop_id=? AND day>=date(?,'-28 days') AND day<? AND visitor_hash=?
     ) THEN 'returning' ELSE 'new' END
     WHERE NOT EXISTS (SELECT 1 FROM conversion_visits WHERE shop=? AND visit=?)`)
-    .bind(shop,visit,now,device(request),String(source),browser,shop,day,day,browser,shop,visit)
+    .bind(shop,visit,now,device(request),searchId ? null : String(source),searchId ?? null,
+      now - searchLifetimeSeconds * 1000,now,browser,shop,day,day,browser,shop,visit)
   // Use only known catalogue identifiers and integer amounts. JSON expansion
   // keeps a full batch below the D1 parameter limit.
   const add = db.prepare(`INSERT OR IGNORE INTO conversion_events
@@ -76,7 +95,7 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
 // status and payment are all sourced on the server. No analytics I/O is awaited
 // in a checkout request, even when the migration or analytics tables are absent.
 export function scheduleOutcome(ctx: ConversionContext | undefined, request: Request, env: Env,
-  outcome: {created: Response} | {rejectedShop: string}) {
+  outcome: {created: Response} | {shop: string; verificationStatus: number}) {
   if (!ctx) return
   try {
     const visit = request.headers.get('X-Conversion-Visit')
@@ -84,9 +103,9 @@ export function scheduleOutcome(ctx: ConversionContext | undefined, request: Req
     if (!uuid(visit) || !uuid(attempt) || skipStorefrontMetrics(request,env)) return
     const write = async () => {
       const db = env.INTEREST_DB
-      if ('rejectedShop' in outcome) {
-        await db.prepare('INSERT INTO conversion_outcomes VALUES(?,?,?,?,?,NULL)')
-          .bind(crypto.randomUUID(),outcome.rejectedShop,visit,attempt,Date.now()).run()
+      if ('verificationStatus' in outcome) {
+        await db.prepare(`INSERT INTO conversion_outcomes(id,shop,visit,attempt,observed,verification_status)
+          VALUES(?,?,?,?,?,?)`).bind(crypto.randomUUID(),outcome.shop,visit,attempt,Date.now(),outcome.verificationStatus).run()
         return
       }
       const result = await outcome.created.clone().json() as {order?:{id?:string}}
@@ -104,7 +123,15 @@ export async function expireConversions(env: Env, now: number) {
   const db = env.INTEREST_DB
   await db.batch([
     archiveDailyConversions(db,cutoff),
+    // Matched outcomes expire with their visit, even if the order and the
+    // first browser batch arrived on opposite sides of local midnight.
+    db.prepare(`DELETE FROM conversion_outcomes WHERE (shop,visit) IN (
+      SELECT shop,visit FROM conversion_visits WHERE started<?
+    )`).bind(cutoff),
     db.prepare('DELETE FROM conversion_visits WHERE started<?').bind(cutoff),
-    db.prepare('DELETE FROM conversion_outcomes WHERE observed<?').bind(cutoff),
+    // Outcomes whose browser batch never arrived have their own deadline.
+    db.prepare(`DELETE FROM conversion_outcomes WHERE observed<? AND NOT EXISTS (
+      SELECT 1 FROM conversion_visits v WHERE v.shop=conversion_outcomes.shop AND v.visit=conversion_outcomes.visit
+    )`).bind(cutoff),
   ])
 }

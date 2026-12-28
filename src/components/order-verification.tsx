@@ -1,6 +1,7 @@
 import '@/styles/order-verification.css'
 import { useEffect, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'
+import { isRequestTimeout } from '@/lib/api'
 import { loadAltcha, loadTurnstileScript, readVerificationConfig, type Download, type Turnstile } from '@/lib/checkout-preload'
 import type { VerificationState } from '@/lib/order-client'
 import type { ConversionAttempt } from '@/lib/conversion-tracking'
@@ -121,7 +122,10 @@ export function OrderVerification({ conversionAttempt, onChange, action = "order
         'timeout-callback': () => reject('error', '验证已超时，请点「重新验证」。', 'verify_timeout'),
         'unsupported-callback': () => reject('error', '当前浏览器无法完成验证。请换浏览器打开后再试。'),
       })
-    }).catch(() => reject('error', '验证暂时无法加载。请检查网络，再点「重新验证」。'))
+    }).catch((error: unknown) => {
+      if (isRequestTimeout(error)) reject('error', '验证已超时，请点「重新验证」。', 'verify_timeout')
+      else reject('error', '验证暂时无法加载。请检查网络，再点「重新验证」。')
+    })
     return () => {
       abort.abort()
       stopWaitMetrics()

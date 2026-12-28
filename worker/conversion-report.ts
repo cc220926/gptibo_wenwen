@@ -56,21 +56,31 @@ function queryScope(params: URLSearchParams, now: number) {
 }
 type Scope = ReturnType<typeof queryScope>['selected']
 
-// The left boundary is the first event received for a visit. A fast order
-// response can arrive before that batch and is still bound to the same shop.
-const facts = `,
+// A verification response or a live order proves that the checkout was
+// submitted, even if the last browser batch was lost. A fast response may
+// precede the visit's first batch, but never count it past the report cutoff.
+const serverSubmissions = `,
+  server_submissions AS (
+    SELECT r.shop,r.visit,r.attempt,r.observed,r.order_id,r.verification_status,s.until_ms,o.plan,o.payment_status
+    FROM scope s JOIN conversion_outcomes r ON r.shop=s.shop AND r.visit=s.visit AND r.observed<s.until_ms
+    LEFT JOIN orders o ON o.id=r.order_id AND o.mode='live' AND o.is_test=0 AND coalesce(o.partner_id,'platform')=s.shop
+    WHERE r.order_id IS NULL OR o.id IS NOT NULL
+  )`
+
+const facts = serverSubmissions + `,
   facts AS (
     SELECT s.shop,s.visit,e.attempt,e.observed,e.kind,e.product,e.plan,e.cents,0 paid
     FROM scope s JOIN conversion_events e ON e.shop=s.shop AND e.visit=s.visit AND e.observed<s.until_ms
     UNION ALL
-    SELECT s.shop,s.visit,r.attempt,r.observed,'created',c.product_id,o.plan,
+    SELECT shop,visit,attempt,observed,'submit',NULL,NULL,NULL,0 FROM server_submissions
+    UNION ALL
+    SELECT s.shop,s.visit,s.attempt,s.observed,'created',c.product_id,s.plan,
       (SELECT b.cents FROM conversion_events b WHERE b.shop=s.shop AND b.visit=s.visit
-        AND b.kind='buy' AND b.attempt=r.attempt AND b.plan=o.plan AND b.observed<s.until_ms LIMIT 1),
-      o.payment_status='paid' AND EXISTS (SELECT 1 FROM order_events pe
-        WHERE pe.order_id=o.id AND pe.action='payment-confirmed' AND pe.created_at<s.until_ms)
-    FROM scope s JOIN conversion_outcomes r ON r.shop=s.shop AND r.visit=s.visit AND r.observed<s.until_ms
-    JOIN orders o ON o.id=r.order_id AND o.mode='live' AND o.is_test=0 AND coalesce(o.partner_id,'platform')=s.shop
-    LEFT JOIN catalog_plans c ON c.id=o.plan
+        AND b.kind='buy' AND b.attempt=s.attempt AND b.plan=s.plan AND b.observed<s.until_ms LIMIT 1),
+      s.payment_status='paid' AND EXISTS (SELECT 1 FROM order_events pe
+        WHERE pe.order_id=s.order_id AND pe.action='payment-confirmed' AND pe.created_at<s.until_ms)
+    FROM server_submissions s LEFT JOIN catalog_plans c ON c.id=s.plan
+    WHERE s.order_id IS NOT NULL
   )`
 
 const reach = facts + `,
@@ -170,7 +180,7 @@ async function products(db: Database, scope: Scope) {
 async function verification(db: Database, scope: Scope): Promise<VerificationStats> {
   // One receipt per event id. Multiple callbacks for the same round count
   // once, retries stay in their own round, and a disabled widget is not a pass.
-  const sql = scope.sql + `,
+  const sql = scope.sql + serverSubmissions + `,
     log AS (SELECT e.* FROM scope s JOIN conversion_events e
       ON e.shop=s.shop AND e.visit=s.visit AND e.observed<s.until_ms),
     warmups AS (
@@ -196,7 +206,11 @@ async function verification(db: Database, scope: Scope): Promise<VerificationSta
         sum(NOT skipped AND (wait8 OR coalesce(waited,0)>8000)) over8s
       FROM rounds GROUP BY shop,visit,attempt
     ),
-    submitted AS (SELECT DISTINCT shop,visit,attempt,1 sent FROM log WHERE kind='submit'),
+    submitted AS (
+      SELECT shop,visit,attempt,1 sent FROM log WHERE kind='submit'
+      UNION
+      SELECT shop,visit,attempt,1 FROM server_submissions
+    ),
     ranked AS (SELECT duration,row_number() OVER(ORDER BY duration) n,count(*) OVER() total
       FROM rounds WHERE duration IS NOT NULL AND skipped=0 AND started=1)
     SELECT (SELECT total(starts) FROM warmups) warm,
@@ -208,8 +222,8 @@ async function verification(db: Database, scope: Scope): Promise<VerificationSta
       (SELECT min(duration) FROM ranked WHERE n*2>=total) p50,
       (SELECT min(duration) FROM ranked WHERE n*100>=total*95) p95,
       total(passed AND sent IS NULL) passedNoSubmit,total(skipped) skipped,
-      (SELECT count(*) FROM scope s JOIN conversion_outcomes r ON s.shop=r.shop AND s.visit=r.visit
-        AND r.observed<s.until_ms WHERE r.order_id IS NULL) serverRejected
+      (SELECT count(*) FROM server_submissions WHERE verification_status BETWEEN 400 AND 499) serverRejected,
+      (SELECT count(*) FROM server_submissions WHERE verification_status >= 500) serverUnavailable
     FROM attempts LEFT JOIN submitted USING(shop,visit,attempt)`
   const result = await db.prepare(sql).bind(...scope.args).first<VerificationStats>()
   if (!result) throw new ApiError('暂时无法读取验证统计。',503)

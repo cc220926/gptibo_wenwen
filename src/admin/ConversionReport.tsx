@@ -100,7 +100,7 @@ function Verification({ stats }: { stats: VerificationStats }) {
   const groups: { title: string; items: [string, number | string][] }[] = [
     { title: '加载与开始', items: [['预热请求', stats.warm], ['预热成功', stats.warmOK], ['预热失败', stats.warmError], ['预热成功率', formatRate(stats.warmOK, stats.warm)], ['开始验证的结账', stats.started], ['实际启动挑战', stats.challenges], ['验证轮次', stats.attempts]] },
     { title: '通过与失败', items: [['首次通过的结账', stats.firstPassed], ['首次通过率', formatRate(stats.firstPassed, stats.started)], ['最终通过的结账', stats.passed], ['最终通过率', formatRate(stats.passed, stats.started)], ['验证失败', stats.failed], ['验证过期', stats.expired], ['验证超时', stats.timeouts], ['验证重试', stats.retries]] },
-    { title: '等待与后续', items: [['P50', seconds(stats.p50)], ['P95', seconds(stats.p95)], ['超 3 秒', stats.over3s], ['超 8 秒', stats.over8s], ['通过后未提交的结账', stats.passedNoSubmit], ['无需验证的结账', stats.skipped], ['下单时服务端拒绝验证', stats.serverRejected]] },
+    { title: '等待与后续', items: [['P50', seconds(stats.p50)], ['P95', seconds(stats.p95)], ['超 3 秒', stats.over3s], ['超 8 秒', stats.over8s], ['通过后未提交的结账', stats.passedNoSubmit], ['无需验证的结账', stats.skipped], ['下单时服务端拒绝验证', stats.serverRejected], ['下单时验证服务异常', stats.serverUnavailable ?? '—']] },
   ]
   return <div className="conversion-section">
     <h3>人机验证</h3>

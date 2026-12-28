@@ -8,6 +8,9 @@ export class RequestError extends Error {
     this.code = code
   }
 }
+export function isRequestTimeout(error: unknown) {
+  return error instanceof Error && error.name === 'TimeoutError'
+}
 export async function api<T>(path: string, data?: unknown, signal?: AbortSignal, conversion?: import('./conversion-tracking.ts').ConversionAttempt['headers']): Promise<T> {
   const admin = path.startsWith('/api/admin/')
   const supplierOperation = data !== undefined && (path === '/api/orders' || /^\/api\/partner\/domains\/[^/]+\/payment$/.test(path) || /^\/api\/admin\/orders\/[^/]+\/(platform-status|recharge-retry)$/.test(path) || /^\/api\/orders\/[^/]+\/fulfillment$/.test(path) || /^\/api\/admin\/refunds\/[^/]+$/.test(path))
@@ -22,7 +25,15 @@ export async function api<T>(path: string, data?: unknown, signal?: AbortSignal,
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('ymx-admin-access-required'))
     throw new RequestError('管理员安全验证已失效，请重新进行安全验证。', 403)
   }
-  const result = await response.json().catch(() => null)
+  const result = await response.json().catch((error: unknown) => {
+    // A timeout can occur after headers arrive, while the body is being read.
+    // Keep non-2xx status codes, especially the 401 used for cookie recovery.
+    if (response.ok && (path === '/api/orders/verification' || path === '/api/orders/verification?challenge=altcha')) {
+      if (isRequestTimeout(error)) throw error
+      timeout.throwIfAborted()
+    }
+    return null
+  })
   if (!response.ok) {
     if (response.status === 403 && result?.code === 'admin_access_required' && admin && typeof window !== 'undefined') {
       window.dispatchEvent(new Event('ymx-admin-access-required'))

@@ -1,4 +1,5 @@
 import { conversionSources, type ConversionEvent, type ConversionKind, type ConversionSource } from '../../shared/conversion.ts'
+import { storefrontSalesMode } from '../../shared/storefront-sales.ts'
 
 type ConversionBrowser = {
   addEventListener: Window['addEventListener']
@@ -25,7 +26,9 @@ export type ConversionAttempt = {
   readonly headers: { 'X-Conversion-Visit': string; 'X-Conversion-Attempt': string } | undefined
 }
 
-export function conversionOffer(offer: { product_id: string; id: string; price_cents: number }): ConversionProduct {
+export function conversionOffer(offer: { product_id: string; id: string; price_cents: number; supply_kind?: string | null }): ConversionProduct {
+  // The SMS page only shows an external purchase link, not the supplier SKU or price.
+  if (storefrontSalesMode(offer) === 'external') return { product: 'codex-sms' }
   return { product: offer.product_id, plan: offer.id, cents: offer.price_cents }
 }
 
@@ -89,6 +92,7 @@ function eventPayload(id: string, event: ClientEvent, attempt?: string): Convers
 
 export function createConversionTracker(browser: ConversionBrowser | undefined, now = Date.now) {
   const visits = new Map<string, Visit>()
+  const displayed = new Map<string, ConversionProduct & { visit: string }>()
   const queue = new Map<string, Batch>()
   const pendingVisits = new Map<string, Visit>()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -137,7 +141,12 @@ export function createConversionTracker(browser: ConversionBrowser | undefined, 
     if (!browser) return
     touch(storageKey(partner), session)
     const batch = queue.get(session.visit) ?? { visit: session.visit, source: session.source, partner, events: [] }
-    batch.events.push(eventPayload(browser.crypto.randomUUID(), event, attempt))
+    const payload = eventPayload(browser.crypto.randomUUID(), event, attempt)
+    if (payload.kind === 'product' || payload.kind === 'plan') {
+      const { product, plan, cents } = payload
+      displayed.set(storageKey(partner), { visit: session.visit, product, plan, cents })
+    }
+    batch.events.push(payload)
     queue.set(session.visit, batch)
   }
 
@@ -176,6 +185,13 @@ export function createConversionTracker(browser: ConversionBrowser | undefined, 
       try {
         if (!browser || !allowed(browser, scope)) return
         const session = visitFor(scope.partner), attempt = browser.crypto.randomUUID()
+        // A tab can keep the same offer on screen across the idle boundary.
+        // A warm-up may already have opened the new visit before this click.
+        const view = displayed.get(storageKey(scope.partner))
+        if (view && view.visit !== session.visit && view.product && view.plan && view.cents !== undefined &&
+            view.product === product.product && view.plan === product.plan && view.cents === product.cents) {
+          enqueue(session, scope.partner, { ...product, kind: 'product' })
+        }
         const sent = new Set<string>()
         let round = 0, closed = false
         const record: ConversionAttempt['record'] = (kind, fields) => {

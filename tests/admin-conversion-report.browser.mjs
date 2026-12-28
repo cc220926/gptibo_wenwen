@@ -24,7 +24,7 @@ const fixture = {
   verification: {
     warm: 39, warmOK: 33, warmError: 6, started: 36, challenges: 34, attempts: 42, firstPassed: 2, passed: 4,
     failed: 20, expired: 3, timeouts: 9, retries: 6, over3s: 16, over8s: 9, p50: 3450, p95: 9800,
-    passedNoSubmit: 1, skipped: 0, serverRejected: 1,
+    passedNoSubmit: 1, skipped: 0, serverRejected: 1, serverUnavailable: 2,
   },
   products: [
     { product: 'chatgpt', name: 'ChatGPT', plan: null, planName: null, cents: null, firstSeen: start + hour, lastSeen: start + 4 * hour, views: 44, buy: 40, created: 2, paid: 2, paidWithView: 1, orders: 3, paidOrders: 3 },
@@ -99,6 +99,8 @@ test('管理员在手机上筛选转化数据并对比失败、来源和历史�
   assert.match(copy, /最终通过率\s*11\.1%/)
   assert.match(copy, /超 8 秒\s*9/)
   assert.match(copy, /验证重试\s*6/)
+  assert.match(copy, /下单时服务端拒绝验证\s*1/)
+  assert.match(copy, /下单时验证服务异常\s*2/)
   assert.ok(await report.getByRole('row', { name: /ChatGPT Plus.*138\.00.*0\.0%.*01:00.*04:00/ }).isVisible())
   assert.ok(await report.getByRole('row', { name: /ChatGPT Plus.*139\.00.*10\.0%.*02:00/ }).isVisible())
   const unpriced = report.getByRole('row', { name: /ChatGPT Plus.*展示价未知.*—.*未知/ })

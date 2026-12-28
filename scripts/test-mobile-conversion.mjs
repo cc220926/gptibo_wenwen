@@ -144,6 +144,46 @@ async function check(transport, verificationProvider = 'turnstile') {
     }
 
     await context.addInitScript(() => sessionStorage.setItem('conversion-test', '1'))
+    if (transport === 'timeouts') {
+      // Fail the config request, then the challenge body. A real browser timeout
+      // can surface at either await. The third attempt gets an ordinary 503.
+      await context.addInitScript(() => {
+        const original = window.fetch.bind(window)
+        let config = true, challenge = 0
+        window.fetch = async (input, init) => {
+          if (input === '/api/orders/verification' && config) {
+            config = false
+            throw new DOMException('config timeout', 'TimeoutError')
+          }
+          if (input === '/api/orders/verification?challenge=altcha') {
+            challenge++
+            if (challenge === 1) return new Response(new ReadableStream({
+              start(controller) {
+                init.signal.addEventListener('abort', () => controller.error(init.signal.reason), { once: true })
+              },
+            }))
+            if (challenge === 2) return Response.json({ error: '暂不可用' }, { status: 503 })
+          }
+          return original(input, init)
+        }
+      })
+    }
+    if (transport === 'idle') {
+      // Keep verification pending through dismissal. Closing a checkout must
+      // not add a failed or timed-out verification to the next visit.
+      await context.addInitScript(() => {
+        const original = window.fetch.bind(window)
+        window.fetch = (input, init) => {
+          if (input !== '/api/orders/verification') return original(input, init)
+          return new Promise((_, reject) => {
+            init.signal.addEventListener('abort', () => {
+              window.fixtureCancelled = true
+              reject(init.signal.reason)
+            }, { once: true })
+          })
+        }
+      })
+    }
     await context.routeWebSocket('**/*', socket => socket.close())
     await context.route('**/*', async route => {
       const request = route.request()
@@ -156,7 +196,9 @@ async function check(transport, verificationProvider = 'turnstile') {
 
       switch (url.pathname) {
         case '/api/catalog':
-          return route.fulfill({ json: { plans, checkoutEnabled: true, supportContacts: {}, hiddenProductIds: [] } })
+          return route.fulfill({ json: { plans: transport === 'idle' ? [...plans, {
+            id: 'codex-sms-once', product_id: 'codex-sms', name: '接码', price_cents: 1000, enabled: 0,
+          }] : plans, checkoutEnabled: true, supportContacts: {}, hiddenProductIds: [] } })
         case '/api/orders/client':
           return isAltcha ? fulfillWorker(route, request) : route.fulfill({ json: {} })
         case '/api/orders/verification':
@@ -211,6 +253,7 @@ async function check(transport, verificationProvider = 'turnstile') {
     })
 
     const page = await context.newPage()
+    if (transport === 'idle') await page.clock.setFixedTime(new Date())
     page.on('pageerror', error => pageErrors.push(error.message))
     page.setDefaultTimeout(8000)
     const isCandidate = version === 'candidate'
@@ -232,6 +275,29 @@ async function check(transport, verificationProvider = 'turnstile') {
     assert.ok(before.bounds.buy.width > 0 && before.bounds.selected.width > 0, 'purchase and plan controls are visible')
     if (transport === 'ok') await shot('product')
 
+    if (transport === 'idle') {
+      await waitFor(() => events.some(e => e.kind === 'warm_ok'), 'first visit')
+      await page.clock.setFixedTime(new Date(Date.now() + 31 * 60_000))
+      await buy.click()
+      await waitFor(() => events.some(e => e.kind === 'buy'), 'order after 31 idle minutes')
+      const purchase = batches.find(batch => batch.events.some(e => e.kind === 'buy'))
+      assert.notEqual(purchase.visit, batches[0].visit)
+      assert.deepEqual(purchase.events.slice(0, 3).map(e => e.kind), ['visit', 'product', 'buy'])
+      assert.equal(purchase.events[1].cents, plans[0].price_cents)
+      await waitFor(() => events.some(e => e.kind === 'verify_start'), 'verification started')
+      await page.getByRole('button', { name: '关闭下单窗口' }).click()
+      await page.waitForFunction(() => window.fixtureCancelled === true)
+      await waitFor(() => events.some(e => e.kind === 'close'), 'checkout dismissed')
+      await page.goto(origin + '/product/codex-sms')
+      await page.getByText('本站缺货', { exact: true }).first().waitFor()
+      const sms = () => events.find(e => e.kind === 'product' && e.product === 'codex-sms')
+      await waitFor(sms, 'external SMS page view')
+      assert.equal('plan' in sms() || 'cents' in sms(), false)
+      assert.ok(!events.some(e => e.kind === 'verify_error' || e.kind === 'verify_timeout'))
+      assert.deepEqual(pageErrors, [])
+      console.log('PASS: new visit after idle, verification cancelled, external SMS has no price')
+      return
+    }
     await page.locator('#opts input[value="pro-5x"]').click()
     await page.locator('#opts input[value="plus"]').click()
     await buy.click()
@@ -240,6 +306,24 @@ async function check(transport, verificationProvider = 'turnstile') {
     await verification.waitFor()
     const pay = form.getByRole('button', { name: '继续付款' })
     const pass = verification.getByRole('button', { name: '通过模拟验证' })
+    if (transport === 'timeouts') {
+      const retry = verification.getByRole('button', { name: '重新验证' })
+      for (let round = 1; round <= 3; round++) {
+        // A slow request offers retry at 8 s, before the 15 s request deadline.
+        await waitFor(() => events.some(e => e.round === round && ['verify_timeout', 'verify_error'].includes(e.kind)), 'failed round ' + round, 20000)
+        await retry.click()
+      }
+      await waitFor(() => events.some(e => e.kind === 'verify_ok'), 'verification recovered')
+      const failures = events.filter(e => ['verify_timeout', 'verify_error'].includes(e.kind))
+      assert.deepEqual(failures.map(e => [e.round, e.kind]), [[1, 'verify_timeout'], [2, 'verify_timeout'], [3, 'verify_error']])
+      await waitFor(() => fixture.db.prepare("SELECT count(*) n FROM conversion_events WHERE kind='verify_ok'").get().n === 1, 'stored verification')
+      const result = await fixture.request('/api/admin/conversions?period=7', undefined, fixture.admin)
+      const { verification: stats } = await result.json()
+      assert.deepEqual([stats.timeouts, stats.failed, stats.retries, stats.passed], [2, 1, 3, 1])
+      assert.deepEqual(pageErrors, [])
+      console.log('PASS: config timeout, challenge body timeout, HTTP 503 and recovery', stats)
+      return
+    }
     if (isAltcha) await verification.locator('altcha-widget').getByText('已验证', { exact: true }).waitFor({ timeout: 15000 })
     else await pass.waitFor()
     const checkout = await geometry(page, {
@@ -325,8 +409,8 @@ async function check(transport, verificationProvider = 'turnstile') {
   }
 }
 
-async function waitFor(predicate, label) {
-  const deadline = Date.now() + 8000
+async function waitFor(predicate, label, timeout = 8000) {
+  const deadline = Date.now() + timeout
   while (!predicate() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 40))
   assert.ok(predicate(), `timed out waiting for ${label}`)
 }
@@ -334,6 +418,10 @@ async function waitFor(predicate, label) {
 const fetch = globalThis.fetch
 globalThis.fetch = () => { throw new Error('Unexpected external network call in local fixture') }
 try {
+  if (version === 'candidate') {
+    await check('timeouts', 'altcha')
+    await check('idle')
+  }
   for (const transport of ['ok', 'lost', 'blocked']) await check(transport)
   await check('ok', 'altcha')
 } finally {

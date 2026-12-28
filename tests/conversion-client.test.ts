@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createConversionTracker, conversionSource } from '../src/lib/conversion-tracking.ts'
-import { api } from '../src/lib/api.ts'
+import { createConversionTracker, conversionOffer, conversionSource } from '../src/lib/conversion-tracking.ts'
+import type { ConversionEvent } from '../shared/conversion.ts'
+import { api, RequestError } from '../src/lib/api.ts'
 
 const priorVisitorId = '69dc357d-9fb4-4c0d-956d-452d384f6203'
 const product = { product: 'chatgpt', plan: 'plus', cents: 13800 }
@@ -17,7 +18,7 @@ function storage(initial: Record<string, string> = {}) {
 
 function fixture() {
   let time = 65536
-  const sent: Array<{ body: { visit: string; visitorId?: string; partner?: string; source: string; events: Array<{ id: string; kind: string; attempt?: string; round?: number }> }; init: RequestInit }> = []
+  const sent: Array<{ body: { visit: string; visitorId?: string; partner?: string; source: string; events: ConversionEvent[] }; init: RequestInit }> = []
   const page = new EventTarget()
   const browser = {
     addEventListener: page.addEventListener.bind(page),
@@ -80,6 +81,77 @@ test('a visit survives a reload per shop, expires after 30 idle minutes, and ret
   restored.flush()
   assert.notEqual(f.sent[3]!.body.visit, firstVisit)
   assert.equal(f.sent[3]!.body.source, 'unknown')
+})
+
+test('a purchase after 30 idle minutes records its still-displayed offer once in the new visit', () => {
+  const f = fixture(), tracker = f.create()
+  tracker.event(live, { kind: 'product', ...product })
+  tracker.flush()
+  f.advance(30 * 60_000)
+  const attempt = tracker.begin(live, product)!
+  attempt.record('open')
+  tracker.begin(live, product)
+  tracker.flush()
+  const fresh = f.sent[1]!.body
+  assert.notEqual(fresh.visit, f.sent[0]!.body.visit)
+  assert.equal(fresh.visit, attempt.headers!['X-Conversion-Visit'])
+  assert.deepEqual(fresh.events.map(e => e.kind), ['visit', 'product', 'buy', 'open', 'buy'])
+  assert.deepEqual(fresh.events[1], { id: fresh.events[1]!.id, kind: 'product', ...product })
+  assert.equal(fresh.events[2]!.attempt, attempt.headers!['X-Conversion-Attempt'])
+})
+
+test('a warm-up can start the new visit before checkout, without reviving an old attempt or stale price', () => {
+  const f = fixture(), tracker = f.create(), partner = { ...live, partner: 'ABC123' }
+  const offer = { product: 'custom-muse', plan: 'custom-100', cents: 4900 }
+  tracker.event(partner, { kind: 'product', ...offer, cents: 3900 })
+  tracker.event(partner, { kind: 'product', ...offer })
+  const previous = tracker.begin(partner, offer)!
+  tracker.flush()
+  f.advance(31 * 60_000)
+  tracker.event(partner, { kind: 'warm_start' })
+  tracker.flush()
+  previous.record('close')
+  const current = tracker.begin(partner, offer)!
+  tracker.flush()
+  const fresh = f.sent[1]!.body
+  assert.notEqual(fresh.visit, f.sent[0]!.body.visit)
+  assert.equal(fresh.visit, current.headers!['X-Conversion-Visit'])
+  assert.deepEqual(f.sent[2]!.body.events.map(e => e.kind), ['close'])
+  assert.equal(f.sent[2]!.body.visit, f.sent[0]!.body.visit)
+  const checkout = f.sent[3]!.body
+  assert.equal(checkout.visit, fresh.visit)
+  assert.equal(checkout.partner, partner.partner)
+  assert.deepEqual(checkout.events.map(e => e.kind), ['product', 'buy'])
+  assert.deepEqual(checkout.events[0], { id: checkout.events[0]!.id, kind: 'product', ...offer })
+})
+
+test('checkout does not invent a view across shops, different prices, selections or page loads', () => {
+  const f = fixture(), tracker = f.create()
+  tracker.event(live, { kind: 'product', ...product })
+  tracker.flush()
+  f.advance(31 * 60_000)
+  tracker.begin({ ...live, partner: 'ABC123' }, product)
+  tracker.begin(live, { ...product, cents: product.cents + 1 })
+  tracker.begin(live, { ...product, plan: 'other' })
+  tracker.begin(live, { ...product, product: 'other' })
+  tracker.flush()
+  const reload = f.create()
+  reload.begin(live, product)
+  reload.flush()
+  assert.equal(f.sent.slice(1).flatMap(s => s.body.events).filter(e => e.kind === 'product').length, 0)
+  tracker.event(live, { kind: 'plan', ...product })
+  tracker.begin(live, product)
+  tracker.flush()
+  assert.deepEqual(f.sent.at(-1)!.body.events.map(e => e.kind), ['plan', 'buy'])
+})
+
+test('external SMS pages report the visible product without a hidden catalogue SKU or price', () => {
+  const legacy = { id: 'codex-sms-once', product_id: 'codex-sms', price_cents: 1000 }
+  const mapped = { id: 'custom-1', product_id: 'custom-supplier', supply_kind: 'codex-sms', price_cents: 1299 }
+  for (const offer of [legacy, mapped]) {
+    assert.deepEqual(conversionOffer(offer), { product: 'codex-sms' })
+  }
+  assert.deepEqual(conversionOffer({ product_id: 'chatgpt', id: 'plus', price_cents: 13800 }), product)
 })
 
 test('only scoped private-free events are sent in bounded batches; checkout headers carry visit and attempt only', () => {
@@ -173,4 +245,18 @@ test('order attribution headers attach to new order requests without changing th
   assert.equal(new Headers(calls[0]!.headers).get('X-Conversion-Visit'), attempt.headers['X-Conversion-Visit'])
   for (const init of calls.slice(1)) assert.equal(new Headers(init.headers).get('X-Conversion-Visit'), null)
   tracker.flush()
+})
+
+test('verification body timeouts preserve HTTP errors used for cookie recovery', async t => {
+  const path = '/api/orders/verification?challenge=altcha'
+  let status = 200
+  t.mock.method(globalThis, 'fetch', async () => {
+    const response = new Response(null, { status })
+    response.json = async () => { throw new DOMException('Timed out', 'TimeoutError') }
+    return response
+  })
+  await assert.rejects(api(path), { name: 'TimeoutError' })
+  for (status of [401, 403, 503]) {
+    await assert.rejects(api(path), error => error instanceof RequestError && error.status === status)
+  }
 })

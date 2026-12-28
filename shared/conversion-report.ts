@@ -34,6 +34,7 @@ export type VerificationStats = {
   passedNoSubmit: number
   skipped: number
   serverRejected: number
+  serverUnavailable: number
 }
 
 export type ConversionProduct = {

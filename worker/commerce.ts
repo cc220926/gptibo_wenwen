@@ -200,7 +200,9 @@ export async function commerce(request: Request, env: Env, ctx?: ConversionConte
       // second one-use token. Every new order, including custom inventory, verifies first.
       try { await verifyOrderChallenge(request, env, ownerHash, data) }
       catch (error) {
-        scheduleOutcome(ctx, request, env, {rejectedShop: partner?.id ?? 'platform'})
+        scheduleOutcome(ctx, request, env, {
+          shop: partner?.id ?? 'platform', verificationStatus: error instanceof ApiError ? error.status : 503,
+        })
         throw error
       }
       if (isServicePlan(data.plan)) return json({ order: await customerOrder(env, await createServiceOrder(env, ownerHash, email, data)) }, 201)
