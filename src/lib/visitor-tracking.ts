@@ -4,6 +4,7 @@ let lastSent = 0
 let ephemeralId = ''
 
 export function trackVisitor(path: string) {
+  if (navigator.webdriver || navigator.doNotTrack === '1' || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return
   const now = Date.now()
   if (path === lastPage && now - lastSent < 1500) return
   lastPage = path

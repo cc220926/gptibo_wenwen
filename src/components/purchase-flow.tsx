@@ -1,4 +1,5 @@
 import type { VerificationProof } from '@/lib/order-client'
+import type { ConversionAttempt } from '@/lib/conversion-tracking'
 import { CheckoutPresence } from './checkout-presence'
 import { paymentDeadline } from '../../shared/payment-window'
 import type { PaymentMethodOption } from './payment-method-choices'
@@ -51,8 +52,8 @@ function FlowStage({ stage, children }: { stage: string; children: ReactNode }) 
   return <div ref={viewport} className="flow-viewport"><div ref={content} className="flow-stage">{children}</div></div>
 }
 
-type Props = CheckoutProps & { polishedLayout?: boolean; presenceOthers?: number | null; marketingMetric?: MarketingMetric | null; onPresenceActivityChange?: (active: boolean) => void; couponAvailable?: boolean; shopSlug?: string; onCloseComplete?: () => void; notice?: { supportsWarranty?: boolean; purchaseNote?: string; onContinue: () => void }; purchaseNote?: string; supportsWarranty?: boolean; emailMode: boolean; paymentMethods?: PaymentMethodOption[]; draft: { plan: PlanId; price: number; productId?: string; productName?: string; planName?: string; deliveryType?: 'stock' | 'manual' | 'muse' }; initialEmail?: string | null; onSubmitEmail: (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, couponCode?: string, couponPrice?: number) => Promise<void>; children?: ReactNode | ((refreshTarget: HTMLElement | null) => ReactNode) }
-export function PurchaseFlow({ polishedLayout = false, presenceOthers = null, marketingMetric, onPresenceActivityChange, couponAvailable = false, shopSlug, notice, purchaseNote, supportsWarranty, onCloseComplete, emailMode, paymentMethods, draft, initialEmail, onSubmitEmail, children, ...checkout }: Props) {
+type Props = CheckoutProps & { conversionAttempt?: ConversionAttempt; polishedLayout?: boolean; presenceOthers?: number | null; marketingMetric?: MarketingMetric | null; onPresenceActivityChange?: (active: boolean) => void; couponAvailable?: boolean; shopSlug?: string; onCloseComplete?: () => void; notice?: { supportsWarranty?: boolean; purchaseNote?: string; onContinue: () => void }; purchaseNote?: string; supportsWarranty?: boolean; emailMode: boolean; paymentMethods?: PaymentMethodOption[]; draft: { plan: PlanId; price: number; productId?: string; productName?: string; planName?: string; deliveryType?: 'stock' | 'manual' | 'muse' }; initialEmail?: string | null; onSubmitEmail: (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, couponCode?: string, couponPrice?: number) => Promise<void>; children?: ReactNode | ((refreshTarget: HTMLElement | null) => ReactNode) }
+export function PurchaseFlow({ conversionAttempt, polishedLayout = false, presenceOthers = null, marketingMetric, onPresenceActivityChange, couponAvailable = false, shopSlug, notice, purchaseNote, supportsWarranty, onCloseComplete, emailMode, paymentMethods, draft, initialEmail, onSubmitEmail, children, ...checkout }: Props) {
   const { order, open, onOpenChange, busy, error } = checkout
   const [refreshTarget, setRefreshTarget] = useState<HTMLDivElement | null>(null)
   const [supportReason, setSupportReason] = useState<string | null>(null)
@@ -64,6 +65,10 @@ export function PurchaseFlow({ polishedLayout = false, presenceOthers = null, ma
   const emailRef = useRef<HTMLInputElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
+  const attachPopup = useCallback((element: HTMLDivElement | null) => {
+    popupRef.current = element
+    if (element && open) conversionAttempt?.record('open')
+  }, [conversionAttempt, open])
   const showingNotice = Boolean(notice)
   const previousNotice = useRef(showingNotice)
   useLayoutEffect(() => {
@@ -145,7 +150,7 @@ export function PurchaseFlow({ polishedLayout = false, presenceOthers = null, ma
   }, [presenceActive, presenceDeadline, onPresenceActivityChange])
   const close = (value: boolean) => { if (busy || salesBusy) return; if (!value && showingSales) closeSales(); else onOpenChange(value) }
   return <OrderSupportGuideContext.Provider value={showSupportGuide}><Dialog open={open} disablePointerDismissal onOpenChange={close} onOpenChangeComplete={value => { if (!value) { setSalesOpen(false); setSalesOrder(null); setSalesHeight(null); setDismissedSupportReason(null); onCloseComplete?.() } }}>
-    <DialogContent data-storefront-polished={polishedLayout || undefined} data-checkout-presence-active={presenceActive} ref={popupRef} style={{ height: !emailMode && salesHeight?.orderId === order?.id ? salesHeight?.height : undefined }} className={showingNotice ? 'motion-dialog purchase-notice' : `motion-dialog purchase-flow${xgift ? ' x-purchase-flow' : ''}${chatgptEmailStep ? ' chatgpt-email-flow' : ''}`} data-sales-open={showingSales} showCloseButton={showingNotice} initialFocus={titleRef}>
+    <DialogContent data-storefront-polished={polishedLayout || undefined} data-checkout-presence-active={presenceActive} ref={attachPopup} style={{ height: !emailMode && salesHeight?.orderId === order?.id ? salesHeight?.height : undefined }} className={showingNotice ? 'motion-dialog purchase-notice' : `motion-dialog purchase-flow${xgift ? ' x-purchase-flow' : ''}${chatgptEmailStep ? ' chatgpt-email-flow' : ''}`} data-sales-open={showingSales} showCloseButton={showingNotice} initialFocus={titleRef}>
       {notice ? <PurchaseNotice service={service ? { name: serviceName, planName: plan.name, kind: draft.deliveryType ?? 'stock' } : undefined} plan={draft.plan} purchaseNote={notice.purchaseNote} supportsWarranty={notice.supportsWarranty} titleRef={titleRef} onCancel={() => close(false)} onContinue={notice.onContinue} /> : <>
       <header className="flow-ticket">
         <div className="flow-ticket-meta"><span className="flow-ticket-label">{emailMode && xgift ? '确认订单' : '订单编号'}</span>{!emailMode && order ? <span className="flow-order-id" title={order.id}>{order.id}</span> : !(emailMode && xgift) && <span className="flow-ticket-draft">待生成</span>}</div>
@@ -161,7 +166,7 @@ export function PurchaseFlow({ polishedLayout = false, presenceOthers = null, ma
       </header>
       <FlowStage stage={stage}>
         <DialogTitle ref={titleRef} tabIndex={-1} data-stage-title className={(xgift && !emailMode) || (result && !paused) || step === 1 ? 'sr-only' : 'flow-title'}>{title}</DialogTitle>
-        {emailMode ? <PurchaseEmail couponAvailable={chatgptEmailStep ? false : couponAvailable} shopSlug={shopSlug} purchasePlan={current.plan} price={current.price} key={`${shopSlug}:${current.plan}:${couponAvailable}`} paymentMethods={!checkout.testingEnabled && (xgift || emailProductInfo) ? paymentMethods ?? [] : undefined} plan={xgift ? current.plan : undefined} chatgptTerms={chatgptEmailStep ? { planName: plan.name, purchaseNote, supportsWarranty } : undefined} initialEmail={initialEmail} busy={Boolean(busy)} error={error ?? ''} inputRef={emailRef} onSubmit={onSubmitEmail} /> : typeof children === 'function' ? children(refreshTarget) : children ?? <Checkout key={order?.id} {...checkout} refreshTarget={refreshTarget} refreshDisabled={Boolean(busy) || salesBusy} />}
+        {emailMode ? <PurchaseEmail conversionAttempt={conversionAttempt} couponAvailable={chatgptEmailStep ? false : couponAvailable} shopSlug={shopSlug} purchasePlan={current.plan} price={current.price} key={`${shopSlug}:${current.plan}:${couponAvailable}`} paymentMethods={!checkout.testingEnabled && (xgift || emailProductInfo) ? paymentMethods ?? [] : undefined} plan={xgift ? current.plan : undefined} chatgptTerms={chatgptEmailStep ? { planName: plan.name, purchaseNote, supportsWarranty } : undefined} initialEmail={initialEmail} busy={Boolean(busy)} error={error ?? ''} inputRef={emailRef} onSubmit={onSubmitEmail} /> : typeof children === 'function' ? children(refreshTarget) : children ?? <Checkout key={order?.id} {...checkout} refreshTarget={refreshTarget} refreshDisabled={Boolean(busy) || salesBusy} />}
         <footer className="flow-footer" data-email-step={emailMode}>
           {emailMode ? <p><ShieldCheck size={14} />{xgift ? '仅用于订单通知与找回' : '用于商品交付、订单找回与服务联系，不订阅营销邮件。'}</p> : <>
             <OrderSupportButton key={order?.id} contacts={order?.supportContacts} name={order?.partnerName ?? 'GPTibo'} disabled={busy || salesBusy || !order} guided={open && !showingSales && Boolean(supportReason) && supportReason !== dismissedSupportReason} onGuideDismiss={() => setDismissedSupportReason(supportReason)} />

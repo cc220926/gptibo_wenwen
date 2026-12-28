@@ -27,7 +27,7 @@ type Props = {
   announcement?: AnnouncementSettings | null
   homeActivity?: ReactNode
   salesCount?: number
-  navigate: (page: string, fragment?: string) => void; select: (id: PlanId) => void; buy: () => void; action: (action: string) => void
+  navigate: (page: string, fragment?: string) => void; select: (id: PlanId, manual?: boolean) => void; buy: () => void; action: (action: string) => void
 }
 
 const money = (cents: number) => '¥' + (cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })

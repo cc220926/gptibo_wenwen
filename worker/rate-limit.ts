@@ -6,7 +6,8 @@ export async function limitApi(request: Request, env: Env, path: string): Promis
   // A single source cannot evade the edge guard by changing paths or query strings.
   const source = await hash(request.headers.get('CF-Connecting-IP') ?? 'local')
   const callback = path === '/api/telegram/webhook' || path === '/api/recharge/webhook' || path === '/api/muse/webhook' || path === '/api/invoices/notify/alipay' || /^\/api\/payments\/notify\/[^/]+$/.test(path)
-  const generalKey = `${callback ? 'callback' : 'api'}:${source}`
+  // A burst of optional beacons must never consume the checkout quota.
+  const generalKey = `${callback ? 'callback' : path === '/api/conversions' ? 'conversion' : 'api'}:${source}`
   const general = await env.API_LIMITER.limit({ key: generalKey })
   if (!general.success) return json({ error: '请求过于频繁，请一分钟后重试。' }, 429, { 'Retry-After': '60' })
 

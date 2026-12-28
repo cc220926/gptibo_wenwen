@@ -1,12 +1,13 @@
 import { storefrontSalesMode } from '../../shared/storefront-sales'
 import { MusePromo } from './muse-promo'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, FileText, LifeBuoy, LockKeyhole, Mail, Package, ShieldCheck, UserRound } from 'lucide-react'
 import type { CatalogPlan } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { storefrontHref } from '@/lib/storefront-routing'
+import { conversionOffer, conversionTracking, type ConversionScope } from '@/lib/conversion-tracking'
 import { isMuseOffer, museQuota } from '../../shared/service-presentation'
 import '@/styles/service-product.css'
 
@@ -16,8 +17,9 @@ function ProductSymbol({ muse }: { muse: boolean }) {
   return muse ? <span className="service-muse-mark" aria-hidden="true">M</span> : <Package size={36} strokeWidth={1.2} aria-hidden="true" />
 }
 
-export function ServiceProductPage({ productId, offers, ready, busy, checkoutEnabled, onBuy, onNavigate, onSupport }: {
+export function ServiceProductPage({ productId, offers, ready, busy, checkoutEnabled, conversionScope, onBuy, onNavigate, onSupport }: {
   productId: string; offers: CatalogPlan[]; ready: boolean; busy: boolean; checkoutEnabled: boolean
+  conversionScope?: ConversionScope
   onBuy: (plan: CatalogPlan, noticeRead: boolean) => void; onNavigate: (page: string) => void; onSupport: () => void
 }) {
   const [selected, setSelected] = useState('')
@@ -25,6 +27,18 @@ export function ServiceProductPage({ productId, offers, ready, busy, checkoutEna
   const [acceptedNotice, setAcceptedNotice] = useState('')
   const plans = offers.filter(p => p.product_id === productId && p.delivery_type && p.delivery_type !== 'legacy' && !p.delisted && !storefrontSalesMode(p))
   const plan = plans.find(p => p.id === selected) ?? plans.find(p => p.enabled) ?? plans[0]
+  const trackedProduct = useRef('')
+  useEffect(() => {
+    if (!ready || !conversionScope?.enabled || !plan) return
+    const key = `${conversionScope.partner ?? ''}:${productId}:${plan.id}:${plan.price_cents}`
+    if (trackedProduct.current === key) return
+    trackedProduct.current = key
+    conversionTracking.event(conversionScope, { kind: 'product', ...conversionOffer(plan) })
+  }, [conversionScope, plan, productId, ready])
+  const select = (offer: CatalogPlan) => {
+    if (conversionScope && offer.id !== plan?.id) conversionTracking.event(conversionScope, { kind: 'plan', ...conversionOffer(offer) })
+    setSelected(offer.id)
+  }
   if (!plan) return <section className="empty-orders page-width"><h1>{ready ? '该商品已下架或暂不可用' : '正在读取商品'}</h1><p>已有订单仍可在「我的订单」查看。</p><Button onClick={() => onNavigate('store')}>返回商店</Button></section>
   const muse = isMuseOffer(plan), stock = (plan.delivery_type === 'stock' || plan.delivery_provider === 'muse')
   const available = Boolean(ready && checkoutEnabled && plan.enabled)
@@ -32,7 +46,7 @@ export function ServiceProductPage({ productId, offers, ready, busy, checkoutEna
   const noticeKey = JSON.stringify([plan.id, plan.version, plan.price_cents, plan.purchase_note, plan.delivery_instructions])
   const accepted = acceptedNotice === noticeKey
   const purchase = () => { if (available && !busy && accepted) onBuy(plan, true) }
-  if (!muse) return <section className="page-width service-product-detail service-product-generic"><nav className="product-breadcrumb" aria-label="当前位置"><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onNavigate('store') }}>全部商品</a><ChevronRight size={13} /><span>{plan.category}</span></nav><div className="service-product-layout"><div className="service-product-intro"><Package size={48} strokeWidth={1.2} /><h1>{plan.product_name}</h1><p>{plan.description}</p><span><ShieldCheck size={16} />{stock ? '订单内查看交付与售后记录' : '下单后联系客服人工交付'}</span></div><div className="service-product-options"><h2>选择规格</h2><div role="group" aria-label="商品规格" className="service-specs">{plans.map(offer => <button key={offer.id} aria-pressed={offer.id === plan.id} onClick={() => setSelected(offer.id)}><span><strong>{offer.name}</strong><small>{offer.delivery_provider === 'muse' ? '付款确认后自动采购交付' : offer.delivery_type === 'stock' ? offer.stock_available ? '付款确认后自动发货' : '暂时缺货' : '下单后联系客服交付'}{!offer.enabled && ' · 暂不可购买'}</small></span><strong>¥{price(offer.price_cents)}</strong></button>)}</div><div className="service-product-note"><h3>购买前请确认</h3><p>{plan.purchase_note}</p><p>{stock ? '每单一份，付款确认后在订单页领取，同一份内容也会发送至下单邮箱。交付不代表已经激活或兑换。' : '每单一份。下单并完成付款后，请通过订单中的「联系客服」提供订单号，由客服人工交付账号资料。当前不提供自动发货。'}</p></div><Button className="primary-action" disabled={!available || busy} onClick={() => onBuy(plan, false)}>{available ? '确认规格，立即购买' : status}<ArrowRight size={16} /></Button></div></div></section>
+  if (!muse) return <section className="page-width service-product-detail service-product-generic"><nav className="product-breadcrumb" aria-label="当前位置"><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onNavigate('store') }}>全部商品</a><ChevronRight size={13} /><span>{plan.category}</span></nav><div className="service-product-layout"><div className="service-product-intro"><Package size={48} strokeWidth={1.2} /><h1>{plan.product_name}</h1><p>{plan.description}</p><span><ShieldCheck size={16} />{stock ? '订单内查看交付与售后记录' : '下单后联系客服人工交付'}</span></div><div className="service-product-options"><h2>选择规格</h2><div role="group" aria-label="商品规格" className="service-specs">{plans.map(offer => <button key={offer.id} aria-pressed={offer.id === plan.id} onClick={() => select(offer)}><span><strong>{offer.name}</strong><small>{offer.delivery_provider === 'muse' ? '付款确认后自动采购交付' : offer.delivery_type === 'stock' ? offer.stock_available ? '付款确认后自动发货' : '暂时缺货' : '下单后联系客服交付'}{!offer.enabled && ' · 暂不可购买'}</small></span><strong>¥{price(offer.price_cents)}</strong></button>)}</div><div className="service-product-note"><h3>购买前请确认</h3><p>{plan.purchase_note}</p><p>{stock ? '每单一份，付款确认后在订单页领取，同一份内容也会发送至下单邮箱。交付不代表已经激活或兑换。' : '每单一份。下单并完成付款后，请通过订单中的「联系客服」提供订单号，由客服人工交付账号资料。当前不提供自动发货。'}</p></div><Button className="primary-action" disabled={!available || busy} onClick={() => onBuy(plan, false)}>{available ? '确认规格，立即购买' : status}<ArrowRight size={16} /></Button></div></div></section>
   const steps = [
     { icon: Mail, title: '确认规格与收件邮箱', copy: '先阅读购买说明，核对所选规格和金额，再填写能正常收件的邮箱。' },
     { icon: Package, title: stock ? '付款后领取交付内容' : '付款后等待服务处理', copy: stock ? plan.delivery_provider === 'muse' ? '付款确认后，系统采购所选规格；成功后可在原订单领取，邮件另行通知。' : '付款确认后，系统将本单库存交付至原订单；邮件通知会单独发送。' : '工作人员按照订单要求处理，进度与结果都保存在原订单。' },
@@ -48,7 +62,7 @@ export function ServiceProductPage({ productId, offers, ready, busy, checkoutEna
         <MusePromo />
         <div className="service-spec-heading"><h3>选择商品规格</h3><span>一次购买 · 一份</span></div>
         <div role="radiogroup" aria-label="商品规格" className="service-specs">{plans.map(offer => <label key={offer.id} className={'service-spec' + (offer.id === plan.id ? ' selected' : '')}>
-          <div className="service-spec-title"><input type="radio" name="service-plan" value={offer.id} checked={offer.id === plan.id} onChange={() => setSelected(offer.id)} /><strong>{offer.name}</strong></div>
+          <div className="service-spec-title"><input type="radio" name="service-plan" value={offer.id} checked={offer.id === plan.id} onChange={() => select(offer)} /><strong>{offer.name}</strong></div>
           <span className={'service-spec-status' + (offer.enabled ? ' available' : '')}>{offer.enabled ? '可购买' : offer.delivery_type === 'stock' && !offer.stock_available ? '暂时缺货' : '暂停售卖'}</span>
           <span className="service-spec-price"><span>¥</span><strong>{price(offer.price_cents)}</strong><small>/ 份</small></span>
         </label>)}</div>

@@ -2,6 +2,8 @@ import { supplyCheckoutEnabled } from './muse/service.ts'
 import { isMuseCode, museConfigured, supplyKind } from './muse/client.ts'
 import { platformBranding, platformAnnouncement, platformBrandingRoute, platformAnnouncementRoute } from './platform-store-settings.ts'
 import { verificationConfig, verifyOrderChallenge } from './order-verification.ts'
+import { scheduleOutcome, type ConversionContext } from './conversion-events.ts'
+import { conversionReport } from './conversion-report.ts'
 import { inventoryAdmin } from './fulfillment/admin.ts'
 import { createServiceOrder, fulfillService, requireStorefrontCheckout, serviceCatalog, serviceCheckoutEnabled, serviceOrderSummary } from './fulfillment/service.ts'
 import { isServicePlan } from '../shared/fulfillment.ts'
@@ -80,7 +82,7 @@ function requiredNote(data: Record<string, unknown>) {
   return data.note.trim()
 }
 
-export async function commerce(request: Request, env: Env): Promise<Response> {
+export async function commerce(request: Request, env: Env, ctx?: ConversionContext): Promise<Response> {
   try {
     const url = new URL(request.url); const path = url.pathname; const method = request.method
     // Public widget configuration is available before buyer initialization.
@@ -108,6 +110,7 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
       if (path.startsWith('/api/admin/accounting')) return await accountingRoutes(request, env, url)
       if (path === '/api/admin/security' && method === 'GET') return json(await securityReport(env, url))
       if (path === '/api/admin/search-report' && method === 'GET') return json(await searchReport(env, url))
+      if (path === '/api/admin/conversions' && method === 'GET') return json(await conversionReport(env, url))
       if (path === '/api/admin/visitors' && method === 'GET') return json(await adminVisitorSummary(env, url))
       if (path === '/api/admin/support-contacts') return await supportContactsRoute(request, env)
       if (path.startsWith('/api/admin/payments/test')) return await paymentTesting(request, env, url)
@@ -195,7 +198,13 @@ export async function commerce(request: Request, env: Env): Promise<Response> {
       }
       // Returning an existing, owner-authorized order is safe without consuming a
       // second one-use token. Every new order, including custom inventory, verifies first.
-      await verifyOrderChallenge(request, env, ownerHash, data)
+      try { await verifyOrderChallenge(request, env, ownerHash, data) }
+      catch (error) {
+        scheduleOutcome(ctx, request, env, {
+          shop: partner?.id ?? 'platform', verificationStatus: error instanceof ApiError ? error.status : 503,
+        })
+        throw error
+      }
       if (isServicePlan(data.plan)) return json({ order: await customerOrder(env, await createServiceOrder(env, ownerHash, email, data)) }, 201)
       const emailDelivery = Boolean(emailProduct(data.plan))
       const live = isXGiftPlan(data.plan) ? xgiftCheckoutEnabled(env) : data.plan === 'gmail-account' ? gmailCheckoutEnabled(env) : isDeliverySupplierPlan(data.plan) ? delivery_supplierCheckoutEnabled(env) : emailDelivery ? emailCheckoutEnabled(env) : supplierCheckoutEnabled(env)

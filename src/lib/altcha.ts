@@ -13,6 +13,7 @@ export async function mountAltcha(
   signal: AbortSignal,
   passed: (payload: string) => void,
   reject: (phase: 'error' | 'expired', message?: string) => void,
+  onStart: () => void,
 ) {
   const client = initializeClient()
   await client
@@ -40,6 +41,7 @@ export async function mountAltcha(
     language: document.documentElement.lang.startsWith('en') ? 'en' : 'zh-cn',
   })
   widget.addEventListener('load', () => {
+    onStart()
     void widget.verify({ controller: computation }).catch(() => reject('error'))
   }, { signal, once: true })
   widget.addEventListener('statechange', event => {

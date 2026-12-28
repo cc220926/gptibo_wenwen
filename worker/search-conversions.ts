@@ -2,7 +2,7 @@ import { cookie, randomToken, readCookie, type Env } from './platform.ts'
 import { searchSource } from './search-traffic.ts'
 
 type Context = { waitUntil(p: Promise<unknown>): void }
-const lifetime = 30 * 60
+export const searchLifetimeSeconds = 30 * 60
 export function attributeLanding(request: Request, response: Response, env: Env, context?: Context) {
   if (!context || request.method !== 'GET' || request.headers.get('sec-fetch-dest') !== 'document' ||
     request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1') return
@@ -13,13 +13,13 @@ export function attributeLanding(request: Request, response: Response, env: Env,
   // Browser sessions expire independently of the shopping identity.
   context.waitUntil(env.INTEREST_DB.prepare('INSERT INTO search_visits(id,source,landing,started,product_seen) VALUES(?,?,?,?,?)')
     .bind(id, source, path, Date.now(), Number(path.startsWith('/product/'))).run().catch(() => undefined))
-  response.headers.append('Set-Cookie', cookie(request, 'search', id, lifetime))
+  response.headers.append('Set-Cookie', cookie(request, 'search', id, searchLifetimeSeconds))
 }
 
 export async function markProduct(request: Request, env: Env) {
   const id = readCookie(request, 'search')
   if (id) await env.INTEREST_DB.prepare('UPDATE search_visits SET product_seen=1 WHERE id=? AND started>=? AND product_seen=0')
-    .bind(id, Date.now() - lifetime * 1000).run()
+    .bind(id, Date.now() - searchLifetimeSeconds * 1000).run()
 }
 
 export async function attributeOrder(request: Request, response: Response, env: Env) {
@@ -31,7 +31,7 @@ export async function attributeOrder(request: Request, response: Response, env: 
   await env.INTEREST_DB.prepare(`INSERT OR IGNORE INTO search_orders(order_id,visit_id)
     SELECT o.id,v.id FROM orders o JOIN search_visits v ON v.id=?
     WHERE o.id=? AND o.partner_id IS NULL AND o.mode='live' AND o.is_test=0
-    AND o.created_at BETWEEN v.started AND v.started+?`).bind(id, order.id, lifetime * 1000).run()
+    AND o.created_at BETWEEN v.started AND v.started+?`).bind(id, order.id, searchLifetimeSeconds * 1000).run()
 }
 
 export async function searchReport(env: Env, url: URL) {
