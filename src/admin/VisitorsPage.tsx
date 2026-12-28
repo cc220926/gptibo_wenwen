@@ -1,4 +1,5 @@
 import { SearchReport } from './SearchReport'
+import { ConversionReport } from './ConversionReport'
 import { useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { VisitorStats, type VisitorPeriod, type VisitorSummary } from '@/components/visitor-stats'
@@ -20,6 +21,7 @@ export default function AdminVisitorsPage({ revision }: { revision: number }) {
 
   return (
     <>
+      <ConversionReport revision={revision} partners={data?.partners ?? []} />
       <VisitorStats
         endpoint="/api/admin/visitors"
         revision={revision}

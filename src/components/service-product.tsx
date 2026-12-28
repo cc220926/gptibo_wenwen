@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { storefrontHref } from '@/lib/storefront-routing'
+import { conversionOffer, conversionTracking, type ConversionScope } from '@/lib/conversion-tracking'
 import { isMuseOffer, museQuota } from '../../shared/service-presentation'
 import '@/styles/service-product.css'
 import '@/styles/green-service.css'
@@ -17,9 +18,10 @@ function ProductSymbol({ muse }: { muse: boolean }) {
   return muse ? <span className="service-muse-mark" aria-hidden="true">M</span> : <Package size={36} strokeWidth={1.2} aria-hidden="true" />
 }
 
-export function ServiceProductPage({ productId, offers, ready, busy, checkoutEnabled, onBuy, onNavigate, onSupport, green = false }: {
+export function ServiceProductPage({ productId, offers, ready, busy, checkoutEnabled, conversionScope, onBuy, onNavigate, onSupport, green = false }: {
   green?: boolean
   productId: string; offers: CatalogPlan[]; ready: boolean; busy: boolean; checkoutEnabled: boolean
+  conversionScope?: ConversionScope
   onBuy: (plan: CatalogPlan, noticeRead: boolean) => void; onNavigate: (page: string) => void; onSupport: () => void
 }) {
   const [selected, setSelected] = useState('')
@@ -27,6 +29,18 @@ export function ServiceProductPage({ productId, offers, ready, busy, checkoutEna
   const [acceptedNotice, setAcceptedNotice] = useState('')
   const plans = offers.filter(p => p.product_id === productId && p.delivery_type && p.delivery_type !== 'legacy' && !p.delisted && !storefrontSalesMode(p))
   const plan = plans.find(p => p.id === selected) ?? plans.find(p => p.enabled) ?? plans[0]
+  const trackedProduct = useRef('')
+  useEffect(() => {
+    if (!ready || !conversionScope?.enabled || !plan) return
+    const key = `${conversionScope.partner ?? ''}:${productId}:${plan.id}:${plan.price_cents}`
+    if (trackedProduct.current === key) return
+    trackedProduct.current = key
+    conversionTracking.event(conversionScope, { kind: 'product', ...conversionOffer(plan) })
+  }, [conversionScope, plan, productId, ready])
+  const select = (offer: CatalogPlan) => {
+    if (conversionScope && offer.id !== plan?.id) conversionTracking.event(conversionScope, { kind: 'plan', ...conversionOffer(offer) })
+    setSelected(offer.id)
+  }
   const showMuseOffer = green && Boolean(plan && isMuseOffer(plan))
   const buyControl = useRef<HTMLButtonElement>(null)
   const [inlineVisible, setInlineVisible] = useState(false)
@@ -56,7 +70,7 @@ export function ServiceProductPage({ productId, offers, ready, busy, checkoutEna
   </nav>
   if (!muse) {
     const options = <div role="group" aria-label="商品规格" className="service-specs">
-      {plans.map(offer => <button key={offer.id} aria-pressed={offer.id === plan.id} onClick={() => setSelected(offer.id)}>
+      {plans.map(offer => <button key={offer.id} aria-pressed={offer.id === plan.id} onClick={() => select(offer)}>
         <span>
           <strong>{offer.name}</strong>
           <small>{offer.delivery_provider === 'muse' ? '付款确认后自动采购交付' : offer.delivery_type === 'stock' ? offer.stock_available ? '付款确认后自动发货' : '暂时缺货' : '下单后联系客服交付'}{!offer.enabled && ' · 暂不可购买'}</small>
@@ -98,7 +112,7 @@ export function ServiceProductPage({ productId, offers, ready, busy, checkoutEna
   const specifications = <div role="radiogroup" aria-label="商品规格" className="service-specs">
     {plans.map(offer => <label key={offer.id} className={'service-spec' + (offer.id === plan.id ? ' selected' : '')}>
       <div className="service-spec-title">
-        <input type="radio" name="service-plan" value={offer.id} checked={offer.id === plan.id} onChange={() => setSelected(offer.id)} />
+        <input type="radio" name="service-plan" value={offer.id} checked={offer.id === plan.id} onChange={() => select(offer)} />
         <strong>{offer.name}</strong>
       </div>
       {(!green || !offer.enabled || !checkoutEnabled) && <span className={'service-spec-status' + (offer.enabled ? ' available' : '')}>

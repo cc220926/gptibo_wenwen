@@ -1,0 +1,110 @@
+.conversion-report {
+  --conversion-pad: 22px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.conversion-report .conversion-note {
+  margin: 5px 0 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.conversion-report .conversion-filters,
+.conversion-report .conversion-dates {
+  display: grid;
+  gap: 12px;
+  padding: 14px var(--conversion-pad);
+  border-bottom: 1px solid var(--border);
+}
+.conversion-report .conversion-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); }
+.conversion-report .conversion-dates {
+  grid-template-columns: repeat(2, minmax(0, 180px)) auto;
+  justify-content: start;
+  align-items: end;
+}
+.conversion-report .conversion-dates p { grid-column: 1 / -1; }
+.conversion-report .conversion-field { display: grid; min-width: 0; gap: 5px; color: var(--muted-foreground); font-size: 12px; }
+.conversion-report .conversion-field :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 14px;
+}
+.conversion-report .conversion-field :focus-visible,
+.conversion-report .conversion-table:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.conversion-report .conversion-dates button { min-height: 44px; }
+.conversion-report .conversion-section { padding: 18px var(--conversion-pad); }
+.conversion-report .conversion-section + .conversion-section { border-top: 1px solid var(--border); }
+.conversion-report .conversion-section h3 { margin: 0 0 8px; font-size: 16px; font-weight: 650; }
+.conversion-report .conversion-section h4 { margin: 12px 0 6px; font-size: 14px; font-weight: 600; }
+.conversion-report .conversion-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 10px 0 0;
+}
+.conversion-report .conversion-metrics dt { color: var(--muted-foreground); font-size: 12px; }
+.conversion-report .conversion-metrics dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 18px; font-weight: 620; }
+.conversion-report .conversion-summary .conversion-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; }
+.conversion-report .conversion-summary .conversion-metrics dd { font-size: clamp(19px, 3vw, 26px); }
+.conversion-report .conversion-loss {
+  margin: 8px 0 13px;
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--primary);
+  background: var(--secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.conversion-report .conversion-funnel { display: grid; gap: 5px; margin: 0 0 10px; padding: 0; list-style: none; }
+.conversion-report .conversion-funnel li {
+  display: grid;
+  grid-template-columns: max-content minmax(16px, 1fr) minmax(32px, auto) minmax(90px, auto);
+  align-items: center;
+  gap: 8px;
+  min-height: 25px;
+  font-size: 13px;
+}
+.conversion-report .conversion-funnel li > span:first-child { min-width: 5em; }
+.conversion-report .conversion-funnel li > strong,
+.conversion-report .conversion-step-rate { text-align: end; }
+.conversion-report .conversion-step-rate { color: var(--muted-foreground); font-size: 12px; }
+.conversion-report .conversion-funnel-track { height: 7px; border-radius: 6px; background: var(--secondary); }
+.conversion-report .conversion-funnel-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+.conversion-report .conversion-comparisons,
+.conversion-report .conversion-verification { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.conversion-report :is(.conversion-comparisons, .conversion-verification) > div { padding: 12px; border: 1px solid var(--border); border-radius: 9px; }
+.conversion-report :is(.conversion-comparisons, .conversion-verification) h4 { margin-top: 0; }
+.conversion-report .conversion-comparisons small { display: block; color: var(--muted-foreground); font-size: 12px; }
+.conversion-report .conversion-table { width: 100%; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.conversion-report .conversion-table :is(th, td) { padding-inline: 12px; white-space: nowrap; }
+.conversion-report .conversion-table :is(th, td):not(:first-child) { text-align: end; }
+.conversion-report .conversion-table tbody th { font-size: 13px; font-weight: 550; }
+.conversion-report .conversion-table th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--card);
+}
+.conversion-report .conversion-table thead th:first-child { background: var(--secondary); }
+.conversion-report .conversion-table tr:last-child > :is(th, td) { border-bottom: 0; }
+
+@media (max-width: 700px) {
+  .conversion-report { --conversion-pad: 14px; }
+  .conversion-report .conversion-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .conversion-report .conversion-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .conversion-report .conversion-dates button { grid-column: 1 / -1; }
+  .conversion-report .conversion-field :is(select, input) { font-size: 16px; }
+  .conversion-report .conversion-comparisons,
+  .conversion-report .conversion-verification { grid-template-columns: minmax(0, 1fr); }
+  .conversion-report .conversion-summary .conversion-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

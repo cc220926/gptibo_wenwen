@@ -1,4 +1,5 @@
 import { ApiError, body, hash, json, type Env } from './platform.ts'
+import { skipStorefrontMetrics } from './conversion-events.ts'
 import { markProduct } from './search-conversions.ts'
 
 const localDay = (time: number) => new Date(time + 8 * 3600000).toISOString().slice(0, 10)
@@ -13,6 +14,7 @@ function period(url: URL) {
 export async function recordVisitor(request: Request, env: Env) {
   if (request.method !== 'POST') throw new ApiError('请使用 POST 提交。', 405)
   const data = await body(request, 512)
+  if (skipStorefrontMetrics(request, env)) return json({ ok: true })
   if (typeof data.visitorId !== 'string' || !/^[a-f0-9-]{36}$/.test(data.visitorId)) throw new ApiError('访客标识无效。')
   if (typeof data.path !== 'string' || data.path.length > 120) throw new ApiError('页面路径无效。')
   const path = data.path.replace(/\/$/, '') || '/'

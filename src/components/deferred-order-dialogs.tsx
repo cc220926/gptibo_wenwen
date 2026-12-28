@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { preloadVerification } from '@/lib/checkout-preload'
+import type { WarmConversionKind } from '@/lib/conversion-tracking'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import type { StorefrontOrderDialogsProps } from './storefront-order-dialogs'
@@ -38,10 +39,12 @@ let dialogs: ReturnType<typeof importDialogs> | undefined
 const loadDialogs = () => dialogs ??= importDialogs()
 const OrderDialogs = lazy(loadDialogs)
 
-export function DeferredOrderDialogs({ preload, ...props }: StorefrontOrderDialogsProps & { preload: boolean }) {
+export function DeferredOrderDialogs({ preload, onWarm, ...props }: StorefrontOrderDialogsProps & { preload: boolean; onWarm?: (kind: WarmConversionKind, ms?: number) => void }) {
   const open = props.purchase.open || props.recovery.open
   const [requested, setRequested] = useState(open)
   const [Loaded, setLoaded] = useState<typeof import('./storefront-order-dialogs').default>()
+  const warmReporter = useRef(onWarm)
+  useEffect(() => { warmReporter.current = onWarm }, [onWarm])
   useEffect(() => {
     if (!preload || requested || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
     const controller = new AbortController()
@@ -51,7 +54,14 @@ export function DeferredOrderDialogs({ preload, ...props }: StorefrontOrderDialo
     const warm = () => {
       if (document.hidden) return
       document.removeEventListener('visibilitychange', schedule)
-      void preloadVerification(controller.signal).catch(() => {}) // The live check can retry.
+      const report = warmReporter.current, start = performance.now()
+      report?.('warm_start')
+      // An interrupted preload still leaves the live checkout free to load or retry.
+      void preloadVerification(controller.signal).then(() => {
+        if (!controller.signal.aborted) report?.('warm_ok', Math.round(performance.now() - start))
+      }, () => {
+        if (!controller.signal.aborted) report?.('warm_error', Math.round(performance.now() - start))
+      })
       void loadDialogs().then(module => {
         if (!controller.signal.aborted) setLoaded(() => module.default)
       })

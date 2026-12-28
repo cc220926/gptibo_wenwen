@@ -160,7 +160,7 @@ export function startEffects(root, get) {
       const tier = location.hash.slice(1).replace(/^plan-/, '')
       const found = Object.hasOwn(PLANS, tier) && (!state.partner || Object.hasOwn(state.prices, tier))
       const selected = found ? tier : state.selected
-      if (selected !== state.selected) state.select(selected)
+      if (selected !== state.selected) state.select(selected, false)
       setPlan(selected)
     }
     const fragment = location.hash.slice(1)

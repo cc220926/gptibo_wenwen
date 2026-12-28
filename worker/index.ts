@@ -7,6 +7,7 @@ import { reconcileXGift } from './xgift/service.ts'
 import { reconcileDeliverySupplier } from './delivery_supplier/service.ts'
 import type { Env } from './platform.ts'
 import { commerce } from './commerce.ts'
+import { expireConversions, recordConversions, scheduleOutcome, type ConversionContext } from './conversion-events.ts'
 import { paymentNotification, reconcileOverdueReservations, reconcilePayments } from './payments/service.ts'
 import { reconcileRecharge, rechargeWebhook } from './recharge/service.ts'
 import { reconcileExternalRechargeRefunds, reconcileRechargeRefunds } from './refunds.ts'
@@ -80,6 +81,9 @@ export default {
     // never delay payment, procurement or delivery work in this invocation.
     await runScheduled('Operator alert queue', () => sendDueOpsNotifications(env))
     const time = event.scheduledTime
+    if (time && Math.floor(time / 60000) % 1440 === 981) {
+      await runScheduled('Conversion retention', () => expireConversions(env, time))
+    }
     // After reconciliation, in a separate slot from the two indexing tasks.
     if (time && Math.floor(time / 60000) % 5 === 1) {
       await runScheduled('Security audit notifications', () => runSecurityAlerts(env, time))
@@ -92,17 +96,21 @@ export default {
         env.INTEREST_DB.prepare('DELETE FROM search_visits WHERE started<?').bind(time - 91 * 86400000).run())
     }
   },
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ConversionContext): Promise<Response> {
     try {
       const transport = requireSecureTransport(request)
-      return secureResponse(request, transport ?? await route(request, env))
+      const response = transport ?? await route(request, env, ctx)
+      if (response.status === 201 && request.method === 'POST' && new URL(request.url).pathname === '/api/orders') {
+        scheduleOutcome(ctx, request, env, {created:response})
+      }
+      return secureResponse(request, response)
     } catch {
       return secureResponse(request, error('服务暂时不可用，请稍后重试。', 503))
     }
   },
 }
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx?: ConversionContext): Promise<Response> {
     const url = new URL(request.url)
     try {
       const limited = await limitApi(request, env, url.pathname)
@@ -116,6 +124,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (url.pathname === '/api/invoices/notify/alipay') return invoiceNotification(request, env)
     const notification = url.pathname.match(/^\/api\/payments\/notify\/([a-z0-9-]+)$/)
     if (notification) return paymentNotification(request, env, notification[1])
+    if (url.pathname === '/api/conversions') {
+      try { return await recordConversions(request, env) }
+      catch (caught) { return error(caught instanceof ApiError ? caught.message : '统计暂不可用。', caught instanceof ApiError ? caught.status : 503) }
+    }
     if (url.pathname === '/api/visitors') {
       try { return await recordVisitor(request, env) }
       catch (caught) { return error(caught instanceof ApiError ? caught.message : '统计暂不可用。', caught instanceof ApiError ? caught.status : 503) }
@@ -137,7 +149,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       catch (caught) { return error(caught instanceof ApiError ? caught.message : '成交统计暂不可用。', caught instanceof ApiError ? caught.status : 503) }
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
-    if (url.pathname.startsWith('/api/admin/') || url.pathname.startsWith('/api/partner/') || url.pathname.startsWith('/api/orders') || url.pathname === '/api/catalog') return commerce(request, env)
+    if (url.pathname.startsWith('/api/admin/') || url.pathname.startsWith('/api/partner/') || url.pathname.startsWith('/api/orders') || url.pathname === '/api/catalog') return commerce(request, env, ctx)
     if (!['/api/interest', '/api/interest/cancel'].includes(url.pathname)) return error('未找到接口。', 404)
     if (request.method !== 'POST') return error('请通过登记表单提交。', 405)
     if (request.headers.get('Origin') !== url.origin) return error('请从本站重新打开表单。', 403)

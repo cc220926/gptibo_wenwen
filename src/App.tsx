@@ -9,7 +9,7 @@ import { sessionSubmissionInstructions, orderSupportInstructions } from '../shar
 import { AssistedProductPage } from '@/components/assisted-product'
 import { api, type CatalogPlan } from '@/lib/api'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, Clock3, LifeBuoy, Monitor, Moon, Search, ShieldCheck, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -35,8 +35,9 @@ import { useCheckoutPresence } from '@/lib/use-checkout-presence'
 import { CheckoutPresence } from '@/components/checkout-presence'
 import { CustomerHistory } from '@/components/customer-history'
 import { OrderActivity } from '@/components/order-activity'
-import { canonicalStorefrontUrl, storefrontHref } from '@/lib/storefront-routing'
+import { canonicalStorefrontUrl, storefrontHref, storefrontShopSlug } from '@/lib/storefront-routing'
 import { trackVisitor } from '@/lib/visitor-tracking'
+import { conversionOffer, conversionTracking, type ConversionAttempt, type WarmConversionKind } from '@/lib/conversion-tracking'
 import { visiblePolling } from '@/lib/visible-polling'
 import { isClosedHomepage } from '@/components/site-closed'
 import './App.css'
@@ -142,6 +143,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const { orders } = store
   const [activeId, setActiveId] = useState<string>()
   const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [conversionAttempt, setConversionAttempt] = useState<ConversionAttempt>()
   const [checkingOut, setCheckingOut] = useState(false)
   const [supportOpen, setSupportOpen] = useState(false)
   const [supportProduct, setSupportProduct] = useState<'gemini' | 'claude-api' | 'gpt-plus' | null>(null)
@@ -171,9 +173,14 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   } else if (!keepSelection && selected) {
     setSelected(undefined)
   }
-  const selectPlan = (id: PlanId) => {
+  const canTrackConversion = store.catalogReady && !store.shopUnavailable && (!storefrontShopSlug(location.pathname) || Boolean(partnerSlug))
+  const conversionScope = useMemo(() => ({ enabled: canTrackConversion, partner: partnerSlug, testing: store.testingEnabled }), [canTrackConversion, partnerSlug, store.testingEnabled])
+  const selectPlan = (id: PlanId, manual = true) => {
     const next = scopedPlans.find(p => p.id === id)
     if (!next || (unavailablePlan && !next.enabled)) return
+    if (manual && next.id !== plan.id && next.listed) {
+      conversionTracking.event(conversionScope, { kind: 'plan', product: product.id, plan: next.id, cents: Math.round(next.price * 100) })
+    }
     // A remount (e.g. after switching languages) replays explicit plan links.
     const linked = location.hash.slice(1).replace(/^plan-/, '')
     if (preferAvailable && linked !== id && (unavailablePlan || plans.some(p => p.id === linked))) {
@@ -211,10 +218,35 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     : undefined
   const productPath = listing?.path ?? '/' + infoProduct
   const salesMode = productPath === '/product/gpt-plus' ? 'contact' : productPath === '/product/codex-sms' ? 'external' : undefined
+  const viewOffer = salesMode ? listing?.offers[0] : showPurchase && !infoId && plan.listed
+    ? store.catalog.find(item => item.id === plan.id && item.product_id === product.id && !item.delisted) : undefined
+  const lastProductView = useRef('')
+  useEffect(() => {
+    if (!browsingProducts || !conversionScope.enabled) { lastProductView.current = ''; return }
+    if (!viewOffer) {
+      lastProductView.current = ''
+      conversionTracking.event(conversionScope, { kind: 'visit' })
+      return
+    }
+    const key = `${partnerSlug ?? ''}:${productPath}:${viewOffer.id}:${viewOffer.price_cents}`
+    if (lastProductView.current === key) return
+    lastProductView.current = key
+    conversionTracking.event(conversionScope, { kind: 'product', ...conversionOffer(viewOffer) })
+  }, [browsingProducts, conversionScope, partnerSlug, productPath, viewOffer])
   const canPreloadCheckout = store.ready && store.checkoutEnabled && !store.shopUnavailable && (
     (showPurchase && plan.enabled) || Boolean(serviceProductId && !store.hiddenProductIds.some(id => id === serviceProductId) &&
       store.catalog.some(p => p.product_id === serviceProductId && p.enabled && p.delivery_type && p.delivery_type !== 'legacy' && !p.delisted && !storefrontSalesMode(p))))
-  const beginServicePurchase = (offer: CatalogPlan, noticeRead: boolean) => { setPurchaseDraft({ plan: offer.id as PlanId, price: offer.price_cents / 100, purchaseNote: offer.purchase_note, supportsWarranty: true, productId: offer.product_id, productName: offer.product_name, planName: offer.name, deliveryType: offer.delivery_provider === 'muse' ? 'muse' : offer.delivery_type as 'stock' | 'manual' }); setAcceptedPlan(noticeRead ? offer.id as PlanId : null); setEmailOpen(true); setPurchaseNoticeOpen(!noticeRead); setCheckoutOpen(true) }
+  const warmConversion = (kind: WarmConversionKind, ms?: number) => {
+    conversionTracking.event(conversionScope, { kind, ms, ...(viewOffer ? conversionOffer(viewOffer) : { product: serviceProductId ?? undefined }) })
+  }
+  const beginServicePurchase = (offer: CatalogPlan, noticeRead: boolean) => {
+    setConversionAttempt(conversionTracking.begin(conversionScope, conversionOffer(offer)))
+    setPurchaseDraft({ plan: offer.id as PlanId, price: offer.price_cents / 100, purchaseNote: offer.purchase_note, supportsWarranty: true, productId: offer.product_id, productName: offer.product_name, planName: offer.name, deliveryType: offer.delivery_provider === 'muse' ? 'muse' : offer.delivery_type as 'stock' | 'manual' })
+    setAcceptedPlan(noticeRead ? offer.id as PlanId : null)
+    setEmailOpen(true)
+    setPurchaseNoticeOpen(!noticeRead)
+    setCheckoutOpen(true)
+  }
   const isGmail = product.id === 'gmail'
   const isEmailProduct = product.id === 'gemini' || product.id === 'duolingo' || isGmail
   const isXGift = product.id === 'x-premium'
@@ -310,6 +342,11 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const navigate = (next: string, fragment = '') => {
     const href = storefrontHref(next) + fragment
     if (isClosedHomepage(new URL(href, location.href))) { location.assign(href); return }
+    if (next === page && isDetail && fragment.startsWith('#plan-')) {
+      const id = fragment.slice('#plan-'.length)
+      const offer = store.catalog.find(item => item.id === id && item.product_id === product.id && !item.delisted)
+      if (offer && offer.id !== plan.id) conversionTracking.event(conversionScope, { kind: 'plan', ...conversionOffer(offer) })
+    }
     if (location.pathname + location.search + location.hash !== href) history.pushState(history.state, '', href)
     setPlanFragment(location.hash)
     if (fragment.startsWith('#plan-')) setSelected(undefined)
@@ -324,10 +361,26 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const openAccountSupport = () => { setSupportProduct('gpt-plus'); setSupportOpen(true); void store.refresh(true) }
   const openGeminiSupport = () => { setSupportProduct('gemini'); setSupportOpen(true) }
   const openClaudeSupport = () => { setSupportProduct('claude-api'); setSupportOpen(true) }
-  const beginPurchase = () => { if (!showPurchase || !plan.enabled) return; setPurchaseDraft({ plan: plan.id, price: plan.price, purchaseNote: store.catalog.find(item => item.id === plan.id)?.purchase_note, supportsWarranty: store.catalog.find(item => item.id === plan.id)?.supports_warranty !== false }); setAcceptedPlan(product.id === 'chatgpt' ? plan.id : null); setEmailOpen(true); setPurchaseNoticeOpen(product.id !== 'chatgpt'); setCheckoutOpen(true) }
+  const beginPurchase = () => {
+    if (!showPurchase || !plan.enabled) return
+    setConversionAttempt(conversionTracking.begin(conversionScope, { product: product.id, plan: plan.id, cents: Math.round(plan.price * 100) }))
+    setPurchaseDraft({ plan: plan.id, price: plan.price, purchaseNote: store.catalog.find(item => item.id === plan.id)?.purchase_note, supportsWarranty: store.catalog.find(item => item.id === plan.id)?.supports_warranty !== false })
+    setAcceptedPlan(product.id === 'chatgpt' ? plan.id : null)
+    setEmailOpen(true)
+    setPurchaseNoticeOpen(product.id !== 'chatgpt')
+    setCheckoutOpen(true)
+  }
   // Preserve the current step until the popup finishes its exit transition.
-  const changeCheckoutOpen = (open: boolean) => { setCheckoutOpen(open) }
-  const create = async (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, couponCode?: string, couponPrice?: number) => { if (acceptedPlan !== purchaseDraft.plan) { setPurchaseNoticeOpen(true); return } const order = await store.create(purchaseDraft.plan, couponPrice ?? purchaseDraft.price, email, username, preflightToken, paymentMethod, expectedFeeBps, proof, purchaseDraft.supportsWarranty, couponCode); if (order) { setEmailOpen(false); setActiveId(order.id); setCheckoutOpen(true) } }
+  const changeCheckoutOpen = (open: boolean) => {
+    if (!open) conversionAttempt?.record('close')
+    setCheckoutOpen(open)
+  }
+  const create = async (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, couponCode?: string, couponPrice?: number) => {
+    if (acceptedPlan !== purchaseDraft.plan) { setPurchaseNoticeOpen(true); return }
+    conversionAttempt?.record('submit')
+    const order = await store.create(purchaseDraft.plan, couponPrice ?? purchaseDraft.price, email, username, preflightToken, paymentMethod, expectedFeeBps, proof, purchaseDraft.supportsWarranty, couponCode, conversionAttempt?.headers)
+    if (order) { setEmailOpen(false); setActiveId(order.id); setCheckoutOpen(true) }
+  }
   const onAction = (id: string, action: OrderAction) => { void store.action(id, action) }
   const filtered = orders.filter(o => o.id.toLowerCase().includes(query.toLowerCase().trim()) && (filter === 'all' || (filter === 'refund' ? Boolean(o.refundHold || confirmedOrderRefund(o)) : filter === 'active' ? ['pending', 'session', 'processing', 'failed'].includes(o.status) && confirmedOrderRefund(o) < Math.round(o.price * 100) : o.status === 'success' && confirmedOrderRefund(o) < Math.round(o.price * 100))))
   // Mobile bar: the short "N orders" metric fits under the plan line; the longer live-visitor note keeps its own row.
@@ -386,7 +439,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       ) : page === 'store' ? <><section className="store-intro page-width reveal-in">
         <div><h1>{branding?.headline || t('找到适合你的服务。')}</h1><p>{description}</p></div>
         <div className="store-intro-support"><Button variant="ghost" onClick={() => navigate('orders')}><Clock3 size={15} />{t('继续我的订单')}<ArrowRight size={14} /></Button></div>
-        </section><div className="page-width order-activity-slot">{homeActivity}</div><HomeGuidance offers={store.catalog} helpHref={helpHref} onOrders={() => navigate('orders')} onSupport={openSupport} /><ProductCatalog onlyCatalogOffers={partnerShop} checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={help} onOrders={() => navigate('orders')} onNavigate={navigate} onAccountContact={openAccountSupport} onGeminiContact={platformBrand ? openGeminiSupport : undefined} onClaudeContact={platformBrand ? openClaudeSupport : undefined} /></> : serviceProductId ? <ServiceProductPage green={greenShop} key={serviceProductId} productId={serviceProductId} offers={store.hiddenProductIds.some(id => id === serviceProductId) ? [] : store.catalog} ready={store.catalogReady} busy={store.busy} checkoutEnabled={store.checkoutEnabled} onBuy={beginServicePurchase} onNavigate={navigate} onSupport={openSupport} /> : unavailablePlan ? (
+        </section><div className="page-width order-activity-slot">{homeActivity}</div><HomeGuidance offers={store.catalog} helpHref={helpHref} onOrders={() => navigate('orders')} onSupport={openSupport} /><ProductCatalog onlyCatalogOffers={partnerShop} checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={help} onOrders={() => navigate('orders')} onNavigate={navigate} onAccountContact={openAccountSupport} onGeminiContact={platformBrand ? openGeminiSupport : undefined} onClaudeContact={platformBrand ? openClaudeSupport : undefined} /></> : serviceProductId ? <ServiceProductPage green={greenShop} key={serviceProductId} productId={serviceProductId} offers={store.hiddenProductIds.some(id => id === serviceProductId) ? [] : store.catalog} ready={store.catalogReady} busy={store.busy} checkoutEnabled={store.checkoutEnabled} conversionScope={conversionScope} onBuy={beginServicePurchase} onNavigate={navigate} onSupport={openSupport} /> : unavailablePlan ? (
           <section className="empty-orders unavailable-plan page-width" aria-labelledby="unavailable-title">
             <h1 id="unavailable-title" aria-live="polite">{t('该套餐已下架')}</h1>
             {!unknownLink && <p>{plan.name}{selected?.id === plan.id && <> · {t('上次报价')} ¥{selected.price}</>}</p>}
@@ -414,7 +467,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
         orders={orders} filtered={filtered} ready={store.ready} testingEnabled={store.testingEnabled} recoveryEmail={store.recoveryEmail}
         query={query} filter={filter} onQuery={setQuery} onFilter={setFilter}
         onRecover={() => setRecoveryOpen(true)} onBrowse={() => navigate('store')}
-        onOpen={id => { setEmailOpen(false); setActiveId(id); setCheckoutOpen(true) }}
+        onOpen={id => { setConversionAttempt(undefined); setEmailOpen(false); setActiveId(id); setCheckoutOpen(true) }}
       /> : <section className="empty-orders page-width"><h1>未找到这个商品</h1><p>返回商品列表，查看当前可用的服务。</p><Button onClick={() => navigate('store')}>查看全部商品</Button></section>}
     </main>
     {showPurchase && <div className={summaryInView ? 'mobile-purchase-bar is-covered' : 'mobile-purchase-bar'} inert={summaryInView || undefined}><div><strong>¥{Math.floor(plan.price)}<small>.{plan.price.toFixed(2).split('.')[1]}</small></strong><span>{product.name} {plan.name} · {plan.renewalOnly ? '仅续费' : isCredits ? '一次性点数' : isEmailProduct ? '一次购买' : isXGift ? '一次购买' : '按月订阅'}</span>{product.id === 'chatgpt' && barMetric?.enabled && barPresence}</div><Button disabled={store.busy || !store.ready || !plan.enabled || !store.checkoutEnabled} onClick={beginPurchase}>{!store.ready ? '读取中' : !plan.enabled ? '暂停售卖' : !store.checkoutEnabled ? '暂未开放' : plan.renewalOnly ? '立即续费' : '立即购买'} <ArrowRight size={15} /></Button>{product.id === 'chatgpt' && !barMetric?.enabled && barPresence}</div>}
@@ -426,9 +479,9 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       </DialogContent></Dialog>
     <Dialog open={helpOpen} onOpenChange={setHelpOpen}><DialogContent data-storefront-polished="true" className="info-dialog catalog-help motion-dialog"><DialogHeader><DialogTitle>{t('购买帮助')}</DialogTitle><DialogDescription>{t('先选择商品，再查看对应套餐和服务流程。')}</DialogDescription></DialogHeader><Accordion className="faq-list">{generalFaq.filter(([q]) => !partnerShop || q !== "目前有哪些商品？").map(([q, a], i) => <AccordionItem key={t(q)} value={`general-${i}`}><AccordionTrigger>{t(q)}</AccordionTrigger><AccordionContent>{t(platformBrand && q === '目前有哪些商品？' ? mainStoreCatalogAnswer : a)}</AccordionContent></AccordionItem>)}</Accordion></DialogContent></Dialog>
     {interest && <LaunchInterestDialog product={interest} open onOpenChange={open => { if (!open) setInterest(undefined) }} />}
-    <DeferredOrderDialogs preload={canPreloadCheckout}
+    <DeferredOrderDialogs preload={canPreloadCheckout} onWarm={warmConversion}
       recovery={{ polishedLayout: true, open: recoveryOpen, onClose: () => setRecoveryOpen(false), onUpdated: () => void store.refresh(true) }}
-      purchase={{ polishedLayout: true, marketingMetric, presenceOthers, onPresenceActivityChange: setCheckingOut,
+      purchase={{ polishedLayout: true, conversionAttempt, marketingMetric, presenceOthers, onPresenceActivityChange: setCheckingOut,
         couponAvailable: store.catalog.find(item => item.id === purchaseDraft.plan)?.has_coupons === true,
         shopSlug: store.partner?.slug,
         notice: purchaseNoticeOpen ? { purchaseNote: purchaseDraft.purchaseNote, supportsWarranty: purchaseDraft.supportsWarranty, onContinue: () => { setAcceptedPlan(purchaseDraft.plan); setPurchaseNoticeOpen(false) } } : undefined,

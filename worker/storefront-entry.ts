@@ -24,7 +24,7 @@ export function withPublicStorefront(worker: typeof commerceWorker) {
     async fetch(request: Request, env: SeoEnv & { SEARCH_METRICS?: SearchMetrics }, context?: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
       const path = new URL(request.url).pathname
       if (path.startsWith('/api/')) {
-        const response = await worker.fetch(request, env)
+        const response = await worker.fetch(request, env, context)
         if (path.startsWith('/api/admin/') || path.startsWith('/api/partner/auth/')) {
           scheduleSecurityEvent(request, response, env, context)
         }
