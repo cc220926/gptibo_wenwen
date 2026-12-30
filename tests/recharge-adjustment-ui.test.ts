@@ -92,8 +92,8 @@ test('order list and checkout render the confirmed adjustment once, with manual 
   assert.match(pending, /自动查单已暂停/)
   assert.match(pending, /刷新进度<\/button>/)
   const paymentQr = 'https://qr.alipay.com/bax01234567890'
-  const payment = (pollStop?: boolean, qr?: string) => renderToStaticMarkup(createElement(LiveCheckout, {
-    order: { ...active, createdAt: Date.now(), status: 'pending', paymentStatus: 'unpaid', fulfillment: { pollStop, paymentQr: qr } }, open: true,
+  const payment = (pollStop?: boolean, qr?: string, paymentCodeStopped?: boolean) => renderToStaticMarkup(createElement(LiveCheckout, {
+    order: { ...active, createdAt: Date.now(), status: 'pending', paymentStatus: 'unpaid', fulfillment: { pollStop, paymentQr: qr, paymentCodeStopped } }, open: true,
   }))
   const stoppedQr = payment(true, paymentQr)
   assert.ok(stoppedQr.includes(`href="${paymentQr}"`))
@@ -105,6 +105,12 @@ test('order list and checkout render the confirmed adjustment once, with manual 
   }
   assert.match(payment(undefined, paymentQr), /付款后自动更新进度/)
   assert.match(payment(false), /准备好后自动显示/)
+  const codeStopped = payment(undefined, undefined, true)
+  assert.match(codeStopped, /付款码获取已暂停/)
+  assert.match(codeStopped, /已付款请勿重复支付/)
+  assert.match(codeStopped, /刷新进度<\/button>/)
+  assert.doesNotMatch(codeStopped, /自动查单已暂停|正在生成支付二维码|准备好后自动显示/)
+  assert.match(payment(undefined, paymentQr, true), /付款后自动更新进度/)
   assert.match(renderToStaticMarkup(createElement(RechargeRecoveryPanel, { order: active })), /已停止自动查单/)
   const failed = { ...active, status: 'failed', platformStatus: { paymentStatus: 'paid', refundedCents: 0, financialHold: false, checkedAt: 123 } }
   for (const [manualCheckedAt, canSubmit, disabled] of [[null, true, true], [122, true, true], [123, false, true], [123, true, false]] as const) {

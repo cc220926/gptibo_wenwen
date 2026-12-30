@@ -22,7 +22,8 @@ export function receiptStatements(env: Env, account: string, eventId: string, re
     VALUES (?,?,?,?,?,?)
     ON CONFLICT(account,refund_id) DO UPDATE SET event_id=excluded.event_id,received_at=excluded.received_at,
       type=COALESCE(type,excluded.type),status='pending',next_check_at=0
-    WHERE status IN ('pending','stopped') AND event_id<>excluded.event_id AND remote_order_id=excluded.remote_order_id
+    WHERE (status IN ('pending','stopped') OR (status='legacy' AND excluded.type IS NOT NULL))
+      AND event_id<>excluded.event_id AND remote_order_id=excluded.remote_order_id
       AND (type IS NULL OR excluded.type IS NULL OR type=excluded.type)`)
     .bind(account, refundId, remoteId, eventId, data.type ?? null, Date.now()),
     // A new signed event for an already verified refund can repair a lagging

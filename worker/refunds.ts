@@ -15,6 +15,32 @@ const event = (env: Env, id: string, caseId: string, actor: string, note: string
 async function checkWritten(env: Env, id: string) {
   if (!await env.INTEREST_DB.prepare('SELECT id FROM refund_events WHERE id=?').bind(id).first()) throw new ApiError('订单、售后或提现状态已更新，请刷新后重试。', 409)
 }
+// Release only this cancelled/rejected case. A signed success observed while
+// frozen must survive a poll stop. Publish it in the same transaction, never
+// by re-opening a failed attempt or sending a new recharge.
+function releaseRefundHold(env: Env, orderId: string, caseId: string, eventId: string, now: number) {
+  const db = env.INTEREST_DB, completion = crypto.randomUUID()
+  return [
+    db.prepare(`UPDATE orders SET refund_hold=0,updated_at=?,version=version+1 WHERE id=?
+      AND EXISTS(SELECT 1 FROM refund_cases WHERE id=? AND order_id=orders.id AND last_event_id=? AND status IN ('cancelled','rejected'))`)
+      .bind(now, orderId, caseId, eventId),
+    db.prepare(`INSERT INTO order_events(id,order_id,actor,action,from_status,to_status,note,order_version,created_at)
+      SELECT ?,o.id,'system',CASE WHEN t.fulfillment_succeeded_at IS NOT NULL THEN 'platform-fulfillment-completed' ELSE 'recharge-status' END,
+        o.status,'success','售后冻结已解除，平台已核验充值完成',o.version+1,?
+      FROM orders o JOIN recharge_orders t ON t.order_id=o.id
+      WHERE o.id=? AND o.mode='live' AND o.is_test=0 AND o.payment_status='paid' AND o.status<>'success' AND o.refund_hold=0 AND o.refunded_cents=0
+        AND t.remote_id IS NOT NULL AND t.verified_at IS NOT NULL AND t.financial_hold=0 AND t.refunded_cents=0
+        AND (t.payment_status='paid' OR (t.payment_status='partially_refunded' AND t.price_adjustment_cents>0))
+        AND EXISTS(SELECT 1 FROM refund_cases WHERE id=? AND order_id=o.id AND last_event_id=? AND status IN ('cancelled','rejected'))
+        AND (t.fulfillment_succeeded_at IS NOT NULL OR (o.redemption_blocked=0 AND EXISTS(
+          SELECT 1 FROM recharge_redemptions a WHERE a.order_id=o.id AND a.remote_id IS NOT NULL AND a.status='succeeded'
+            AND a.attempt_no=(SELECT MAX(attempt_no) FROM recharge_redemptions WHERE order_id=o.id))))`)
+      .bind(completion, now, orderId, caseId, eventId),
+    db.prepare(`UPDATE orders SET status='success',version=version+1,last_event_id=? WHERE id=?
+      AND EXISTS(SELECT 1 FROM order_events WHERE id=? AND order_id=orders.id AND order_version=orders.version+1)`)
+      .bind(completion, orderId, completion),
+  ]
+}
 export async function customerRefunds(request: Request, env: Env, order: Order) {
   const db = env.INTEREST_DB
   const supplier = order.mode === 'live' ? await findRechargeOrder(env, order.id) : null
@@ -32,7 +58,7 @@ export async function customerRefunds(request: Request, env: Env, order: Order) 
     if (!row || row.status !== 'pending' || row.version !== data.version) throw new ApiError('该申请已处理，不能撤回。', 409)
     await db.batch([
       db.prepare("UPDATE refund_cases SET status='cancelled',version=version+1,updated_at=?,last_event_id=?,note='客户撤回申请' WHERE id=? AND status='pending' AND version=?").bind(now, eventId, row.id, row.version),
-      db.prepare('UPDATE orders SET refund_hold=0,version=version+1,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM refund_cases WHERE id=? AND last_event_id=?)').bind(now, order.id, row.id, eventId),
+      ...releaseRefundHold(env, order.id, row.id, eventId, now),
       event(env, eventId, row.id, 'customer', '客户撤回申请'),
     ])
     await checkWritten(env, eventId)
@@ -139,7 +165,7 @@ export async function adminRefunds(request: Request, env: Env, url: URL) {
   } else if (data.action === 'reject' && row.status === 'pending') {
     await db.batch([
       db.prepare("UPDATE refund_cases SET status='rejected',note=?,version=version+1,updated_at=?,last_event_id=? WHERE id=? AND status='pending' AND version=?").bind(note, now, eventId, row.id, row.version),
-      db.prepare('UPDATE orders SET refund_hold=0,updated_at=?,version=version+1 WHERE id=? AND EXISTS(SELECT 1 FROM refund_cases WHERE id=? AND last_event_id=?)').bind(now, order.id, row.id, eventId),
+      ...releaseRefundHold(env, order.id, row.id, eventId, now),
       event(env, eventId, row.id, 'admin', note),
     ])
     if (await db.prepare('SELECT id FROM refund_events WHERE id=?').bind(eventId).first()) await completeSentDelivery(env, order.id).catch(() => { /* Never fail the recorded rejection. */ })
@@ -200,7 +226,7 @@ async function executeRefund(env: Env, row: Case, order: Order & { payout_id: st
     if (!(e instanceof RechargeRefundRejected)) throw e
     await db.batch([
       db.prepare("UPDATE refund_cases SET status='rejected',note=?,version=version+1,updated_at=?,last_event_id=? WHERE id=? AND status='approved' AND version=?").bind('平台已明确拒绝或取消本次退款：' + note, now, eventId, row.id, row.version),
-      db.prepare('UPDATE orders SET refund_hold=0,updated_at=?,version=version+1 WHERE id=? AND EXISTS(SELECT 1 FROM refund_cases WHERE id=? AND last_event_id=?)').bind(now, order.id, row.id, eventId),
+      ...releaseRefundHold(env, order.id, row.id, eventId, now),
       event(env, eventId, row.id, actor, '平台已确认本次退款未执行，结束申请并解除本次售后冻结'),
     ])
     await checkWritten(env, eventId); return

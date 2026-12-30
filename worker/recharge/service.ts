@@ -10,9 +10,9 @@ import { publicAlipayQr } from '../../shared/public-payment.ts'
 import { needsRechargeReview, rechargeStage, type RechargeStage } from '../../shared/recharge-progress.ts'
 import { readWindow, saveWindow } from './polling.ts'
 import { receiptStatements, reconcileRefundReceipts, recheckStoppedRefund, verifiedRefund } from './refund-receipts.ts'
-import { readResource, pollStopped, type ReadIntent, cashierLink, checkoutEnabled, config, notifyUrl, paymentLink, paymentQr, productMap, readRaw, request, hmac, marginCents, moneyCents as amountCents, RechargeError, RechargeReadDeferred, type Product, type RemoteOrder, type Redemption, type RemoteRefund } from './client.ts'
+import { readResource, pollStopped, type ReadIntent, cashierLink, checkoutEnabled, config, notifyUrl, paymentLink, paymentQr, productMap, readRaw, request, hmac, marginCents, moneyCents as amountCents, RechargeError, RechargeReadDeferred, type Product, type RemoteOrder, type PaymentOrder, type Redemption, type RemoteRefund } from './client.ts'
 
-type SupplierOrder = { order_id: string; account: string; product_code: string; collection_mode: string; create_body: string; remote_id: string | null; payment_status: string; payment_url: string | null; payment_qr: string | null; expires_at: number | null; attempted_at: number | null; updated_at: number; lease_token: string | null; lease_until: number; supply_cents: number | null; merchant_margin_cents: number | null; refunded_cents: number; price_adjustment_cents: number; financial_hold: number; verified_at: number | null; notify_version: number; checked_notify_version: number; order_checked_notify_version: number; redemption_checked_notify_version: number }
+type SupplierOrder = { order_id: string; account: string; product_code: string; collection_mode: string; create_body: string; remote_id: string | null; payment_status: string; payment_url: string | null; payment_qr: string | null; expires_at: number | null; attempted_at: number | null; updated_at: number; lease_token: string | null; lease_until: number; supply_cents: number | null; merchant_margin_cents: number | null; refunded_cents: number; price_adjustment_cents: number; financial_hold: number; fulfillment_succeeded_at: number | null; order_retry_blocked: number; verified_at: number | null; notify_version: number; checked_notify_version: number; order_checked_notify_version: number; redemption_checked_notify_version: number }
 type Attempt = { id: string; order_id: string; attempt_no: number; remote_attempt_no: number | null; request_hash: string; credential_mode: 'session' | 'access_token'; remote_id: string | null; status: string; fallback: number; failure_code: string | null; issue_code: IssueCode | null; subscription_expires_hint: string | null; error_category: string | null; result_code: string | null; account_email_masked: string | null; finished_at: number | null; created_at: number; progress_stage: RechargeStage | null; progress_version: number; progress_updated_at: number | null }
 export const findRechargeOrder = (env: Env, id: string) => env.INTEREST_DB.prepare('SELECT * FROM recharge_orders WHERE order_id=?').bind(id).first<SupplierOrder>()
 export async function expireRechargeOrder(env: Env, order: Order) {
@@ -130,19 +130,31 @@ async function applyRemoteOrder(env: Env, row: SupplierOrder, remote: RemoteOrde
       !['paid','partially_refunded','refunded'].includes(remote.payment_status)) return false
   const paid = ['paid', 'partially_refunded', 'refunded'].includes(remote.payment_status)
   const closed = ['closed', 'expired'].includes(remote.payment_status)
+  const completed = remote.fulfillment_status === 'succeeded' && paid && refunded === 0
+  // The original order can withdraw permission while the task is cooling.
+  // Unsubmitted orders often say retry_allowed=false: this is not a veto
+  // on the first submission, nor on replay of an unknown original key.
+  const hasRetryAdvice = remote.retry_allowed !== undefined || remote.fulfillment_next_action !== undefined
+  const blockRetry = hasRetryAdvice ? Number(remote.retry_allowed !== true || remote.fulfillment_next_action !== 'resubmit'
+    || remote.fulfillment_status === 'queued' || remote.fulfillment_status === 'running') : null
   const deadline = paymentDeadline(order.created_at, expires)
   const payable = remote.payment_status === 'pending' && deadline > Date.now() && order.status === 'pending' && order.payment_status === 'unpaid' && !order.redemption_blocked && !order.refund_hold && !order.refunded_cents
   const event = crypto.randomUUID(); const now = Date.now()
-  await env.INTEREST_DB.batch([
+  const confirmation = await env.INTEREST_DB.batch([
     env.INTEREST_DB.prepare(`UPDATE recharge_orders SET remote_id=?,payment_status=?,
       payment_qr=CASE WHEN ?=1 AND payment_url IS ? AND expires_at=? THEN payment_qr ELSE NULL END,payment_url=?,expires_at=?,
       supply_cents=?,merchant_margin_cents=?,reported_margin_cents=?,refunded_cents=?,price_adjustment_cents=?,verified_at=?,
+      fulfillment_succeeded_at=COALESCE(fulfillment_succeeded_at,?),
+      order_retry_blocked=CASE WHEN ? IS NOT NULL AND EXISTS(
+        SELECT 1 FROM recharge_redemptions WHERE order_id=recharge_orders.order_id AND remote_id IS NOT NULL
+      ) THEN ? ELSE order_retry_blocked END,
       financial_hold=CASE WHEN ?=(SELECT refunded_cents FROM orders WHERE id=?) THEN 0 ELSE 1 END
       WHERE order_id=? AND (remote_id IS NULL OR remote_id=?) AND refunded_cents<=? AND price_adjustment_cents<=?
         AND (payment_status='pending' OR (payment_status IN ('closed','expired') AND ? IN ('paid','partially_refunded','refunded'))
           OR (payment_status='paid' AND ? IN ('partially_refunded','refunded')) OR (payment_status='partially_refunded' AND ?='refunded') OR payment_status=?)`)
       .bind(remote.order_id, remote.payment_status, Number(payable), paymentUrl, expires, remote.payment_status === 'pending' ? paymentUrl : null, expires,
-        supply, Math.max(0, margin), margin, refunded, adjustment, now, refunded, order.id, order.id, remote.order_id, refunded, adjustment,
+        supply, Math.max(0, margin), margin, refunded, adjustment, now, completed ? now : null, blockRetry, blockRetry,
+        refunded, order.id, order.id, remote.order_id, refunded, adjustment,
         remote.payment_status, remote.payment_status, remote.payment_status, remote.payment_status),
     env.INTEREST_DB.prepare("UPDATE recharge_api_reads SET verified_at=? WHERE account=? AND resource=? AND poll_stop=1 AND EXISTS(SELECT 1 FROM recharge_orders WHERE order_id=? AND verified_at=? AND payment_status=? AND refunded_cents=? AND price_adjustment_cents=?)")
       .bind(now, row.account, '/orders/' + remote.order_id, row.order_id, now, remote.payment_status, refunded, adjustment),
@@ -150,12 +162,17 @@ async function applyRemoteOrder(env: Env, row: SupplierOrder, remote: RemoteOrde
       .bind(Number(paid), Number(paid), Number(closed), now, event, row.order_id, Number(paid || closed), remote.order_id),
     env.INTEREST_DB.prepare("INSERT INTO order_events(id,order_id,actor,action,from_status,to_status,note,order_version,created_at) SELECT ?,id,'system',?,?,status,?,version,? FROM orders WHERE id=? AND last_event_id=?")
       .bind(event, paid ? 'payment-confirmed' : 'payment-closed', order.status, paid ? '支付渠道已核验收款，等待提交充值资料' : '支付渠道已确认订单关闭', now, row.order_id, event),
+    // A new order starts frozen until its first signed snapshot. Check the
+    // resulting hold, including any refund receipt that arrived during the read.
+    ...(payable && refreshCashier ? [env.INTEREST_DB.prepare(`SELECT 1 FROM recharge_orders
+      WHERE order_id=? AND remote_id=? AND payment_status='pending' AND financial_hold=0 AND lease_token=? AND lease_until>?`)
+      .bind(row.order_id, remote.order_id, row.lease_token, now)] : []),
   ])
   if (linkError) throw linkError
   // Manual upstream fulfillment can complete the order while its historical
   // automatic attempts remain failed. Keep those attempts and the no-resubmit
   // marker intact; only the validated original order can confirm this success.
-  if (remote.fulfillment_status === 'succeeded' && paid && refunded === 0) {
+  if (completed) {
     const current = await getOrder(env, row.order_id)
     const completion = crypto.randomUUID()
     await env.INTEREST_DB.batch([
@@ -167,19 +184,36 @@ async function applyRemoteOrder(env: Env, row: SupplierOrder, remote: RemoteOrde
   }
   // Commit the signed order identity before the optional cashier bridge. A QR
   // timeout must never force a second supplier create or erase verified payment.
-  if (payable && refreshCashier) {
-    let qr: string | null
-    try { qr = await paymentQr(env, paymentUrl, remote, deadline, refreshCashier) }
-    catch (error) {
-      // A rate limit does not revoke a previously validated QR. The order
-      // update above already drops it if the identity or deadline changed.
-      if (error instanceof RechargeReadDeferred || (error instanceof RechargeError && error.upstreamStatus === 429)) return true
-      if (!(error instanceof RechargeError) || !error.retryable || ['invalid_payment_response', 'invalid_response'].includes(error.code)) await env.INTEREST_DB.prepare('UPDATE recharge_orders SET payment_qr=NULL WHERE order_id=? AND remote_id=?').bind(row.order_id, remote.order_id).run()
-      throw error
-    }
-    await env.INTEREST_DB.prepare("UPDATE recharge_orders SET payment_qr=? WHERE order_id=? AND remote_id=? AND payment_status='pending' AND expires_at>? AND EXISTS(SELECT 1 FROM orders WHERE id=recharge_orders.order_id AND status='pending' AND payment_status='unpaid' AND redemption_blocked=0 AND refund_hold=0 AND refunded_cents=0 AND created_at>?)").bind(qr, row.order_id, remote.order_id, Date.now(), Date.now() - PAYMENT_WINDOW_MS).run()
+  if (payable && refreshCashier && (confirmation.at(-1) as { results: unknown[] }).results.length) {
+    await refreshPaymentQr(env, row, paymentUrl, remote, deadline, refreshCashier)
   }
   return true
+}
+async function refreshPaymentQr(env: Env, row: SupplierOrder, paymentUrl: string | null, remote: PaymentOrder, deadline: number, intent: ReadIntent) {
+  let qr: string | null
+  try { qr = await paymentQr(env, paymentUrl, remote, deadline, intent) }
+  catch (error) {
+    // A rate limit does not revoke a previously validated QR. The order
+    // update above already drops it if the identity or deadline changed.
+    if (error instanceof RechargeReadDeferred || (error instanceof RechargeError && error.upstreamStatus === 429)) return
+    if (!(error instanceof RechargeError) || !error.retryable || ['invalid_payment_response', 'invalid_response'].includes(error.code)) await env.INTEREST_DB.prepare('UPDATE recharge_orders SET payment_qr=NULL WHERE order_id=? AND remote_id=?').bind(row.order_id, remote.order_id).run()
+    throw error
+  }
+  await env.INTEREST_DB.prepare("UPDATE recharge_orders SET payment_qr=? WHERE order_id=? AND remote_id=? AND payment_status='pending' AND financial_hold=0 AND lease_token=? AND expires_at>? AND EXISTS(SELECT 1 FROM orders WHERE id=recharge_orders.order_id AND status='pending' AND payment_status='unpaid' AND redemption_blocked=0 AND refund_hold=0 AND refunded_cents=0 AND created_at>?)").bind(qr, row.order_id, remote.order_id, row.lease_token, Date.now(), Date.now() - PAYMENT_WINDOW_MS).run()
+}
+// A status poll can consume the order window just before a manual refresh.
+// Only the independently signed payment-code endpoint revalidates all of
+// these fields itself. Never use a cached legacy cashier URL for this.
+async function recoverStoppedQr(env: Env, row: SupplierOrder, order: Order) {
+  if (env.RECHARGE_PAYMENT_CODE_ENABLED !== 'true' || !row.remote_id || !row.verified_at || !row.expires_at ||
+      row.payment_qr || row.payment_status !== 'pending' || order.status !== 'pending' || order.payment_status !== 'unpaid' ||
+      row.financial_hold || order.refund_hold || order.refunded_cents || order.redemption_blocked) return
+  const deadline = paymentDeadline(order.created_at, row.expires_at)
+  if (deadline <= Date.now() || !await pollStopped(env, '/orders/' + row.remote_id + '/payment-code')) return
+  await refreshPaymentQr(env, row, null, {
+    order_id: row.remote_id, merchant_order_no: order.id, sale_amount: amountText(order.price_cents),
+    payment_status: row.payment_status, delivery_mode: 'auto_recharge', expires_at: new Date(row.expires_at).toISOString(),
+  }, deadline, 'manual')
 }
 const creationResource = (id: string) => '/order-creation/' + id
 async function ensureRemote(env: Env, row: SupplierOrder, intent: ReadIntent) {
@@ -313,10 +347,10 @@ async function syncUnlocked(env: Env, row: SupplierOrder, intent: ReadIntent = '
   let ready: SupplierOrder
   try { ready = await ensureRemote(env, row, orderNotice ? 'event' : intent) }
   catch (error) {
-    if (intent === 'auto' && error instanceof RechargeError && error.pollStop) {
-      if (!(error instanceof RechargeReadDeferred)) await acknowledgeNotice(env, row, true, true)
-      return current
+    if (error instanceof RechargeError && !(error instanceof RechargeReadDeferred) && (error.pollStop || !error.retryable)) {
+      await acknowledgeNotice(env, row, true, true)
     }
+    if (intent === 'auto' && error instanceof RechargeError && error.pollStop) return current
     throw error
   }
   const attempt = await latestAttempt(env, row.order_id)
@@ -346,6 +380,9 @@ async function syncUnlocked(env: Env, row: SupplierOrder, intent: ReadIntent = '
   // A fresh 429 stop consumes this wake-up. A local cooldown has not made
   // any request yet and must leave its notice pending.
   if (remoteOrder.status === 'rejected') {
+    if (intent === 'manual' && !orderNotice && remoteOrder.reason instanceof RechargeReadDeferred) {
+      await recoverStoppedQr(env, ready, order)
+    }
     orderSynced = stoppedByServer(remoteOrder.reason)
     failures.push(remoteOrder.reason)
   } else {
@@ -474,7 +511,7 @@ export async function platformOrderStatus(env: Env, order: Order) {
 // A stopped read consumes its queue wake-up but cannot verify the previous
 // failure. Require a validated original order before accepting another key.
 function retryVerified(row: SupplierOrder, window: Awaited<ReturnType<typeof readWindow>>) {
-  return row.notify_version === row.checked_notify_version &&
+  return !row.order_retry_blocked && row.notify_version === row.checked_notify_version &&
     (!window?.poll_stop || (window.verified_at !== null && window.verified_at === row.verified_at))
 }
 export async function rechargeSummary(env: Env, order: Order) {
@@ -485,13 +522,15 @@ export async function rechargeSummary(env: Env, order: Order) {
   // subsequently completed manual fulfillment, or invent its completion time.
   const completed = order.status === 'success'
   const attempt = completed && historicalAttempt?.status !== 'succeeded' ? null : historicalAttempt
-  const available = !order.redemption_blocked && !order.refund_hold && !order.refunded_cents && !row.financial_hold && row.payment_status === 'paid' && order.payment_status === 'paid'
+  const available = !order.redemption_blocked && !order.refund_hold && !order.refunded_cents && row.fulfillment_succeeded_at == null && !row.financial_hold && row.payment_status === 'paid' && order.payment_status === 'paid'
   const expiresAt = paymentDeadline(order.created_at, row.expires_at)
   const paymentExpired = order.payment_status === 'unpaid' && (row.payment_status === 'expired' || (row.payment_status === 'pending' && expiresAt <= Date.now()))
-  const payable = order.status === 'pending' && order.payment_status === 'unpaid' && row.payment_status === 'pending' && !order.redemption_blocked && !order.refund_hold && !order.refunded_cents && expiresAt > Date.now()
+  const payable = order.status === 'pending' && order.payment_status === 'unpaid' && row.payment_status === 'pending' && (!row.remote_id || !row.financial_hold) && !order.redemption_blocked && !order.refund_hold && !order.refunded_cents && expiresAt > Date.now()
   // Never publish the supplier cashier URL/token, including legacy link orders.
   const paymentKind = payable ? 'qr' : null
   const publicQr = payable ? publicAlipayQr(row.payment_qr) : null
+  const paymentCodeStopped = payable && !publicQr && row.remote_id && env.RECHARGE_PAYMENT_CODE_ENABLED === 'true'
+    && await pollStopped(env, '/orders/' + row.remote_id + '/payment-code')
   const retentionReady = available && !completed && await canRetainCredential(env)
   const saved = !completed && credentialRetentionEnabled(env) ? await retainedMetadata(env, order.id) : null
   const orderWindow = row.remote_id ? await readWindow(env, row.account, '/orders/' + row.remote_id)
@@ -505,12 +544,12 @@ export async function rechargeSummary(env: Env, order: Order) {
   const savedCredential = savedCurrent ? { attemptId: saved.attempt_id, savedAt: saved.saved_at, retainUntil: saved.retain_until, expired: Boolean(savedExpired), canReuse: Boolean(canSubmit && retentionReady && (attempt?.status === 'unknown' || (attempt?.status !== 'rejected' && !savedExpired))) } : null
   const issueReason = attempt?.issue_code && Object.hasOwn(issueMessages, attempt.issue_code) ? issueMessages[attempt.issue_code] : null
   const confirmedRefundCents = row.verified_at && ['refunded', 'partially_refunded'].includes(row.payment_status) ? row.refunded_cents : 0
-  const financialHold = !!row.financial_hold && !!row.remote_id && order.payment_status === 'paid'
+  const financialHold = !!row.financial_hold && !!row.remote_id && (order.payment_status === 'paid' || order.status === 'pending')
   let message: string | null = null
   if (financialHold) {
     message = confirmedRefundCents > 0
       ? (confirmedRefundCents + row.price_adjustment_cents === order.price_cents ? '平台已确认全额退款，' : '平台已确认部分退款，') + '本站正在同步退款记录。实际到账时间以支付渠道为准。'
-      : '平台退款金额正在核对，请联系客服。'
+      : order.payment_status === 'unpaid' ? '付款和退款状态正在核对，请勿重复付款。' : '平台退款金额正在核对，请联系客服。'
   } else if (attempt && !completed && !order.refunded_cents) {
     if (unknownExpired(attempt)) message = '提交结果长期未确认，请联系客服核对原任务，不要重新付款或提交新任务。'
     else if (needsRechargeReview(attempt.status, attempt.progress_stage)) message = reviewMessage(attempt.issue_code, attempt.failure_code, attempt.error_category)
@@ -522,6 +561,7 @@ export async function rechargeSummary(env: Env, order: Order) {
   }
   return {
     ...(pollStop ? { pollStop: true } : {}),
+    ...(paymentCodeStopped ? { paymentCodeStopped: true } : {}),
     ...(row.price_adjustment_cents ? { priceAdjustmentCents: row.price_adjustment_cents } : {}),
     canRetainCredential: Boolean(retentionReady), savedCredential, financialHold, confirmedRefundCents, issueReason,
     paymentUrl: null, paymentQr: publicQr, paymentKind, expiresAt, paymentExpired,
@@ -566,7 +606,7 @@ export async function rechargeAction(requestMessage: Request, env: Env, order: O
     const current = await getOrder(env, order.id); const ready = await findRechargeOrder(env, order.id)
     if (!ready || ready.lease_token !== fresh.lease_token || ready.lease_until <= Date.now()) throw new ApiError('本次操作已超时，请刷新原订单核对后再试。', 409)
     if (current.redemption_blocked) throw new ApiError('本订单已禁止再次兑换，请联系支持。', 409)
-    if (!ready?.remote_id || ready.financial_hold || ready.payment_status !== 'paid' || current.payment_status !== 'paid' || current.refund_hold || current.refunded_cents || current.status === 'success') throw new ApiError('当前订单不能提交充值，请先刷新付款和售后状态。', 409)
+    if (!ready?.remote_id || ready.fulfillment_succeeded_at != null || ready.financial_hold || ready.payment_status !== 'paid' || current.payment_status !== 'paid' || current.refund_hold || current.refunded_cents || current.status === 'success') throw new ApiError('当前订单不能提交充值，请先刷新付款和售后状态。', 409)
     let attempt = await latestAttempt(env, order.id)
     let saved: SavedCredential | null = null
     let raw: string
@@ -602,6 +642,8 @@ export async function rechargeAction(requestMessage: Request, env: Env, order: O
       if (unknownExpired(attempt)) throw new ApiError('原提交已超过幂等保护期，请联系客服核对，不能再次提交。', 409)
       if (attempt.request_hash !== digest) throw new ApiError('该提交编号已用于其他资料。结果未知时请重交原资料。', 409)
       if (attempt.remote_id || terminal(attempt.status)) return
+      const window = await readWindow(env, ready.account, '/redemption-submission/' + attempt.id)
+      if (window && window.next_allowed_at > Date.now()) throw new RechargeReadDeferred(Math.ceil((window.next_allowed_at - Date.now()) / 1000))
     } else {
       if (attempt && attempt.status !== 'rejected' && !attempt.fallback) throw new ApiError('原充值结果尚未确认，请查询原任务，勿重复提交。', 409)
       if (attempt && !retryVerified(ready, await readWindow(env, ready.account, '/orders/' + ready.remote_id))) {
@@ -615,7 +657,8 @@ export async function rechargeAction(requestMessage: Request, env: Env, order: O
         env.INTEREST_DB.prepare(`INSERT INTO recharge_redemptions(id,order_id,attempt_no,request_hash,credential_mode,created_at)
           SELECT ?,id,?,?,?,? FROM orders WHERE id=? AND version=? AND redemption_blocked=0 AND refund_hold=0 AND refunded_cents=0 AND payment_status='paid'
             AND EXISTS(SELECT 1 FROM recharge_orders WHERE order_id=orders.id AND remote_id=? AND payment_status='paid'
-              AND financial_hold=0 AND lease_token=? AND lease_until>? AND (?=1 OR notify_version=?))`)
+              AND financial_hold=0 AND fulfillment_succeeded_at IS NULL AND lease_token=? AND lease_until>?
+              AND (?=1 OR (order_retry_blocked=0 AND notify_version=?)))`)
           .bind(String(data.key), (attempt?.attempt_no ?? 0) + 1, digest, normalized.mode, now, order.id, current.version, ready.remote_id, fresh.lease_token, now, Number(firstSubmission), ready.notify_version),
         env.INTEREST_DB.prepare("UPDATE orders SET status='processing',started_at=?,updated_at=?,version=version+1,last_event_id=? WHERE id=? AND EXISTS(SELECT 1 FROM recharge_redemptions WHERE id=? AND order_id=?)").bind(now, now, event, order.id, String(data.key), order.id),
         env.INTEREST_DB.prepare("INSERT INTO order_events(id,order_id,actor,action,from_status,to_status,note,order_version,created_at) SELECT ?,id,'customer','recharge-submit',?,'processing','客户已授权提交充值资料',version,? FROM orders WHERE id=? AND last_event_id=?").bind(event, current.status, now, order.id, event),
@@ -640,6 +683,9 @@ export async function rechargeAction(requestMessage: Request, env: Env, order: O
     }
     try { await applyRedemption(env, ready, attempt, await request<Redemption>(env, '/redemptions', raw, 'recharge:' + attempt.id)) }
     catch (e) {
+      if (e instanceof RechargeError && e.upstreamStatus === 429 && e.retryAfter) {
+        await saveWindow(env, ready.account, '/redemption-submission/' + attempt.id, false, e.retryAfter)
+      }
       // A definitive API rejection permits a new attempt. A transport error,
       // conflict, or malformed reply remains unknown and retains the original key.
       if (e instanceof RechargeError && !e.retryable && (e.upstreamStatus === 400 || e.upstreamStatus === 422) && (['invalid_request', 'session_invalid', 'invalid_credential'].includes(e.code) || (e.code === 'full_session_required' && e.upstreamStatus === 422))) {
@@ -656,7 +702,7 @@ export async function reconcileRecharge(env: Env, notificationsOnly = false) {
   // their queue slots to active work unless a new event or task is due.
   const now = Date.now()
   const due = notificationsOnly
-    ? "t.updated_at=0 AND t.notify_version>t.checked_notify_version AND t.remote_id IS NOT NULL AND o.refund_hold=0"
+    ? "t.notify_version>t.checked_notify_version AND t.remote_id IS NOT NULL AND o.refund_hold=0"
     : `(t.notify_version>t.checked_notify_version OR (o.refunded_cents+t.price_adjustment_cents<o.price_cents AND o.status IN ('pending','session','processing','failed','success'))
        OR (o.status='cancelled' AND (t.expires_at>=? OR (t.remote_id IS NULL AND t.attempted_at>=?)))
        OR EXISTS(SELECT 1 FROM refund_cases r WHERE r.order_id=o.id AND r.status='approved'))`
@@ -676,7 +722,18 @@ export async function reconcileRecharge(env: Env, notificationsOnly = false) {
             AND (a.next_allowed_at>? OR (a.poll_stop=1 AND t.notify_version<=t.redemption_checked_notify_version)))))
     ORDER BY t.updated_at LIMIT 10`).bind(now, ...(notificationsOnly ? [] : [now - 86400000, now - 86400000]), Number(notificationsOnly), now, Number(notificationsOnly), now).all<SupplierOrder>()).results
   let checked = 0; let failed = 0
-  await Promise.all(rows.map(async row => { try { await locked(env, row, fresh => syncUnlocked(env, fresh)); checked++ } catch { failed++; await env.INTEREST_DB.prepare('UPDATE recharge_orders SET updated_at=? WHERE order_id=? AND lease_until<=?').bind(Date.now(), row.order_id, Date.now()).run() } }))
+  await Promise.all(rows.map(async row => {
+    try {
+      await locked(env, row, fresh => syncUnlocked(env, fresh))
+      checked++
+      if (row.notify_version <= row.checked_notify_version) return
+    } catch { failed++ }
+    // Rotate an attempted notification even if one resource is still cooling.
+    // Versions keep it due and protect a newer wake-up's place at the front.
+    const visited = Date.now()
+    await env.INTEREST_DB.prepare('UPDATE recharge_orders SET updated_at=? WHERE order_id=? AND lease_until<=? AND notify_version=?')
+      .bind(visited, row.order_id, visited, row.notify_version).run()
+  }))
   return { checked, failed }
 }
 export async function rechargeWebhook(message: Request, env: Env) {

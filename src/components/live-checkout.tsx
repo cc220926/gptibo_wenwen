@@ -193,7 +193,8 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
       {order.status === 'pending' && <div className="live-payment">
         {expired ? <PaymentMessage state="expired" title="订单已过期">付款有效期已结束，请重新下单。若已付款，请先核对付款结果，勿重复支付。</PaymentMessage>
           : qr ? <PaymentCard qr={qr} image={image} imageError={Boolean(imageError)} remaining={remaining} price={order.price} quantity={product.quantity} pollStop={info.pollStop} />
-          : info.pollStop ? <PaymentMessage state="idle" title="自动查单已暂停">订单已保存，请稍后点击「刷新进度」获取付款码。已付款请勿重复支付。</PaymentMessage>
+          : info.pollStop || (order.paymentStatus === 'unpaid' && info.paymentCodeStopped)
+            ? <PaymentMessage state="idle" title={info.pollStop ? '自动查单已暂停' : '付款码获取已暂停'}>订单已保存，请稍后点击「刷新进度」获取付款码。已付款请勿重复支付。</PaymentMessage>
           : <PaymentMessage state="loading" title="正在生成支付二维码">订单已保存，准备好后自动显示。长时间未显示，请刷新进度或联系客服。</PaymentMessage>}
       </div>}
 

@@ -179,7 +179,8 @@ export function cashierLink(env: Env, link: string | null, orderId: string) {
 }
 // The platform's own /payments/:id page uses these endpoints for 当面付.
 // Its signed order still returns the cashier URL, never the Alipay QR payload.
-export async function paymentQr(env: Env, link: string | null, remote: RemoteOrder, deadline = Date.parse(remote.expires_at), intent: ReadIntent = 'auto') {
+export type PaymentOrder = Pick<RemoteOrder, 'order_id' | 'merchant_order_no' | 'sale_amount' | 'payment_status' | 'delivery_mode' | 'expires_at'>
+export async function paymentQr(env: Env, link: string | null, remote: PaymentOrder, deadline = Date.parse(remote.expires_at), intent: ReadIntent = 'auto') {
   if (env.RECHARGE_PAYMENT_CODE_ENABLED === 'true') {
     if (deadline <= Date.now() || remote.payment_status !== 'pending') return null
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(remote.order_id)) throw new Error('Invalid payment order')
@@ -212,7 +213,7 @@ export async function paymentQr(env: Env, link: string | null, remote: RemoteOrd
   return alipayQr(data.qr_code)
 }
 export type Product = { product_code: string; supply_price: string; max_sale_price?: string; currency: string; max_quantity: number; available: boolean; delivery_modes: string[]; quote_required?: boolean }
-export type RemoteOrder = { order_id: string; merchant_order_no: string; product_code: string; quantity: number; currency: string; collection_mode: string; payment_scope: string; delivery_mode: string; payment_channel?: string; sale_amount: string; supply_amount: string; merchant_margin: string; refunded_amount?: string; price_adjustment_amount?: string; payment_status: string; fulfillment_resolution?: string | null; fulfillment_status?: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | null; qr_payload: string | null; expires_at: string }
+export type RemoteOrder = { order_id: string; merchant_order_no: string; product_code: string; quantity: number; currency: string; collection_mode: string; payment_scope: string; delivery_mode: string; payment_channel?: string; sale_amount: string; supply_amount: string; merchant_margin: string; refunded_amount?: string; price_adjustment_amount?: string; payment_status: string; retry_allowed?: boolean; fulfillment_next_action?: 'wait' | 'resubmit' | 'none' | null; fulfillment_resolution?: string | null; fulfillment_status?: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | null; qr_payload: string | null; expires_at: string }
 export type Redemption = { redemption_id: string; latest_redemption_id?: string | null; latest_attempt_no?: number | null; fulfillment_resolution?: string | null; payment_status?: string; order_id: string; status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; failure_code: string | null; paused?: boolean; message?: unknown; error_category?: string | null; result_code?: string | null; fallback_recharge_available: boolean; account_email_masked: string | null; finished_at: string | null; progress_stage?: string | null; progress_version?: number; progress_updated_at?: string | null; attempt_no?: number; retry_allowed?: boolean; next_action?: 'wait' | 'resubmit' | 'none'; recovery_action?: 'retry' | 'refund' | null }
 export type RemoteRefund = { refund_id: string; order_id: string; merchant_refund_no: string; type?: 'full' | 'partial' | 'price_adjustment'; amount: string; status: 'requested' | 'approved' | 'processing' | 'succeeded' | 'failed' | 'rejected' | 'cancelled' }
 export function moneyCents(value: unknown) {
