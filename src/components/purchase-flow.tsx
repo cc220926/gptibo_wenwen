@@ -15,7 +15,7 @@ import { ProductMark } from './brand'
 import { PurchaseNotice } from './purchase-notice'
 import { OrderSupportButton } from './order-support-button'
 import { OrderSupportGuideContext } from '@/lib/order-support-guide'
-import { ORDER_PLANS, orderLabel, type PlanId } from '@/lib/demo-orders'
+import { ORDER_PLANS, orderLabel, fullyRefunded, type PlanId } from '@/lib/demo-orders'
 import '@/styles/purchase-flow.css'
 import type { MarketingMetric } from '../../shared/marketing-metric'
 
@@ -126,7 +126,7 @@ export function PurchaseFlow({ conversionAttempt, polishedLayout = false, presen
   const credits = plan.productId === 'codex-credits'
   const sms = plan.productId === 'codex-sms'
   const manual = !emailMode && order?.manualFulfillment === true || service && emailMode && draft.deliveryType === 'manual'
-  const paused = !emailMode && order && ((order.redemptionBlocked && order.status !== 'success') || order.refundHold || (order.refundedCents ?? 0) >= Math.round(order.price * 100))
+  const paused = !emailMode && order && ((order.redemptionBlocked && order.status !== 'success') || order.refundHold || fullyRefunded(order))
   const reconnect = !sms && order?.mode === 'live' && order.fulfillment?.canSubmit
   const step = emailMode ? 0 : order?.status === 'pending' || order?.status === 'cancelled' ? 1 : order?.status === 'session' || (manual || xgift) && order?.status === 'processing' || reconnect || (!sms && order?.status === 'failed' && order.mode === 'demo') ? sms && order.smsPhone ? 3 : 2 : 3
   const completed = !emailMode && order?.status === 'success' && !paused

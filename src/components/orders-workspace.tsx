@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronRight, Clock3, Mail, Monitor, Search, X } from 'lucide-react'
 import { productForPlan } from '@/lib/products'
-import { orderLabel, ORDER_PLANS } from '@/lib/demo-orders'
+import { priceAdjustmentText } from '../../shared/platform-order-status'
+import { confirmedPriceAdjustment, orderLabel, ORDER_PLANS } from '@/lib/demo-orders'
 import type { ServerOrder } from '@/lib/use-store'
 import { ProductMark } from './brand'
 import { Button } from './ui/button'
@@ -41,13 +42,14 @@ function OrderRow({ order, testingEnabled, onOpen }: {
   const plan = ORDER_PLANS.find(p => p.id === order.plan)
   const amount = order.paymentSummary ? order.paymentSummary.amountCents / 100 : order.price
   const status = order.mode === 'live' || testingEnabled ? orderLabel(order) : '已归档'
+  const adjustment = priceAdjustmentText(confirmedPriceAdjustment(order))
   const date = new Date(order.createdAt)
   return <li>
     <button className="order-row" onClick={() => onOpen(order.id)}>
       <ProductMark small productId={product.id} />
       <span className="order-row-main">
         <strong>{order.serviceDelivery?.productName ?? product.name} {order.planName ?? plan?.name ?? '商品'}{plan?.renewalOnly && ' · 续费'}</strong>
-        <span className="order-row-meta"><span>{order.id}</span>{Number.isFinite(date.getTime()) && <time dateTime={date.toISOString()}>{dateFormat.format(date)}</time>}</span>
+        <span className="order-row-meta"><span>{order.id}</span>{Number.isFinite(date.getTime()) && <time dateTime={date.toISOString()}>{dateFormat.format(date)}</time>}{adjustment && <span>{adjustment}</span>}</span>
       </span>
       <span className={`status-pill status-${order.status}`}><span aria-hidden="true" />{status}</span>
       <strong className="order-row-price">¥{amount.toFixed(2)}</strong>

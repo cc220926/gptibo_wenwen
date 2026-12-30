@@ -12,7 +12,7 @@ type Notification = {
 type Context = {
   customer_email:string|null; plan_name:string; price_cents:number; mode:string; is_test:number
   payment_status:string; status:string; refunded_cents:number; refund_hold:number; created_at:number
-  supplier_id:string|null; supplier_payment:string|null; supplier_refunded:number|null; financial_hold:number|null; verified_at:number|null
+  supplier_id:string|null; supplier_payment:string|null; supplier_refunded:number|null; supplier_adjustment:number|null; financial_hold:number|null; verified_at:number|null
   payment_state:string|null; trade_no:string|null; payment_amount:number|null
   latest_attempt_id:string|null; attempt_status:string|null; attempt_remote_id:string|null; attempt_created_at:number|null
   action:string|null; event_status:string|null; event_version:number|null; submit_version:number|null
@@ -49,7 +49,7 @@ async function discover(env:Env, since:number, now:number) {
 }
 async function context(env:Env, row:Notification) {
   return env.INTEREST_DB.prepare(`SELECT o.customer_email,o.plan_name,o.price_cents,o.mode,o.is_test,o.payment_status,o.status,o.refunded_cents,o.refund_hold,o.created_at,
-    t.remote_id supplier_id,t.payment_status supplier_payment,t.refunded_cents supplier_refunded,t.financial_hold,t.verified_at,
+    t.remote_id supplier_id,t.payment_status supplier_payment,t.refunded_cents supplier_refunded,t.price_adjustment_cents supplier_adjustment,t.financial_hold,t.verified_at,
     p.state payment_state,p.trade_no,p.amount_cents payment_amount,
     a.id latest_attempt_id,a.status attempt_status,a.remote_id attempt_remote_id,a.created_at attempt_created_at,
     e.action,e.to_status event_status,e.order_version event_version,
@@ -83,7 +83,7 @@ function eligibility(row:Notification, value:Context|null, since:number):'ready'
       || (row.kind==='recharge_success' ? value.attempt_status!=='succeeded' : !['failed','cancelled'].includes(value.attempt_status ?? ''))) return 'cancel'
   }
   if (value.refund_hold || value.financial_hold) return 'wait'
-  const supplierPaid = !!value.supplier_id && !!value.verified_at && value.supplier_payment==='paid' && value.supplier_refunded===0
+  const supplierPaid = !!value.supplier_id && !!value.verified_at && value.supplier_refunded===0 && (value.supplier_payment==='paid' || (row.kind==='recharge_success' && (value.supplier_adjustment ?? 0)>0))
   if (row.kind!=='payment') return supplierPaid ? 'ready' : 'wait'
   const directPaid = value.payment_state==='paid' && !!value.trade_no && value.payment_amount===value.price_cents
   return supplierPaid || (!value.supplier_id && directPaid) ? 'ready' : 'wait'

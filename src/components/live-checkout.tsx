@@ -18,6 +18,8 @@ import type { SessionPrecheck } from './session-precheck'
 import type { ServerOrder } from '@/lib/use-store'
 import { productForPlan } from '@/lib/products'
 import { needsRechargeReview } from '../../shared/recharge-progress'
+import { confirmedPriceAdjustment, fullyRefunded, rechargePollingStopped } from '@/lib/demo-orders'
+import { priceAdjustmentText } from '../../shared/platform-order-status'
 import { paymentDeadline } from '../../shared/payment-window'
 import { RECHARGE_RETENTION_UNAVAILABLE } from '../../shared/recharge-credential'
 import { publicAlipayQr } from '../../shared/public-payment'
@@ -53,7 +55,8 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
   const platformWechat = product.id === 'chatgpt' && order.mode === 'live' && order.paymentStatus === 'paid' && !order.isTest && !order.partnerName && !order.partnerSource
     ? order.supportContacts?.wechat.trim()
     : undefined
-  const paused = (order.redemptionBlocked && order.status !== 'success') || order.refundHold || (order.refundedCents ?? 0) >= Math.round(order.price * 100)
+  const paused = (order.redemptionBlocked && order.status !== 'success') || order.refundHold || fullyRefunded(order)
+  const adjustment = priceAdjustmentText(confirmedPriceAdjustment(order))
   const input = checkoutSession(session, info.retryMode)
   const review = needsRechargeReview(info.rechargeStatus, info.progressStage)
   const unknown = info.rechargeStatus === 'unknown'
@@ -68,7 +71,7 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
   const image = qrImage?.orderId === order.id && qrImage.source === qr ? qrImage.data : null
   const imageError = qrError?.orderId === order.id && qrError.source === qr
   const remaining = Math.max(0, Math.ceil((deadline - clock) / 1000))
-  const watching = open && !paused && (order.status === 'pending' || order.status === 'processing' || unknown)
+  const watching = open && !paused && !rechargePollingStopped(order) && (order.status === 'pending' || order.status === 'processing' || unknown)
   const supportProblem = submitFailure || failure || error || (failed ? info.message ?? '充值未完成' : touched ? input.problem : null)
   useOrderSupportGuide(!paused && !busy && order.status !== 'success' && supportProblem ? `${order.id}:${supportProblem}` : null)
 
@@ -183,6 +186,7 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
       {order.redemptionBlocked ? '本订单已由客服处理，无法再次兑换。如有疑问，请联系支持。'
         : info.financialHold ? info.message
         : order.refundHold ? '售后申请正在处理中，服务暂时暂停。' : '本订单已全额退款。'}
+      {adjustment && <p>{adjustment}</p>}
       {!order.redemptionBlocked && info.issueReason && <p>原充值异常原因：{info.issueReason}</p>}
       {!order.redemptionBlocked && <span>可在下方查看售后进度。</span>}
     </div> : <>
@@ -220,7 +224,7 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
 
       {stage === 'processing' && <LiveRechargeProcessing message={info.message} progressStage={info.progressStage} progressUpdatedAt={info.progressUpdatedAt} rechargeStatus={info.rechargeStatus} syncError={Boolean(info.syncError || failure || error)} />}
       </>}</CheckoutStageTransition>
-      {order.status === 'success' && <LiveRechargeSuccess credits={isCodexCreditsPlan(order.plan)} accountEmailMasked={info.accountEmailMasked} finishedAt={info.finishedAt} supportContacts={order.supportContacts} partnerName={order.partnerName} platformWechat={platformWechat} supportsWarranty={order.supportsWarranty} onOrders={onOrders} />}
+      {order.status === 'success' && <LiveRechargeSuccess adjustment={adjustment} credits={isCodexCreditsPlan(order.plan)} accountEmailMasked={info.accountEmailMasked} finishedAt={info.finishedAt} supportContacts={order.supportContacts} partnerName={order.partnerName} platformWechat={platformWechat} supportsWarranty={order.supportsWarranty} onOrders={onOrders} />}
       {order.status === 'cancelled' && (info.paymentExpired ? <PaymentMessage state="expired" title="订单已过期">付款有效期已结束，请重新下单。若已付款，请先核对付款结果，勿重复支付。</PaymentMessage> : <PaymentMessage state="closed" title="订单已关闭">此订单不再接受付款。</PaymentMessage>)}
       {order.status === 'failed' && !info.canSubmit && <div className="result-body"><div className="result-icon warning"><TriangleAlert size={30} /></div><h3>{failureTitle}</h3><p>{info.message ?? '请联系客服核对。'}</p></div>}
       {!info.canSubmit && !review && info.message && !['failed', 'success'].includes(order.status) && <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertDescription>{info.message}</AlertDescription></Alert>}

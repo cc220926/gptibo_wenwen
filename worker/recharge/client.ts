@@ -1,6 +1,8 @@
 import { ApiError, hash, type Env } from '../platform.ts'
 import { CODEX_CREDITS } from '../../shared/codex-credits.ts'
 import { publicCode, requestMessages } from './errors.ts'
+import { afterBusinessWrite, pollHints, readWindow, resourceId, saveWindow, type ReadIntent, type SupplierEnvelope } from './polling.ts'
+export type { ReadIntent } from './polling.ts'
 
 const encoder = new TextEncoder()
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('')
@@ -63,35 +65,44 @@ export class RechargeError extends ApiError {
   requestId: string | null
   retryAfter: number | null
   upstreamStatus: number | null
-  constructor(code: string, retryable: boolean, details: { requestId?: string | null; retryAfter?: number | null; upstreamStatus?: number } = {}) {
+  pollStop: boolean
+  existingRefundId: string | null
+  constructor(code: string, retryable: boolean, details: { requestId?: string | null; retryAfter?: number | null; upstreamStatus?: number; pollStop?: boolean; existingRefundId?: string | null } = {}) {
     super(publicCode(code, requestMessages) ? requestMessages[code] : '充值服务暂未完成请求，请刷新订单核对后重试。', 503)
     this.code = code; this.retryable = retryable
+    this.pollStop = details.pollStop ?? false; this.existingRefundId = details.existingRefundId ?? null
     this.requestId = details.requestId ?? null; this.retryAfter = details.retryAfter ?? null; this.upstreamStatus = details.upstreamStatus ?? null
   }
 }
 // A cached polling deadline is not a new upstream failure. Callers can keep
 // their last confirmed state while independently synchronizing other resources.
 export class RechargeReadDeferred extends RechargeError {
-  constructor(retryAfter: number) { super('rate_limited', true, { retryAfter }) }
+  constructor(retryAfter: number | null, pollStop = false) { super('rate_limited', !pollStop, { retryAfter, pollStop }) }
 }
-function retryDelay(value: string | null) {
-  if (!value) return null
-  const delay = /^\d+$/.test(value) ? Number(value) : Math.ceil((Date.parse(value) - Date.now()) / 1000)
-  return Number.isSafeInteger(delay) && delay >= 0 ? delay : null
+export async function pollStopped(env: Env, path: string) {
+  return (await readWindow(env, config(env).account, path))?.poll_stop === 1
 }
 function requestId(value: unknown) {
   return typeof value === 'string' && /^req_[A-Za-z0-9_-]{1,96}$/.test(value) ? value : null
 }
-export async function request<T>(env: Env, path: string, rawBody?: string, idempotency = ''): Promise<T> {
+export function readResource<T>(env: Env, path: string, intent: ReadIntent = 'auto'): Promise<T> {
+  return send<T>(env, path, undefined, '', intent)
+}
+export function request<T>(env: Env, path: string, rawBody?: string, idempotency = ''): Promise<T> {
+  return send<T>(env, path, rawBody, idempotency, 'auto')
+}
+async function send<T>(env: Env, path: string, rawBody: string | undefined, idempotency: string, intent: ReadIntent): Promise<T> {
   const c = config(env)
   if (!/^\/[a-z0-9][A-Za-z0-9_/?=&%+.-]*$/.test(path)) throw new Error('Invalid Recharge path')
   const url = new URL(c.base + path)
   const method = rawBody === undefined ? 'GET' : 'POST'
   if (method === 'POST' && (idempotency.length < 8 || idempotency.length > 128)) throw new Error('Invalid idempotency key')
-  const trackedRead = method === 'GET' && /^\/(orders|redemptions|refunds)\/[A-Za-z0-9_-]+$/.test(path)
-  if (trackedRead) {
-    const wait = await env.INTEREST_DB.prepare('SELECT next_allowed_at FROM recharge_api_reads WHERE account=? AND resource=?').bind(c.account, path).first<{ next_allowed_at: number }>()
-    if (wait && wait.next_allowed_at > Date.now()) throw new RechargeReadDeferred(Math.ceil((wait.next_allowed_at - Date.now()) / 1000))
+  const trackedRead = method === 'GET' && /^\/(?:(?:orders|redemptions|refunds)\/[A-Za-z0-9_-]+|orders\/[A-Za-z0-9_-]+\/fulfillments)$/.test(path)
+  const previous = trackedRead ? await readWindow(env, c.account, path) : null
+  if (previous) {
+    const remaining = Math.ceil((previous.next_allowed_at - Date.now()) / 1000)
+    const stopped = previous.poll_stop === 1 && intent === 'auto'
+    if (stopped || remaining > 0) throw new RechargeReadDeferred(remaining > 0 ? remaining : null, stopped)
   }
   const timestamp = String(Math.floor(Date.now() / 1000)); const nonce = crypto.randomUUID()
   const headers: Record<string, string> = { 'X-Partner-Id': c.partner, 'X-Key-Id': c.key, 'X-Timestamp': timestamp, 'X-Nonce': nonce, 'X-Signature': await signature(c.secret, method, url, timestamp, nonce, c.key, idempotency, rawBody ?? ''), Accept: 'application/json' }
@@ -100,32 +111,34 @@ export async function request<T>(env: Env, path: string, rawBody?: string, idemp
   try { response = await fetch(url.href, { method, headers, body: rawBody, redirect: 'manual', signal: AbortSignal.timeout(10000) }) }
   catch { throw new RechargeError('transport_unknown', true) }
   if (response.status >= 300 && response.status < 400) throw new RechargeError('redirect_rejected', true)
-  const details = { requestId: requestId(response.headers.get('X-Request-Id')), retryAfter: retryDelay(response.headers.get('Retry-After')), upstreamStatus: response.status }
-  const pollAfter = retryDelay(response.headers.get('X-Poll-After'))
-  const waitSeconds = Math.max(pollAfter ?? (response.headers.get('X-Poll-Stop') === 'true' ? 300 : 0), response.status === 429 ? details.retryAfter ?? 5 : 0)
-  if (trackedRead && waitSeconds > 0) await env.INTEREST_DB.prepare('INSERT INTO recharge_api_reads(account,resource,next_allowed_at) VALUES (?,?,?) ON CONFLICT(account,resource) DO UPDATE SET next_allowed_at=MAX(next_allowed_at,excluded.next_allowed_at)').bind(c.account, path, Math.min(Number.MAX_SAFE_INTEGER, Date.now() + waitSeconds * 1000)).run()
-  let result: { data?: T; error?: { code?: unknown; retryable?: unknown; request_id?: unknown; retry_after?: unknown } }
-  try { result = JSON.parse(await readRaw(response, 256000)) } catch { throw new RechargeError('invalid_response', true, details) }
-  const retryAfter = result?.error?.retry_after
-  if (response.status === 429 && details.retryAfter === null && typeof retryAfter === 'number' && Number.isSafeInteger(retryAfter) && retryAfter >= 0) {
-    details.retryAfter = retryAfter
-    if (trackedRead && retryAfter > waitSeconds) await env.INTEREST_DB.prepare('INSERT INTO recharge_api_reads(account,resource,next_allowed_at) VALUES (?,?,?) ON CONFLICT(account,resource) DO UPDATE SET next_allowed_at=MAX(next_allowed_at,excluded.next_allowed_at)').bind(c.account, path, Math.min(Number.MAX_SAFE_INTEGER, Date.now() + retryAfter * 1000)).run()
+  let result: SupplierEnvelope<T> | null
+  // Keep header-only rate limits even if the body is unreadable.
+  try { result = JSON.parse(await readRaw(response, 256000)) } catch { result = null }
+  const { stop, noRetry, resume, wait } = pollHints(response, result)
+  const pollStop = stop || (trackedRead && noRetry)
+  const valid = response.ok && !result?.error && result?.data != null
+  if (trackedRead && (pollStop || wait || previous?.poll_stop)) {
+    // A one-off manual or financial check is not permission to resume a timer.
+    const clear = valid && (intent === 'event' || resume)
+    await saveWindow(env, c.account, path, pollStop || (previous?.poll_stop === 1 && !clear), wait)
   }
-  if (!response.ok) throw new RechargeError(publicCode(result?.error?.code, requestMessages) ?? 'request_rejected', result?.error?.retryable === true || [429, 502, 503, 504].includes(response.status), { ...details, requestId: details.requestId ?? requestId(result?.error?.request_id) })
-  // Product/CDK preflight uses an error envelope with HTTP 202 while its
-  // asynchronous account check is pending. Never interpret it as a check_id.
+  const details = {
+    requestId: requestId(response.headers.get('X-Request-Id')) ?? requestId(result?.error?.request_id),
+    retryAfter: wait || null, upstreamStatus: response.status, pollStop,
+  }
+  if (!response.ok) {
+    const code = publicCode(result?.error?.code, requestMessages) ?? 'request_rejected'
+    const refunded = response.status === 409 && code === 'order_already_refunded'
+    const retryable = !refunded && !noRetry && !stop && (result?.error?.retryable === true || [429, 502, 503, 504].includes(response.status))
+    throw new RechargeError(code, retryable, { ...details, existingRefundId: refunded ? resourceId(result?.error?.existing_refund_id) : null })
+  }
+  // Preflight's 202 error envelope is not a successful check_id.
   if (response.status === 202 && result?.error?.code === 'preflight_pending' && /^\/(?:products\/[A-Za-z0-9_-]+|cdk)\/preflight$/.test(path)) {
-    throw new RechargeError('preflight_pending', true, { ...details, retryAfter: Math.max(5, details.retryAfter ?? 0, pollAfter ?? 0), requestId: details.requestId ?? requestId(result.error.request_id) })
+    throw new RechargeError('preflight_pending', !noRetry && !stop, { ...details, retryAfter: Math.max(5, wait) })
   }
-  if (!result || result.error || result.data == null) throw new RechargeError('invalid_response', true, details)
-  // A successful business write permits a fresh read of this order/task.
-  // This clears timing metadata only; it never retries a financial write.
-  if (method === 'POST' && result.data && typeof result.data === 'object') {
-    const record = result.data as Record<string, unknown>
-    for (const [field, resource] of [['order_id', 'orders'], ['redemption_id', 'redemptions'], ['refund_id', 'refunds']] as const) {
-      const id = record[field]
-      if (typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id)) await env.INTEREST_DB.prepare('DELETE FROM recharge_api_reads WHERE account=? AND resource=?').bind(c.account, '/' + resource + '/' + id).run()
-    }
+  if (!result || result.error || result.data == null) throw new RechargeError('invalid_response', !pollStop, details)
+  if (rawBody !== undefined && typeof result.data === 'object') {
+    await afterBusinessWrite(env, c.account, path, rawBody, result.data as Record<string, unknown>, stop, wait)
   }
   return result.data
 }
@@ -197,9 +210,9 @@ export async function paymentQr(env: Env, link: string | null, remote: RemoteOrd
   return alipayQr(data.qr_code)
 }
 export type Product = { product_code: string; supply_price: string; max_sale_price?: string; currency: string; max_quantity: number; available: boolean; delivery_modes: string[]; quote_required?: boolean }
-export type RemoteOrder = { order_id: string; merchant_order_no: string; product_code: string; quantity: number; currency: string; collection_mode: string; payment_scope: string; delivery_mode: string; payment_channel?: string; sale_amount: string; supply_amount: string; merchant_margin: string; refunded_amount?: string; payment_status: string; fulfillment_status?: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | null; qr_payload: string | null; expires_at: string }
+export type RemoteOrder = { order_id: string; merchant_order_no: string; product_code: string; quantity: number; currency: string; collection_mode: string; payment_scope: string; delivery_mode: string; payment_channel?: string; sale_amount: string; supply_amount: string; merchant_margin: string; refunded_amount?: string; price_adjustment_amount?: string; payment_status: string; fulfillment_status?: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | null; qr_payload: string | null; expires_at: string }
 export type Redemption = { redemption_id: string; order_id: string; status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; failure_code: string | null; paused?: boolean; message?: unknown; error_category?: string | null; result_code?: string | null; fallback_recharge_available: boolean; account_email_masked: string | null; finished_at: string | null; progress_stage?: string | null; progress_version?: number; progress_updated_at?: string | null; attempt_no?: number; retry_allowed?: boolean; next_action?: 'wait' | 'resubmit' | 'none'; recovery_action?: 'retry' | 'refund' | null }
-export type RemoteRefund = { refund_id: string; order_id: string; merchant_refund_no: string; amount: string; status: string }
+export type RemoteRefund = { refund_id: string; order_id: string; merchant_refund_no: string; type?: 'full' | 'partial' | 'price_adjustment'; amount: string; status: 'requested' | 'approved' | 'processing' | 'succeeded' | 'failed' | 'rejected' | 'cancelled' }
 export function moneyCents(value: unknown) {
   if (typeof value !== 'string' || !/^(0|[1-9]\d{0,7})\.\d{2}$/.test(value)) throw new Error('Invalid supplier money')
   const [whole, fraction] = value.split('.')
