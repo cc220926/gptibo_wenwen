@@ -13,8 +13,9 @@ import type { AnnouncementSettings } from '../../shared/announcements'
 import type { MarketingMetric } from '../../shared/marketing-metric'
 import { readStoreResources } from './store-reads'
 import { initializeClient, type VerificationProof } from './order-client'
+import { orderRequests } from './order-attempt'
 
-export type ServerOrder = DemoOrder & { serviceDelivery?: ServiceTask; supportsWarranty?: boolean; paymentSummary?: { amountCents: number; feeCents: number; feeBps: number; refundedFeeCents: number } | null; xgift?: { username: string; state: string; receipt: string | null; failureCode: string | null; message: string } | null; delivery?: DeliverySummary; purchaseNote?: string; manualFulfillment?: boolean; isTest?: boolean; version: number; mode: 'demo' | 'live'; paymentStatus: string; planName: string; partnerName?: string; settlementStatus?: 'pending' | 'paid' | null; partnerSource?: { id: string; slug: string; name: string; email: string; wechat: string; qq: string } | null; supportContacts?: SupportContacts; updatedAt: number; fulfillment?: { canRetainCredential?: boolean; savedCredential?: { attemptId: string; savedAt: number; retainUntil: number; expired: boolean; canReuse: boolean } | null; precheckRequired?: boolean; syncError?: boolean; financialHold?: boolean; confirmedRefundCents?: number; issueReason?: string | null; paymentUrl: string | null; paymentQr?: string | null; paymentKind?: 'qr' | 'link' | null; expiresAt: number | null; paymentExpired?: boolean; rechargeStatus: string | null; failureCode?: string | null; errorCategory?: string | null; resultCode?: string | null; progressStage?: string | null; progressVersion?: number; progressUpdatedAt?: number | null; attemptNo?: number | null; retryKey: string | null; retryMode: 'session' | 'access_token' | null; canSubmit: boolean; message: string | null; accountEmailMasked: string | null; finishedAt: number | null } }
+export type ServerOrder = DemoOrder & { serviceDelivery?: ServiceTask; supportsWarranty?: boolean; paymentSummary?: { amountCents: number; feeCents: number; feeBps: number; refundedFeeCents: number } | null; xgift?: { username: string; state: string; receipt: string | null; failureCode: string | null; message: string } | null; delivery?: DeliverySummary; purchaseNote?: string; manualFulfillment?: boolean; isTest?: boolean; version: number; mode: 'demo' | 'live'; paymentStatus: string; planName: string; partnerName?: string; settlementStatus?: 'pending' | 'paid' | null; partnerSource?: { id: string; slug: string; name: string; email: string; wechat: string; qq: string } | null; supportContacts?: SupportContacts; updatedAt: number; fulfillment?: { canRetainCredential?: boolean; savedCredential?: { attemptId: string; savedAt: number; retainUntil: number; expired: boolean; canReuse: boolean } | null; precheckRequired?: boolean; syncError?: boolean; financialHold?: boolean; confirmedRefundCents?: number; priceAdjustmentCents?: number; pollStop?: boolean; paymentCodeStopped?: boolean; issueReason?: string | null; paymentUrl: string | null; paymentQr?: string | null; paymentKind?: 'qr' | 'link' | null; expiresAt: number | null; paymentExpired?: boolean; rechargeStatus: string | null; failureCode?: string | null; errorCategory?: string | null; resultCode?: string | null; progressStage?: string | null; progressVersion?: number; progressUpdatedAt?: number | null; attemptNo?: number | null; retryKey: string | null; retryMode: 'session' | 'access_token' | null; canSubmit: boolean; message: string | null; accountEmailMasked: string | null; finishedAt: number | null } }
 const shopSlug = storefrontShopSlug(location.pathname)
 export function useStore(page: string) {
   const [orders, setOrders] = useState<ServerOrder[]>([])
@@ -41,7 +42,7 @@ export function useStore(page: string) {
   const mutation = useRef(false)
   const fetching = useRef<number | undefined>(undefined)
   const generation = useRef(0)
-  const retryCreate = useRef<{ plan: PlanId; price: number; email: string; username?: string; couponCode?: string; key: string } | undefined>(undefined)
+  const [createRequest] = useState(orderRequests)
   const pollingPeriod = orders.some(o => o.mode === 'live' && ['pending','processing'].includes(o.status)) ? orders.some(o => o.mode === 'live' && ['pending','processing'].includes(o.status) && pollingClock - (o.startedAt ?? o.createdAt) < 120000) ? 5000 : 15000 : orders.some(o => o.status === 'processing') ? 1500 : page === 'orders' ? 15000 : 30000
   const refresh = useCallback(async (force = false) => {
     if (mutation.current || (fetching.current !== undefined && !force)) return
@@ -87,11 +88,14 @@ export function useStore(page: string) {
   const create = async (plan: PlanId, price: number, email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, expectedSupportsWarranty = true, couponCode?: string, conversion?: import('./conversion-tracking').ConversionAttempt['headers']) => {
     if (!ready) { setError('订单服务尚未就绪，请稍后重试。'); return }
     if (!checkoutEnabled) { setError('该服务暂未开放购买，请稍后再来。'); return }
-    if (!retryCreate.current || retryCreate.current.plan !== plan || retryCreate.current.price !== price || retryCreate.current.email !== email || retryCreate.current.username !== username || retryCreate.current.couponCode !== couponCode) retryCreate.current = { plan, price, email, username, couponCode, key: crypto.randomUUID() }
-    const attempt = retryCreate.current
-    const result = await mutate(() => api('/api/orders', { couponCode, email, plan, username, preflightToken, paymentMethod, expectedFeeBps, ...proof, expectedSupportsWarranty, expectedPrice: Math.round(price * 100), key: attempt.key, partner: shopSlug }, undefined, conversion))
-    if (result) retryCreate.current = undefined
-    return result
+    const expectedPrice = Math.round(price * 100)
+    return mutate(() => createRequest({
+      shop: shopSlug, plan, priceCents: expectedPrice, email, username, paymentMethod,
+      feeBps: expectedFeeBps, couponCode, supportsWarranty: expectedSupportsWarranty,
+    }, key => api<{ order: ServerOrder }>('/api/orders', {
+      couponCode, email, plan, username, preflightToken, paymentMethod, expectedFeeBps, ...proof,
+      expectedSupportsWarranty, expectedPrice, key, partner: shopSlug,
+    }, undefined, conversion)))
   }
   const action = async (id: string, action: OrderAction) => {
     const order = orders.find(item => item.id === id)

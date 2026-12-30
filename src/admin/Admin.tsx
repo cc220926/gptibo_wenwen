@@ -17,7 +17,7 @@ import { PlatformProductVisibility } from './PlatformProductVisibility'
 import { MarketingMetric } from './MarketingMetric'
 import { productNameForPlan, productNameForId, emailProduct } from '../../shared/email-products'
 import { activityCopy } from '@/lib/activity-copy'
-import { platformPaymentLabel, type PlatformOrderStatus } from '../../shared/platform-order-status'
+import { platformPaymentLabel, priceAdjustmentText, type PlatformOrderStatus } from '../../shared/platform-order-status'
 import { applyAppearance } from '@/lib/appearance'
 import { useResource } from '@/lib/use-resource'
 import { Feedback, WorkspaceBoot } from '@/components/workspace-loading'
@@ -97,11 +97,14 @@ function OrderDetail({ id, onClose, onUpdated }: { id: string; onClose: () => vo
   const [message, setMessage] = useState('')
   const [querying, setQuerying] = useState(false)
   const [queryError, setQueryError] = useState('')
+  const [manualCheckedAt, setManualCheckedAt] = useState<number | null>(null)
+  const adjustment = priceAdjustmentText(data?.order.platformStatus?.priceAdjustmentCents)
   async function queryPlatform() {
     if (querying) return
-    setQuerying(true); setQueryError(''); setMessage('')
+    setQuerying(true); setQueryError(''); setMessage(''); setManualCheckedAt(null)
     try {
-      const result = await api<{ platformStatus?: { financialHold?: boolean } }>(`/api/admin/orders/${id}/platform-status`, {})
+      const result = await api<{ platformStatus?: PlatformOrderStatus }>(`/api/admin/orders/${id}/platform-status`, {})
+      setManualCheckedAt(result.platformStatus?.checkedAt ?? null)
       setMessage(result.platformStatus?.financialHold ? '退款正在核对，当前显示最近一次核验结果。' : '平台付款、充值与退款状态已同步，代理端刷新即可查看。'); setRevision(v => v + 1); onUpdated()
     } catch (e) { setQueryError(errorMessage(e)) }
     finally { setQuerying(false) }
@@ -121,11 +124,12 @@ function OrderDetail({ id, onClose, onUpdated }: { id: string; onClose: () => vo
         {data.order.platformStatus && <section className="admin-platform-status" aria-label="平台付款、充值与退款状态">
           <div className="admin-platform-status-heading"><h3>平台订单状态</h3><Button variant="outline" size="sm" disabled={querying || loading} onClick={() => void queryPlatform()}><RefreshCw size={14} />{querying ? '同步中…' : '同步平台状态'}</Button></div>
           {data.order.platformStatus.remoteId && <div className="admin-upstream-order"><span>上游单号</span><code>{data.order.platformStatus.remoteId}</code><CopyButton value={data.order.platformStatus.remoteId} label="复制上游单号" variant="outline" size="sm" /></div>}
-          <dl><div><dt>付款状态</dt><dd>{platformPaymentLabel(data.order.platformStatus.paymentStatus)}</dd></div><div><dt>平台已退金额</dt><dd>{money(data.order.platformStatus.refundedCents)}</dd></div><div><dt>最近核验</dt><dd>{data.order.platformStatus.checkedAt ? time(data.order.platformStatus.checkedAt) : '尚未核验'}</dd></div></dl>
+          <dl><div><dt>付款状态</dt><dd>{platformPaymentLabel(data.order.platformStatus.paymentStatus, data.order.platformStatus.refundedCents, data.order.platformStatus.priceAdjustmentCents)}</dd></div><div><dt>{adjustment ? '普通退款' : '平台已退金额'}</dt><dd>{money(data.order.platformStatus.refundedCents)}</dd></div><div><dt>最近核验</dt><dd>{data.order.platformStatus.checkedAt ? time(data.order.platformStatus.checkedAt) : '尚未核验'}</dd></div></dl>
+          {adjustment && <p className="admin-subtle">{adjustment}，不扣减代理佣金。</p>}
           {data.order.platformStatus.financialHold && <p className="admin-subtle">平台退款与本站账务待核对，充值和代理收益已冻结。</p>}
           <Feedback error={queryError} />
         </section>}
-        {data.order.platformStatus && <RechargeRecoveryPanel order={data.order} upstreamOrderId={data.order.platformStatus.remoteId} credential={data.order.rechargeCredential} onUpdated={() => { setRevision(v => v + 1); onUpdated() }} />}
+        {data.order.platformStatus && <RechargeRecoveryPanel order={data.order} upstreamOrderId={data.order.platformStatus.remoteId} credential={data.order.rechargeCredential} manualCheckedAt={manualCheckedAt} onUpdated={() => { setRevision(v => v + 1); onUpdated() }} />}
         {data.order.plan === 'gmail-account' && <GmailOrderPanel id={data.order.id} revision={revision} orderVersion={data.order.version} onSaved={() => { setRevision(v => v + 1); onUpdated() }} />}
         {emailProduct(data.order.plan) && <EmailDeliveryPanel key={`delivery-${data.order.version}`} order={data.order} onSaved={() => { setRevision(v => v + 1); onUpdated() }} />}
         <ServiceOrderPanel key={data.order.version} order={data.order} onUpdated={() => { setRevision(v => v + 1); onUpdated() }} />

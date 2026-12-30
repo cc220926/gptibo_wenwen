@@ -197,9 +197,12 @@ test('scheduled refund reconciliation recovers when order and refund polling win
   await s.sync()
   assert.equal((await reconcileRechargeRefunds(s.env)).pending,1)
   assert.equal(s.db.prepare('SELECT status FROM recharge_refunds').get()!.status,'succeeded')
+  // Once a signed refund has reached succeeded, only the order needs
+  // verification. Its shorter window can finish the transaction on its own.
   s.advance();await worker.scheduled({scheduledTime:0},s.env)
-  assert.equal((await getOrder(s.env,s.id)).refunded_cents,0)
+  assert.equal((await getOrder(s.env,s.id)).refunded_cents,13900)
   for(let run=0;run<3;run++){s.advance();await worker.scheduled({scheduledTime:0},s.env)}
+  assert.equal(s.calls.filter(c=>c.path==='/v1/refunds/refund_original').length,1)
   assert.equal((await getOrder(s.env,s.id)).refunded_cents,13900)
   assert.equal(s.db.prepare('SELECT status FROM refund_cases WHERE id=?').get(row.id)!.status,'refunded')
   assert.equal(s.calls.filter(c=>c.method==='POST').length,1)

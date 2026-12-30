@@ -301,7 +301,7 @@ async function admin(request: Request, env: Env, url: URL): Promise<Response> {
   if (path === '/api/admin/overview' && method === 'GET') {
     // Only settle demo work. Production reconciliation needs a verified provider.
     await settleDue(env)
-    const stats = await db.prepare("SELECT COUNT(*) total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) pending, SUM(CASE WHEN status IN ('session','processing','failed') AND refunded_cents<price_cents AND NOT EXISTS(SELECT 1 FROM recharge_orders t WHERE t.order_id=orders.id AND t.refunded_cents>=orders.price_cents) THEN 1 ELSE 0 END) active, SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) completed, COALESCE(SUM(CASE WHEN mode='demo' AND payment_status='simulated' THEN price_cents ELSE 0 END),0) demo_amount, COALESCE(SUM(CASE WHEN mode='live' AND payment_status='paid' THEN price_cents-MAX(refunded_cents,COALESCE((SELECT t.refunded_cents FROM recharge_orders t WHERE t.order_id=orders.id),0)) ELSE 0 END),0) paid_amount, COALESCE(SUM(CASE WHEN mode='live' THEN MAX(refunded_cents,COALESCE((SELECT t.refunded_cents FROM recharge_orders t WHERE t.order_id=orders.id),0)) ELSE 0 END),0) refund_amount FROM orders WHERE is_test=0").first()
+    const stats = await db.prepare("SELECT COUNT(*) total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) pending, SUM(CASE WHEN status IN ('session','processing','failed') AND refunded_cents<price_cents AND NOT EXISTS(SELECT 1 FROM recharge_orders t WHERE t.order_id=orders.id AND t.refunded_cents>0 AND t.refunded_cents+t.price_adjustment_cents>=orders.price_cents) THEN 1 ELSE 0 END) active, SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) completed, COALESCE(SUM(CASE WHEN mode='demo' AND payment_status='simulated' THEN price_cents ELSE 0 END),0) demo_amount, COALESCE(SUM(CASE WHEN mode='live' AND payment_status='paid' THEN price_cents-MAX(refunded_cents,COALESCE((SELECT t.refunded_cents FROM recharge_orders t WHERE t.order_id=orders.id),0)) ELSE 0 END),0) paid_amount, COALESCE(SUM(CASE WHEN mode='live' THEN MAX(refunded_cents,COALESCE((SELECT t.refunded_cents FROM recharge_orders t WHERE t.order_id=orders.id),0)) ELSE 0 END),0) refund_amount FROM orders WHERE is_test=0").first()
     const interest = await db.prepare('SELECT COUNT(*) total FROM launch_interest').first()
     const recent = (await db.prepare('SELECT orders.*, (SELECT status FROM partner_payouts WHERE id=orders.payout_id) settlement_status FROM orders WHERE is_test=0 ORDER BY created_at DESC LIMIT 6').all<AdminOrder>()).results
     return json({ stats, interest, recent: await Promise.all(recent.map(o => adminOrder(env, o))), integrations: { alipay: alipayConfigured(env), supplier: supplierConfigured(env), supplierCheckout: supplierCheckoutEnabled(env), resend: mailConfigured(env), codexSms: { configured: museConfigured(env), checkoutReady: supplyCheckoutEnabled(env, 'codex-sms-once') && await serviceCheckoutEnabled(env) } }, mode: supplierCheckoutEnabled(env) ? 'live' : 'demo' })
@@ -313,7 +313,7 @@ async function admin(request: Request, env: Env, url: URL): Promise<Response> {
     const values: Value[] = []; const clauses: string[] = []
     if (q) { clauses.push("(instr(id,?) > 0 OR instr(lower(COALESCE(customer_email,'')),?) > 0 OR EXISTS(SELECT 1 FROM recharge_orders t WHERE t.order_id=orders.id AND instr(lower(t.remote_id),?) > 0))"); values.push(q.toUpperCase(), q.toLowerCase(), q.toLowerCase()) }
     if (status) { clauses.push('status=?'); values.push(status) }
-    if (status === 'processing') clauses.push('refunded_cents<price_cents AND NOT EXISTS(SELECT 1 FROM recharge_orders t WHERE t.order_id=orders.id AND t.refunded_cents>=orders.price_cents)')
+    if (status === 'processing') clauses.push('refunded_cents<price_cents AND NOT EXISTS(SELECT 1 FROM recharge_orders t WHERE t.order_id=orders.id AND t.refunded_cents>0 AND t.refunded_cents+t.price_adjustment_cents>=orders.price_cents)')
     if (plan) { clauses.push('plan=?'); values.push(plan) }
     const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : ''
     const count = await db.prepare('SELECT COUNT(*) total FROM orders' + where).bind(...values).first<{ total: number }>()
@@ -352,8 +352,9 @@ async function admin(request: Request, env: Env, url: URL): Promise<Response> {
       return json({ order: { ...(await customerOrder(env, o)), platformStatus: await platformOrderStatus(env, o), settlementStatus: settlement?.settlement_status ?? null, partnerSource: await orderPartnerSource(env, o) }, events })
     }
     if (orderMatch[2] === '/platform-status' && method === 'POST') {
-      await body(request)
-      const next = await queryPlatformOrder(env, o)
+      const data = await body(request)
+      const automatic = url.searchParams.get('automatic') === '1' || data.automatic === true
+      const next = await queryPlatformOrder(env, o, automatic)
       const platformStatus = await platformOrderStatus(env, next)
       await db.prepare('INSERT INTO admin_audit(id,action,target_id,note,created_at) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(), 'platform-order-query', o.id, `${env.ADMIN_USERNAME}: ${platformStatus?.paymentStatus}; refunded=${platformStatus?.refundedCents}; fulfillment=${next.status}`, Date.now()).run()
       return json({ platformStatus })

@@ -11,7 +11,7 @@ import { OrderHistory, type PartnerOrderEvent } from './OrderHistory'
 import { emailProduct, productNameForPlan } from '../../shared/email-products'
 import { isXGiftPlan } from '../../shared/xgift-products'
 import InvoiceWorkspace from '@/components/invoice-workspace'
-import { confirmedRefundLabel, platformPaymentLabel } from '../../shared/platform-order-status'
+import { confirmedRefundLabel, isFullyRefunded, platformPaymentLabel, priceAdjustmentText } from '../../shared/platform-order-status'
 import CustomerManagement from '@/components/customer-management'
 import { applyAppearance } from '@/lib/appearance'
 import { WorkspaceBoot } from '@/components/workspace-loading'
@@ -44,12 +44,12 @@ import './workspace.css'
 
 type Session = { authenticated: boolean; mailReady: boolean }
 type PartnerFulfillment = { rechargeStatus?: string | null; failureCode?: string | null; errorCategory?: string | null; progressStage?: string | null; progressUpdatedAt?: number | null; attemptNo?: number | null; canSubmit?: boolean; message?: string | null; failureReason?: string | null; accountEmailMasked?: string | null; finishedAt?: number | null; recoveryAction?: string | null }
-type PartnerOrder = { fulfillment?: PartnerFulfillment | null; updated_at?: number; serviceMessage?: string; delivery?: { status: string; sentAt?: number | null }; rechargeReference?: { order_id?: string; redemption_id?: string }; id: string; customer_email: string | null; plan: string; plan_name: string; price_cents: number; cost_cents: number; profit_cents: number; refunded_cents: number; platform_payment_status?: string | null; platform_refunded_cents?: number | null; platform_checked_at?: number | null; refund_hold: number; mode: string; status: string; recharge_status?: string | null; payment_status: string; payout_status: string | null; created_at: number }
+type PartnerOrder = { fulfillment?: PartnerFulfillment | null; updated_at?: number; serviceMessage?: string; delivery?: { status: string; sentAt?: number | null }; rechargeReference?: { order_id?: string; redemption_id?: string }; id: string; customer_email: string | null; plan: string; plan_name: string; price_cents: number; cost_cents: number; profit_cents: number; refunded_cents: number; platform_payment_status?: string | null; platform_refunded_cents?: number | null; platform_price_adjustment_cents?: number | null; platform_checked_at?: number | null; refund_hold: number; mode: string; status: string; recharge_status?: string | null; payment_status: string; payout_status: string | null; created_at: number }
 const orderProductName = (o: PartnerOrder) => emailProduct(o.plan) || o.plan === 'codex-sms-once'
   ? productNameForPlan(o.plan)
   : (isXGiftPlan(o.plan) ? 'X ' : 'ChatGPT ') + o.plan_name
 const refundedAmount = (o: PartnerOrder) => Math.max(o.refunded_cents ?? 0, o.platform_refunded_cents ?? 0)
-const refundOrderLabel = (o: PartnerOrder) => confirmedRefundLabel(refundedAmount(o), o.price_cents) ?? (o.refund_hold ? '售后处理中' : null)
+const refundOrderLabel = (o: PartnerOrder) => confirmedRefundLabel(refundedAmount(o), o.price_cents, o.platform_price_adjustment_cents ?? 0) ?? (o.refund_hold ? '售后处理中' : null)
 
 function getPayoutExplanation(o: PartnerOrder) {
   if (o.refund_hold) return refundedAmount(o) > 0 ? '平台已确认退款，账务待核对，本单收益暂时冻结。' : '售后申请处理中，本单收益暂时冻结。'
@@ -92,7 +92,9 @@ export function PartnerOrderDetailDialog({
 
   const isHold = Boolean(order.refund_hold)
   const refunded = refundedAmount(order)
-  const isRefunded = refunded >= order.price_cents
+  const isRefunded = isFullyRefunded(refunded, order.price_cents, order.platform_price_adjustment_cents ?? 0)
+  const adjustment = priceAdjustmentText(order.platform_price_adjustment_cents)
+  const platformPayment = platformPaymentLabel(order.platform_payment_status, order.platform_refunded_cents, order.platform_price_adjustment_cents)
   const isFailed = order.status === 'failed' && !isHold
   const isSuccess = order.status === 'success' && !isHold && !isRefunded
   const statusText = refundOrderLabel(order) ?? (order.status !== 'success' && order.recharge_status === 'unknown' ? '提交待确认' : null) ?? labels[order.status] ?? order.status
@@ -155,7 +157,7 @@ export function PartnerOrderDetailDialog({
               variant="outline"
               className="partner-order-payment-badge"
             >
-              {order.platform_payment_status ? platformPaymentLabel(order.platform_payment_status) : order.payment_status === 'paid' ? '已到账' : order.payment_status === 'simulated' ? '无实际收款' : '未付款'}
+              {order.platform_payment_status ? platformPayment : order.payment_status === 'paid' ? '已到账' : order.payment_status === 'simulated' ? '无实际收款' : '未付款'}
             </Badge>
             <SettlementBadge status={order.payout_status} />
           </div>
@@ -200,6 +202,7 @@ export function PartnerOrderDetailDialog({
               <small className="partner-finance-hint">{profitLabel(order)}</small>
             </div>
           </div>
+          {adjustment && <p className="partner-finance-notice">{adjustment}，不扣减本单收益。</p>}
           {isHold ? (
             <p className="partner-finance-notice warning">
               {refunded > 0 ? `平台已退 ${money(refunded)} · 账务待核对，本单收益暂时冻结。` : '售后申请处理中，本单收益暂时冻结。'}
@@ -215,8 +218,8 @@ export function PartnerOrderDetailDialog({
 
         <dl className="partner-order-meta-card">
           {order.platform_payment_status && <>
-            <div className="partner-order-meta-item"><dt>平台付款状态</dt><dd>{platformPaymentLabel(order.platform_payment_status)}</dd></div>
-            <div className="partner-order-meta-item"><dt>平台已退金额</dt><dd>{money(order.platform_refunded_cents ?? 0)}</dd></div>
+            <div className="partner-order-meta-item"><dt>平台付款状态</dt><dd>{platformPayment}</dd></div>
+            <div className="partner-order-meta-item"><dt>{adjustment ? '普通退款' : '平台已退金额'}</dt><dd>{money(order.platform_refunded_cents ?? 0)}</dd></div>
             <div className="partner-order-meta-item"><dt>最近核验</dt><dd>{order.platform_checked_at ? date(order.platform_checked_at) : '尚未核验'}</dd></div>
           </>}
           <div className="partner-order-meta-item partner-order-meta-customer">

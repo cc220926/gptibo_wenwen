@@ -4,7 +4,9 @@ import { Download, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Feedback } from '@/components/workspace-loading'
 import { api, errorMessage, RequestError } from '@/lib/api'
+import { fullyRefunded, rechargePollingStopped } from '@/lib/demo-orders'
 import type { ServerOrder } from '@/lib/use-store'
+import type { PlatformOrderStatus } from '../../shared/platform-order-status'
 
 export type RechargeCredential = { attemptId: string; saved: boolean; mode: 'session' | 'access_token'; savedAt: number }
 
@@ -21,19 +23,24 @@ export function RechargeNotice({ order }: { order: ServerOrder }) {
   </section>
 }
 
-export function RechargeRecoveryPanel({ order, upstreamOrderId, credential, onUpdated }: { order: ServerOrder; upstreamOrderId?: string; credential?: RechargeCredential; onUpdated: () => void }) {
+export function RechargeRecoveryPanel({ order, upstreamOrderId, credential, manualCheckedAt, onUpdated }: { order: ServerOrder; upstreamOrderId?: string; credential?: RechargeCredential; manualCheckedAt: number | null; onUpdated: () => void }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [syncError, setSyncError] = useState('')
   const [message, setMessage] = useState('')
-  const [checked, setChecked] = useState(false)
+  const [autoCheckedAt, setAutoCheckedAt] = useState<number | null>(null)
+  const checkedAt = order.platformStatus?.checkedAt
+  const checked = !!checkedAt && (checkedAt === manualCheckedAt || checkedAt === autoCheckedAt)
   const refundPending = Boolean(order.platformStatus?.financialHold && order.platformStatus.refundedCents)
-  const refunded = (order.refundedCents ?? 0) >= Math.round(order.price * 100)
+  const refunded = fullyRefunded(order)
+  const stopped = rechargePollingStopped(order)
   const inFlight = useRef(false)
   const updated = useRef(onUpdated)
   useEffect(() => { updated.current = onUpdated }, [onUpdated])
   useEffect(() => {
-    if (refunded) return
-    if (refundPending) {
+    if (refunded && !refundPending) return
+    if (refundPending || stopped) {
+      // Refresh only our local record so later webhook updates stay visible.
       const timer = window.setInterval(() => { if (!document.hidden) updated.current() }, 15000)
       return () => window.clearInterval(timer)
     }
@@ -43,10 +50,11 @@ export function RechargeRecoveryPanel({ order, upstreamOrderId, credential, onUp
       if (inFlight.current || document.visibilityState === 'hidden') return
       inFlight.current = true; setBusy('sync')
       try {
-        await api(`/api/admin/orders/${order.id}/platform-status`, {}, controller.signal)
-        if (!closed) { setChecked(true); setError('') }
+        // The Go storefront accepts only an empty JSON object on this shared route.
+        const result = await api<{ platformStatus?: PlatformOrderStatus }>(`/api/admin/orders/${order.id}/platform-status?automatic=1`, {}, controller.signal)
+        if (!closed) { setAutoCheckedAt(result.platformStatus?.checkedAt ?? null); setSyncError('') }
       } catch (e) {
-        if (!closed) { setChecked(false); setError(`上游同步未完成，当前显示上次记录：${errorMessage(e)}`) }
+        if (!closed) { setAutoCheckedAt(null); setSyncError(`上游同步未完成，当前显示上次记录：${errorMessage(e)}`) }
       } finally {
         inFlight.current = false
         // The scheduler can finish a refund even when this upstream read is deferred.
@@ -55,8 +63,8 @@ export function RechargeRecoveryPanel({ order, upstreamOrderId, credential, onUp
     }
     void sync()
     const timer = window.setInterval(() => void sync(), 15000)
-    return () => { closed = true; controller.abort(); window.clearInterval(timer) }
-  }, [order.id, refundPending, refunded])
+    return () => { closed = true; controller.abort(); window.clearInterval(timer); setBusy(previous => previous === 'sync' ? '' : previous) }
+  }, [order.id, refundPending, refunded, stopped])
   async function act(action: 'credential' | 'retry') {
     if (!credential || inFlight.current) return
     inFlight.current = true; setBusy(action); setError(''); setMessage('')
@@ -95,7 +103,7 @@ export function RechargeRecoveryPanel({ order, upstreamOrderId, credential, onUp
       <Button variant="outline" size="sm" disabled={!!busy || !credential?.saved || !upstreamOrderId} onClick={() => void act('credential')}><Download size={14} />{busy === 'credential' ? '导出中…' : credential?.mode === 'access_token' ? '导出 Access Token' : '导出 Session'}</Button>
       <Button size="sm" disabled={!!busy || !canRetry} onClick={() => void act('retry')}><RefreshCw size={14} />{busy === 'retry' ? '补发中…' : '自动补发'}</Button>
     </div>
-    <p className="admin-subtle">每 15 秒核对上游。自动补发使用已保存资料；仅原任务已失败且上游允许重试时可用。手动补发后请先同步状态。</p>
-    <Feedback error={error} />{message && <p role="status" className="admin-success">{message}</p>}
+    <p className="admin-subtle">{stopped ? '已停止自动查单，可手动同步平台状态。' : '每 15 秒核对上游。'}自动补发使用已保存资料，仅原任务已失败且上游允许重试时可用。手动补发后请先同步状态。</p>
+    <Feedback error={error || (!checked ? syncError : '')} />{message && <p role="status" className="admin-success">{message}</p>}
   </section>
 }

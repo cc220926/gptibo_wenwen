@@ -25,15 +25,16 @@ export async function retainedRequest(env: Env, saved: SavedCredential, expected
     return raw
   } catch { throw new ApiError('原资料暂时无法读取，请重新提交 Session 或联系客服。', 409) }
 }
-export async function retainedStatement(env: Env, order: string, attempt: string, raw: string, expires: number | null, previous?: SavedCredential) {
+export async function retainedStatement(env: Env, order: string, attempt: string, raw: string, expires: number | null, event: string, previous?: SavedCredential) {
   const savedAt = previous?.saved_at ?? Date.now(), until = previous?.retain_until ?? savedAt + RETENTION_MS
   let encrypted: string
   try { encrypted = await seal(env, raw, context(order, attempt)) }
   catch { throw new RechargeRetentionUnavailable() }
   return env.INTEREST_DB.prepare(`INSERT INTO recharge_saved_credentials(order_id,attempt_id,encrypted_request,saved_at,retain_until,credential_expires_at)
     SELECT order_id,id,?,?,?,? FROM recharge_redemptions WHERE id=? AND order_id=?
+      AND EXISTS(SELECT 1 FROM orders WHERE id=recharge_redemptions.order_id AND last_event_id=?)
     ON CONFLICT(order_id) DO UPDATE SET attempt_id=excluded.attempt_id,encrypted_request=excluded.encrypted_request,saved_at=excluded.saved_at,retain_until=excluded.retain_until,credential_expires_at=excluded.credential_expires_at`)
-    .bind(encrypted, savedAt, until, expires, attempt, order)
+    .bind(encrypted, savedAt, until, expires, attempt, order, event)
 }
 export async function purgeRetainedCredentials(env: Env) {
   await env.INTEREST_DB.prepare(`DELETE FROM recharge_saved_credentials WHERE (

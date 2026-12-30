@@ -2,10 +2,10 @@ import { Clock, ExternalLink, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { Button } from './ui/button'
 import '@/styles/live-checkout.css'
 
-type Props = { qr: string; image: string | null; imageError?: boolean; remaining: number; price: number; quantity: string }
+type Props = { qr: string; image: string | null; imageError?: boolean; remaining: number; price: number; quantity: string; pollStop?: boolean }
 
 // Shared by live checkout and the isolated recharge walkthrough.
-export function PaymentCard({ qr, image, imageError, remaining, price, quantity }: Props) {
+export function PaymentCard({ qr, image, imageError, remaining, price, quantity, pollStop }: Props) {
   return (<div className="live-pay-card">
           <div className="live-pay-header">
             <div className="live-pay-brand">
@@ -37,7 +37,9 @@ export function PaymentCard({ qr, image, imageError, remaining, price, quantity 
             </div>
           </div>
           <div className="live-pay-footer">
-            <span className="live-watch"><span aria-hidden="true" />付款后自动更新进度 · 支付后无需重复操作</span>
+            {pollStop
+              ? <span className="live-watch" role="status">自动查单已暂停。已付款请勿重复支付，稍后点击「刷新进度」核对结果。</span>
+              : <span className="live-watch"><span aria-hidden="true" />付款后自动更新进度 · 支付后无需重复操作</span>}
           </div>
         </div>)
 }

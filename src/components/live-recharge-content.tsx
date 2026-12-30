@@ -95,7 +95,7 @@ export function LiveRechargeProcessing({ message, progressStage, progressUpdated
   </div>
 }
 
-export function LiveRechargeSuccess({ credits = false, accountEmailMasked, finishedAt, onOrders, supportContacts, partnerName, platformWechat, supportsWarranty = true }: { credits?: boolean; accountEmailMasked?: string | null; finishedAt?: number | null; onOrders: () => void; supportContacts?: SupportContacts; partnerName?: string | null; platformWechat?: string; supportsWarranty?: boolean }) {
+export function LiveRechargeSuccess({ adjustment, credits = false, accountEmailMasked, finishedAt, onOrders, supportContacts, partnerName, platformWechat, supportsWarranty = true }: { adjustment?: string | null; credits?: boolean; accountEmailMasked?: string | null; finishedAt?: number | null; onOrders: () => void; supportContacts?: SupportContacts; partnerName?: string | null; platformWechat?: string; supportsWarranty?: boolean }) {
   const hasContacts = Boolean(partnerName && supportContacts && Object.values(supportContacts).some(value => value.trim()))
   const wechatTitle = useId()
   return <div className={`result-body${hasContacts ? ' live-success-with-contacts' : ''}`}>
@@ -106,6 +106,7 @@ export function LiveRechargeSuccess({ credits = false, accountEmailMasked, finis
       </div>
       <RechargeSuccessContacts contacts={supportContacts} name={partnerName} />
     </div>
+    {adjustment && <div className="result-receipt" role="status"><span>原路退回</span><span>{adjustment}</span></div>}
     {finishedAt && <div className="result-receipt"><span>完成时间</span><span>{new Date(finishedAt).toLocaleString('zh-CN')}</span></div>}
     {platformWechat && <section className="live-wechat-reminder" aria-labelledby={wechatTitle}>
       <h4 id={wechatTitle}><MessageCircle size={17} aria-hidden="true" />加客服微信，售后更省心</h4>

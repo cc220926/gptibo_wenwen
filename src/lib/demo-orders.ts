@@ -2,7 +2,7 @@ import { needsRechargeReview } from '../../shared/recharge-progress.ts'
 import { isXGiftPlan } from '../../shared/xgift-products.ts'
 import { CODEX_CREDITS } from '../../shared/codex-credits.ts'
 import { emailProduct } from '../../shared/email-products.ts'
-import { confirmedRefundLabel, type PlatformOrderStatus } from '../../shared/platform-order-status.ts'
+import { confirmedRefundLabel, isFullyRefunded, type PlatformOrderStatus } from '../../shared/platform-order-status.ts'
 
 export const PLANS = [
   ...Object.entries(CODEX_CREDITS).map(([id, pack]) => ({ id: id as keyof typeof CODEX_CREDITS, productId: 'codex-credits', name: `${pack.points} 点`, price: pack.priceCents / 100, renewalOnly: false, subtitle: '选择需要的点数', description: `${pack.points} 点 · 一次性点数包`, features: ['账号点数直充', '订单内查看进度', '付款后提交 Session'] })),
@@ -31,12 +31,25 @@ type RechargeLabel = {
   progressStage?: string | null
   canSubmit?: boolean
   confirmedRefundCents?: number
+  priceAdjustmentCents?: number
+  pollStop?: boolean
+}
+export function rechargePollingStopped(order: Pick<DemoOrder, 'status'> & { fulfillment?: RechargeLabel }) {
+  return order.fulfillment?.pollStop === true || ['failed', 'success', 'cancelled'].includes(order.status)
+}
+
+// The platform and fulfillment projections describe the same cumulative adjustment.
+export function confirmedPriceAdjustment(order: DemoOrder & { fulfillment?: RechargeLabel }) {
+  return Math.max(order.platformStatus?.priceAdjustmentCents ?? 0, order.fulfillment?.priceAdjustmentCents ?? 0)
 }
 export function confirmedOrderRefund(order: DemoOrder & { fulfillment?: RechargeLabel }) {
   return Math.max(order.refundedCents ?? 0, order.platformStatus?.refundedCents ?? 0, order.fulfillment?.confirmedRefundCents ?? 0)
 }
+export function fullyRefunded(order: DemoOrder & { fulfillment?: RechargeLabel }) {
+  return isFullyRefunded(confirmedOrderRefund(order), Math.round(order.price * 100), confirmedPriceAdjustment(order))
+}
 export function orderLabel(order: DemoOrder & { manualFulfillment?: boolean; serviceDelivery?: { kind: string; state?: string; provider?: string }; fulfillment?: RechargeLabel }): string {
-  const refundLabel = confirmedRefundLabel(confirmedOrderRefund(order), Math.round(order.price * 100))
+  const refundLabel = confirmedRefundLabel(confirmedOrderRefund(order), Math.round(order.price * 100), confirmedPriceAdjustment(order))
   if (refundLabel) return refundLabel
   if (order.refundHold) return '售后处理中'
   if (order.redemptionBlocked && order.status !== 'success') return '已禁止兑换'

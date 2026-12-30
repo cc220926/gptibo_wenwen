@@ -239,3 +239,13 @@ test('review is not a failure email and the later refund notice omits the origin
   assert.match(String(s.mails[0].body.subject), /退款已确认/)
   assert.doesNotMatch(s.mails[0].raw, /iOS|ios_subscription|PRIVATE|充值未完成|redemption-/i)
 })
+
+test('a supplier-funded adjustment still sends the recharge success email once, with no ordinary refund email', async t => {
+  const s = await setup(t)
+  s.order('upgrade','success','platform-fulfillment-completed')
+  s.db.prepare("UPDATE recharge_orders SET payment_status='partially_refunded',price_adjustment_cents=4500 WHERE order_id='upgrade'").run()
+  await sendDueOrderNotifications(s.env); await sendDueOrderNotifications(s.env)
+  assert.equal(s.mails.length,1)
+  assert.match(String(s.mails[0].body.subject),/充值已完成/)
+  assert.doesNotMatch(s.mails[0].raw,/退款已确认/)
+})
