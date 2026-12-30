@@ -1,6 +1,7 @@
 import { ApiError, body, json, type Env } from './platform.ts'
 import { type Order } from './order-state.ts'
 import { findPayment, refundThroughProvider } from './payments/service.ts'
+import { amountText } from './payments/types.ts'
 import { completeSentDelivery } from './email-delivery.ts'
 import { findRechargeOrder, platformOrderStatus, reconcilePlatformRefund, refundThroughRecharge, verifyExternalRechargeRefund, RechargeRefundRejected } from './recharge/service.ts'
 
@@ -121,7 +122,18 @@ export async function adminRefunds(request: Request, env: Env, url: URL) {
     if (!Number.isSafeInteger(amount) || amount < 1 || amount > row.requested_cents || amount > available) throw new ApiError('退款金额超出可退范围。')
     if (order.status !== 'success' && amount !== available) throw new ApiError('未交付或交付失败的订单请按剩余已付金额全额退款。')
     await db.batch([
-      db.prepare("UPDATE refund_cases SET status='approved',approved_cents=?,note=?,version=version+1,updated_at=?,last_event_id=? WHERE id=? AND status='pending' AND version=? AND EXISTS(SELECT 1 FROM orders WHERE id=order_id AND refund_hold=1 AND version=? AND price_cents-refunded_cents-COALESCE((SELECT price_adjustment_cents FROM recharge_orders WHERE order_id=orders.id),0)>=?)").bind(amount, note, now, eventId, row.id, row.version, order.version, amount),
+      // A receipt can arrive between the review screen and this transaction.
+      // Do not approve from an older total or while a check holds the order.
+      db.prepare(`UPDATE refund_cases SET status='approved',approved_cents=?,note=?,version=version+1,updated_at=?,last_event_id=?
+        WHERE id=? AND status='pending' AND version=? AND EXISTS(
+          SELECT 1 FROM orders o LEFT JOIN recharge_orders t ON t.order_id=o.id
+          WHERE o.id=refund_cases.order_id AND o.refund_hold=1 AND o.version=?
+            AND o.price_cents-o.refunded_cents-COALESCE(t.price_adjustment_cents,0)>=?
+            AND COALESCE(t.lease_until,0)<=?
+            AND (COALESCE(t.financial_hold,0)=0 OR (?=0 AND t.refunded_cents=o.refunded_cents+?))
+            AND NOT EXISTS(SELECT 1 FROM recharge_receipt_totals a
+              WHERE a.account=t.account AND a.remote_order_id=t.remote_id AND a.adjustments>t.price_adjustment_cents))`)
+        .bind(amount, note, now, eventId, row.id, row.version, order.version, amount, now, Number(submitPlatform), amount),
       event(env, eventId, row.id, 'admin', note),
     ])
   } else if (data.action === 'reject' && row.status === 'pending') {
@@ -142,7 +154,8 @@ export async function adminRefunds(request: Request, env: Env, url: URL) {
   } else throw new ApiError('当前状态不支持此操作。', 409)
   await checkWritten(env, eventId)
   if (submitPlatform) {
-    const approved = (await db.prepare('SELECT * FROM refund_cases WHERE id=?').bind(row.id).first<Case>())!
+    const approved = await db.prepare("SELECT * FROM refund_cases WHERE id=? AND status='approved' AND last_event_id=?").bind(row.id, eventId).first<Case>()
+    if (!approved) throw new ApiError('售后已更新，请刷新。', 409)
     try { await executeRefund(env, approved, order, note, 'admin') }
     catch (error) {
       const upstream = await db.prepare('SELECT remote_id,status FROM recharge_refunds WHERE case_id=?').bind(row.id).first<{ remote_id: string | null; status: string }>()
@@ -153,6 +166,27 @@ export async function adminRefunds(request: Request, env: Env, url: URL) {
   return json({ ok: true })
 }
 
+// A confirmed upgrade credit may arrive after approval. Reopen only an
+// oversized approval that never reached the dispatch journal. The original
+// application and its hold stay in place for an explicit review.
+async function reopenExcessApproval(env: Env, row: Case, order: Order) {
+  const db = env.INTEREST_DB, id = crypto.randomUUID(), now = Date.now()
+  const note = `平台已退差价，原核准金额 ¥${amountText(row.approved_cents!)} 超出剩余实付，尚未发起退款，已退回待审核。`
+  await db.batch([
+    db.prepare(`UPDATE refund_cases SET status='pending',approved_cents=NULL,note=?,version=version+1,updated_at=?,last_event_id=?
+      WHERE id=? AND status='approved' AND version=? AND approved_cents=?
+        AND NOT EXISTS(SELECT 1 FROM recharge_refunds WHERE case_id=refund_cases.id)
+        AND NOT EXISTS(SELECT 1 FROM payments WHERE order_id=refund_cases.order_id)
+        AND EXISTS(SELECT 1 FROM orders o JOIN recharge_orders t ON t.order_id=o.id
+          WHERE o.id=refund_cases.order_id AND o.version=? AND o.refund_hold=1 AND o.payment_status='paid'
+            AND t.collection_mode='platform_collect' AND t.verified_at IS NOT NULL AND t.lease_until<=?
+            AND t.price_adjustment_cents>0 AND o.price_cents-o.refunded_cents-t.price_adjustment_cents<refund_cases.approved_cents)`)
+      .bind(note, now, id, row.id, row.version, row.approved_cents, order.version, now),
+    event(env, id, row.id, 'system', note),
+  ])
+  if (await db.prepare('SELECT 1 FROM refund_events WHERE id=?').bind(id).first()) throw new ApiError(note, 409)
+}
+
 async function executeRefund(env: Env, row: Case, order: Order & { payout_id: string | null }, note: string, actor: string, manualReference?: unknown, reconcilePlatform = false) {
   const db = env.INTEREST_DB; const now = Date.now(); const eventId = crypto.randomUUID()
   const payout = order.payout_id ? await db.prepare('SELECT status FROM partner_payouts WHERE id=?').bind(order.payout_id).first<{ status: string }>() : null
@@ -160,6 +194,9 @@ async function executeRefund(env: Env, row: Case, order: Order & { payout_id: st
   let reference: string
   try { reference = reconcilePlatform ? await reconcilePlatformRefund(env, order, row.approved_cents!) : order.mode === 'demo' ? 'DEMO-' + row.id : await refundThroughRecharge(env, order, row.id, row.approved_cents!, actor === 'system') ?? await refundThroughProvider(env, order, row.id, row.approved_cents!) ?? text(manualReference, '实际退款流水号', 100) }
   catch (e) {
+    if (actor === 'admin' && order.mode === 'live' && !order.is_test && e instanceof ApiError && e.status === 409 && !(e instanceof RechargeRefundRejected)) {
+      await reopenExcessApproval(env, row, order)
+    }
     if (!(e instanceof RechargeRefundRejected)) throw e
     await db.batch([
       db.prepare("UPDATE refund_cases SET status='rejected',note=?,version=version+1,updated_at=?,last_event_id=? WHERE id=? AND status='approved' AND version=?").bind('平台已明确拒绝或取消本次退款：' + note, now, eventId, row.id, row.version),

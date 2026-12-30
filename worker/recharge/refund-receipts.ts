@@ -51,11 +51,11 @@ export async function verifiedRefund(env: Env, account: string, remoteId: string
 type Result = { status: 'pending' | 'stopped' | 'legacy'; next?: number }
   | { status: 'succeeded'; type: RefundType; amount: number; merchant: string | null }
 
-async function check(env: Env, row: Receipt): Promise<Result> {
+async function check(env: Env, row: Receipt, manual = false): Promise<Result> {
   const path = '/refunds/' + row.refund_id
   let refund: RemoteRefund
   try {
-    refund = await readResource<RemoteRefund>(env, path, row.next_check_at === 0 ? 'event' : 'auto')
+    refund = await readResource<RemoteRefund>(env, path, manual ? 'manual' : row.next_check_at === 0 ? 'event' : 'auto')
   } catch (error) {
     if (error instanceof RechargeError && (error.pollStop || !error.retryable)) return { status: 'stopped' }
     return { status: 'pending', next: error instanceof RechargeError ? error.retryAfter ?? 60 : 60 }
@@ -73,6 +73,28 @@ async function check(env: Env, row: Receipt): Promise<Result> {
   const merchant = typeof refund.merchant_refund_no === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(refund.merchant_refund_no)
     ? refund.merchant_refund_no : null
   return { status: 'succeeded', type: refund.type, amount, merchant }
+}
+
+// Only a manual admin check of this same order may revisit a stopped cash
+// receipt. The caller holds the order lease and rechecks its totals next.
+// Keep failures stopped and do not consume a newer notification.
+export async function recheckStoppedRefund(env: Env, account: string, remoteId: string, token: string) {
+  const db = env.INTEREST_DB
+  const row = await db.prepare(`SELECT r.*,o.price_cents FROM recharge_refund_receipts r
+    JOIN recharge_orders t ON t.account=r.account AND t.remote_id=r.remote_order_id
+    JOIN orders o ON o.id=t.order_id
+    WHERE r.account=? AND r.remote_order_id=? AND t.lease_token=? AND t.lease_until>?
+      AND r.status='stopped' AND r.type IN ('full','partial')
+      AND NOT EXISTS(SELECT 1 FROM recharge_api_reads a WHERE a.account=r.account
+        AND a.resource='/refunds/'||r.refund_id AND a.next_allowed_at>?)
+    ORDER BY r.received_at LIMIT 1`).bind(account, remoteId, token, Date.now(), Date.now()).first<Receipt>()
+  if (!row) return
+  const result = await check(env, row, true)
+  if (result.status !== 'succeeded') return
+  await db.prepare(`UPDATE recharge_refund_receipts SET status='succeeded',merchant_refund_no=?,amount_cents=?,verified_at=?
+    WHERE account=? AND refund_id=? AND event_id=? AND status='stopped'
+      AND EXISTS(SELECT 1 FROM recharge_orders WHERE account=? AND remote_id=? AND lease_token=? AND lease_until>?)`)
+    .bind(result.merchant, result.amount, Date.now(), account, row.refund_id, row.event_id, account, remoteId, token, Date.now()).run()
 }
 
 async function reconcileOne(env: Env, row: Receipt) {

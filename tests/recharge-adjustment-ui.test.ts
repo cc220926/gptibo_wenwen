@@ -85,10 +85,26 @@ test('order list and checkout render the confirmed adjustment once, with manual 
     assert.doesNotMatch(markup, /全额退款|部分退款|重新提交/)
   }
   assert.match(checkout, /充值已完成/)
-  const active = { ...order, status: 'processing', platformStatus: undefined, fulfillment: { rechargeStatus: 'running', pollStop: true } }
+  assert.doesNotMatch(checkout, /自动查单已暂停/)
+  const active = { ...order, status: 'processing', platformStatus: undefined, fulfillment: { rechargeStatus: 'running', pollStop: true, syncError: true } }
   const pending = renderToStaticMarkup(createElement(LiveCheckout, { order: active, open: true }))
-  assert.doesNotMatch(pending, /已退差价/)
-  assert.match(pending, /刷新进度/)
+  assert.doesNotMatch(pending, /已退差价|正在核对原任务/)
+  assert.match(pending, /自动查单已暂停/)
+  assert.match(pending, /刷新进度<\/button>/)
+  const paymentQr = 'https://qr.alipay.com/bax01234567890'
+  const payment = (pollStop?: boolean, qr?: string) => renderToStaticMarkup(createElement(LiveCheckout, {
+    order: { ...active, createdAt: Date.now(), status: 'pending', paymentStatus: 'unpaid', fulfillment: { pollStop, paymentQr: qr } }, open: true,
+  }))
+  const stoppedQr = payment(true, paymentQr)
+  assert.ok(stoppedQr.includes(`href="${paymentQr}"`))
+  for (const markup of [stoppedQr, payment(true)]) {
+    assert.match(markup, /自动查单已暂停/)
+    assert.match(markup, /请勿重复支付/)
+    assert.match(markup, /刷新进度<\/button>/)
+    assert.doesNotMatch(markup, /自动更新进度|准备好后自动显示|正在生成支付二维码/)
+  }
+  assert.match(payment(undefined, paymentQr), /付款后自动更新进度/)
+  assert.match(payment(false), /准备好后自动显示/)
   assert.match(renderToStaticMarkup(createElement(RechargeRecoveryPanel, { order: active })), /已停止自动查单/)
   const failed = { ...active, status: 'failed', platformStatus: { paymentStatus: 'paid', refundedCents: 0, financialHold: false, checkedAt: 123 } }
   for (const [manualCheckedAt, canSubmit, disabled] of [[null, true, true], [122, true, true], [123, false, true], [123, true, false]] as const) {

@@ -353,7 +353,8 @@ async function admin(request: Request, env: Env, url: URL): Promise<Response> {
     }
     if (orderMatch[2] === '/platform-status' && method === 'POST') {
       const data = await body(request)
-      const next = await queryPlatformOrder(env, o, data.automatic === true)
+      const automatic = url.searchParams.get('automatic') === '1' || data.automatic === true
+      const next = await queryPlatformOrder(env, o, automatic)
       const platformStatus = await platformOrderStatus(env, next)
       await db.prepare('INSERT INTO admin_audit(id,action,target_id,note,created_at) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(), 'platform-order-query', o.id, `${env.ADMIN_USERNAME}: ${platformStatus?.paymentStatus}; refunded=${platformStatus?.refundedCents}; fulfillment=${next.status}`, Date.now()).run()
       return json({ platformStatus })

@@ -1950,6 +1950,15 @@ test('signed checkout exposes only a verified QR and revocation clears it withou
   assert.equal(current.fulfillment.paymentQr, 'https://qr.alipay.com/bax01234567890')
   assert.equal(current.fulfillment.paymentUrl, null); assert.equal(current.paymentStatus, 'unpaid')
   assert.doesNotMatch(JSON.stringify(current), /ord_test|recharge\.example|110\.00/)
+  let now = Date.now(); t.mock.method(Date, 'now', () => now)
+  s.override(path => path.endsWith('/payment-code') ? Response.json({ error: { code: 'api_poll_too_frequent', retryable: false, poll_stop: true } }, { status: 429 }) : undefined)
+  await s.query(order.id, buyer)
+  assert.equal(s.db.prepare('SELECT payment_qr FROM recharge_orders').get()!.payment_qr, current.fulfillment.paymentQr)
+  const before = s.calls.length
+  const poll = () => s.call('/api/orders/' + order.id + '/fulfillment', { action: 'poll' }, buyer)
+  await poll(); now += 301000; await poll()
+  assert.deepEqual(s.calls.slice(before).map(c => c.path), ['/v1/orders/ord_test','/v1/orders/ord_test'])
+  assert.equal(s.db.prepare('SELECT payment_qr FROM recharge_orders').get()!.payment_qr, current.fulfillment.paymentQr)
   s.override(path => path.endsWith('/payment-code') ? Response.json({ error: { code: 'direct_payment_code_disabled', retryable: false } }, { status: 403 }) : undefined)
   assert.equal((await s.query(order.id, buyer)).status, 503)
   assert.equal(s.db.prepare('SELECT payment_qr FROM recharge_orders').get()!.payment_qr, null)
@@ -3196,4 +3205,505 @@ test('a full return after an upgrade credits only the remaining ordinary amount 
   const path='/api/orders/'+order.id+'/refunds'
   assert.equal((await (await s.call(path,undefined,buyer)).json()).refundableCents,0)
   assert.equal((await s.call(path,{key:crypto.randomUUID(),reason:'重复申请',version:result.version},buyer)).status,409)
+})
+
+test('transfer revalidation rejects a higher ordinary refund paired with a missing or stale adjustment', async t => {
+  const s = setup(t), partner = s.partner(), buyer = await s.buyer(), order = await partnerOrder(s, buyer), admin = await s.login()
+  const adjusted = { ...s.remoteOrder(), payment_status: 'partially_refunded', price_adjustment_amount: '45.00' }
+  const snapshot = (patch: Record<string, unknown>) => s.override(path => path === '/v1/orders/ord_test'
+    ? Response.json({ data: { ...adjusted, ...patch } }) : undefined)
+  snapshot({})
+  assert.equal((await s.call('/api/partner/payouts', { key: crypto.randomUUID(), recipient: 'LOCAL ONLY' }, partner)).status, 201)
+  const payout = s.db.prepare('SELECT * FROM partner_payouts').get()!, path = '/api/admin/partner-payouts/' + payout.id
+  assert.equal((await s.call(path, { action: 'approve', version: 0, note: '审核' }, admin)).status, 200)
+  const start = () => s.call(path, { action: 'start-transfer', version: 1, note: '转账前核对原单' }, admin)
+  for (const price_adjustment_amount of [undefined, '30.00']) {
+    snapshot({ price_adjustment_amount, refunded_amount: '10.00', merchant_margin: '39.00' })
+    assert.equal((await start()).status, 409)
+    assert.equal(s.db.prepare('SELECT transfer_state FROM partner_payouts').get()!.transfer_state, 'idle')
+    const row = s.db.prepare('SELECT * FROM recharge_orders WHERE order_id=?').get(order.id)!
+    assert.equal(row.price_adjustment_cents, 4500)
+    assert.equal(row.refunded_cents, 0)
+    assert.equal(row.financial_hold, 1)
+  }
+  snapshot({ refunded_amount: '10.00', merchant_margin: '39.00' })
+  assert.equal((await start()).status, 409)
+  assert.equal(s.db.prepare('SELECT refunded_cents FROM recharge_orders').get()!.refunded_cents, 1000)
+  assert.equal(s.db.prepare('SELECT transfer_state FROM partner_payouts').get()!.transfer_state, 'idle')
+})
+
+test('retry with saved credentials waits for both resources without sliding the other deadline', async t => {
+  const s = await retainedSetup(t)
+  let now = Date.now(); t.mock.method(Date, 'now', () => now)
+  s.setTask('failed', true)
+  s.override(path => {
+    if (path === '/v1/orders/ord_test') return Response.json({ data: s.remoteOrder(), meta: { poll_after: 5 } })
+    if (path === '/v1/redemptions/ful_test') return Response.json({ data: { ...s.redemption(), failure_code: 'account_has_subscription' }, meta: { poll_stop: true, poll_after: 300 } })
+  })
+  assert.equal((await (await s.query(s.order.id, s.buyer)).json()).order.fulfillment.savedCredential.canReuse, true)
+  const before = s.calls.length
+  now += 10000
+  assert.equal((await s.reuse()).status, 503)
+  assert.equal(s.calls.length, before)
+  now += 291000
+  assert.equal((await s.reuse()).status, 200)
+  assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 2)
+  assert.equal(s.calls.filter(c => c.path === '/v1/orders').length, 1)
+})
+
+async function signedStatusNotice(s: ReturnType<typeof setup>, event: 'order.paid' | 'fulfillment.succeeded', eventId: string) {
+  const timestamp = String(Math.floor(Date.now() / 1000))
+  const data = event === 'order.paid'
+    ? { event, order_id: 'ord_test', payment_status: 'paid' }
+    : { event, order_id: 'ord_test', redemption_id: 'ful_test', attempt_no: 1, status: 'succeeded' }
+  const raw = JSON.stringify({ event_id: eventId, event, data })
+  const response = await worker.fetch(new Request('https://shop.example.invalid/api/recharge/webhook', {
+    method: 'POST', body: raw, headers: {
+      'Content-Type': 'application/json', 'X-Quefa-Event': event, 'X-Quefa-Event-Id': eventId,
+      'X-Quefa-Delivery': 'dlv_' + eventId, 'X-Quefa-Timestamp': timestamp,
+      'X-Quefa-Signature': 't=' + timestamp + ',v1=' + mac(timestamp + '.' + raw, webhookSecret),
+    },
+  }), s.env)
+  assert.equal(response.status, 200)
+}
+
+test('a newer signed completion followed by a 429 stop cannot authorize a second recharge on stale failure data', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  let now = Date.now(); t.mock.method(Date, 'now', () => now)
+  const poll = () => s.call('/api/orders/' + order.id + '/fulfillment', { action: 'poll' }, buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
+  await s.submit(order.id, buyer); s.setTask('failed', true)
+  assert.equal((await (await poll()).json()).order.fulfillment.canSubmit, true)
+  await signedStatusNotice(s, 'fulfillment.succeeded', 'completion_before_stop')
+  s.override(path => path === '/v1/orders/ord_test' || path === '/v1/redemptions/ful_test'
+    ? Response.json({ error: { code: 'api_poll_too_frequent', retryable: false, poll_stop: true, poll_after: 300 } }, { status: 429 })
+    : undefined)
+  const result = await poll()
+  assert.equal(result.status, 200)
+  const current = (await result.json()).order
+  assert.notEqual(current.status, 'success', 'a notification alone is not a verified completion')
+  const before = s.calls.length
+  now += 301000
+  await reconcileRecharge(s.env)
+  assert.equal(s.calls.length, before)
+  const retry = await s.submit(order.id, buyer)
+  assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
+  assert.notEqual(retry.status, 200)
+  assert.equal(current.fulfillment.canSubmit, false)
+  // An explicit refresh may still recover the original successful task.
+  s.setTask('succeeded')
+  s.override(path => path === '/v1/redemptions/ful_test'
+    ? Response.json({ data: { ...s.redemption(), progress_version: 2 } }) : undefined)
+  assert.equal((await (await s.query(order.id, buyer)).json()).order.status, 'success')
+})
+
+for (const [name, correction] of [
+  ['newer remote attempt', { latest_redemption_id: 'ful_new', latest_attempt_no: 2 }],
+  ['refunded order', { fulfillment_resolution: 'refunded', payment_status: 'refunded' }],
+] as const) {
+  test('historical retry flags cannot override a ' + name + ' reported on a stopped task', async t => {
+    const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+    await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
+    await s.submit(order.id, buyer); s.setTask('failed', true)
+    s.override(path => {
+      if (path === '/v1/orders/ord_test') return Response.json({ error: { poll_stop: true, retryable: false, poll_after: 300 } }, { status: 429 })
+      if (path === '/v1/redemptions/ful_test') return Response.json({ data: { ...s.redemption(), ...correction, poll_stop: true } })
+      if (path === '/v1/redemptions/ful_new') return Response.json({ data: { ...s.redemption(), redemption_id: 'ful_new', attempt_no: 2, status: 'running', retry_allowed: false, next_action: 'wait' } })
+    })
+    await s.call('/api/orders/' + order.id + '/fulfillment', { action: 'poll' }, buyer)
+    const current = (await (await s.call('/api/orders/' + order.id, undefined, buyer)).json()).order
+    const retry = await s.submit(order.id, buyer)
+    assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
+    assert.notEqual(retry.status, 200)
+    assert.equal(current.fulfillment.canSubmit, false)
+    assert.equal((await getOrder(s.env, order.id)).refunded_cents, 0, 'a task alone cannot book a refund')
+  })
+}
+
+for (const automatic of [true, false]) {
+  test('admin ' + (automatic ? 'automatic' : 'manual') + ' payment check consumes the old wake-up once on poll_stop', async t => {
+    const s = setup(t), buyer = await s.buyer(), admin = await s.login(), order = await s.create(buyer)
+    let now = Date.now(); t.mock.method(Date, 'now', () => now)
+    await s.query(order.id, buyer)
+    s.setPayment('paid')
+    await signedStatusNotice(s, 'order.paid', 'paid_before_admin')
+    s.override(path => path === '/v1/orders/ord_test'
+      ? Response.json({ data: s.remoteOrder(), meta: { poll_stop: true, poll_after: 300 } }) : undefined)
+    const before = s.calls.length
+    const result = await s.call('/api/admin/orders/' + order.id + '/platform-status' + (automatic ? '?automatic=1' : ''), {}, admin)
+    assert.equal(result.status, 200)
+    assert.equal((await getOrder(s.env, order.id)).payment_status, 'paid')
+    now += 301000
+    await reconcileRecharge(s.env, true); await reconcileRecharge(s.env)
+    assert.deepEqual(s.calls.slice(before).map(c => c.path), ['/v1/orders/ord_test'])
+    await signedStatusNotice(s, 'order.paid', 'distinct_later_notice')
+    await reconcileRecharge(s.env, true)
+    assert.deepEqual(s.calls.slice(before).map(c => c.path), ['/v1/orders/ord_test', '/v1/orders/ord_test'])
+    assert.equal((await s.submit(order.id, buyer)).status, 200)
+  })
+}
+
+test('a pending full refund notice blocks another attempt while the order endpoint still says paid', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
+  await s.submit(order.id, buyer); s.setTask('failed', true)
+  assert.equal((await (await s.query(order.id, buyer)).json()).order.fulfillment.canSubmit, true)
+  const hint = { refund_id: 'rf_holds_retry', type: 'full', payment_status: 'refunded' }
+  assert.equal((await s.notice('full_before_retry', hint)).status, 200)
+  const current = (await (await s.query(order.id, buyer)).json()).order
+  const retry = await s.submit(order.id, buyer)
+  assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
+  assert.notEqual(retry.status, 200)
+  assert.equal(current.fulfillment.canSubmit, false)
+  assert.equal((await getOrder(s.env, order.id)).refunded_cents, 0)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM refund_cases').get()!.n, 0)
+})
+
+test('unverified ordinary refund receipt blocks a payout even after a stale paid order refresh', async t => {
+  const s = setup(t), partner = s.partner(), buyer = await s.buyer(), order = await partnerOrder(s, buyer)
+  const hint = { refund_id: 'rf_holds_payout', type: 'partial', payment_status: 'partially_refunded' }
+  assert.equal((await s.notice('partial_before_payout', hint)).status, 200)
+  await s.query(order.id, buyer)
+  const result = await s.call('/api/partner/payouts', { key: crypto.randomUUID(), recipient: 'LOCAL ONLY' }, partner)
+  assert.notEqual(result.status, 201)
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM partner_payouts').get()!.n, 0)
+  assert.equal((await getOrder(s.env, order.id)).refunded_cents, 0)
+  assert.equal((await (await s.call('/api/partner/dashboard', undefined, partner)).json()).stats.available, 0)
+})
+
+test('unverified ordinary refund receipt blocks a transfer claim on a previously approved payout', async t => {
+  const s = setup(t), partner = s.partner(), buyer = await s.buyer(), admin = await s.login()
+  await partnerOrder(s, buyer)
+  assert.equal((await s.call('/api/partner/payouts', { key: crypto.randomUUID(), recipient: 'LOCAL ONLY' }, partner)).status, 201)
+  const path = '/api/admin/partner-payouts/' + s.db.prepare('SELECT id FROM partner_payouts').get()!.id
+  assert.equal((await s.call(path, { action: 'approve', version: 0, note: '审核' }, admin)).status, 200)
+  const hint = { refund_id: 'rf_holds_transfer', type: 'partial', payment_status: 'partially_refunded' }
+  assert.equal((await s.notice('partial_before_transfer', hint)).status, 200)
+  const result = await s.call(path, { action: 'start-transfer', version: 1, note: '本地领取' }, admin)
+  assert.notEqual(result.status, 200)
+  assert.notEqual(s.db.prepare('SELECT transfer_state FROM partner_payouts').get()!.transfer_state, 'transferring')
+})
+
+test('ten pending events inside their cooldown do not starve another payment confirmation', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  let now = Date.now(); t.mock.method(Date, 'now', () => now)
+  const orders = []
+  for (let i = 0; i <= 10; i++) {
+    const order = await s.create(buyer)
+    orders.push(order)
+    s.db.prepare('UPDATE recharge_orders SET notify_version=1,remote_id=?,updated_at=0 WHERE order_id=?')
+      .run('ord_' + i, order.id)
+    if (i < 10) s.db.prepare('INSERT INTO recharge_api_reads(account,resource,next_allowed_at,poll_stop) SELECT account,?,?,1 FROM recharge_orders WHERE order_id=?')
+      .run('/orders/ord_' + i, now + 3600000, order.id)
+  }
+  s.override(path => path === '/v1/orders/ord_10' ? Response.json({ data: {
+    ...s.remoteOrder(), merchant_order_no: orders[10].id, order_id: 'ord_10', payment_status: 'paid',
+  } }) : undefined)
+  const before = s.calls.length
+  for (let i = 0; i < 3; i++) { now += 60000; await reconcileRecharge(s.env, true) }
+  assert.equal((await getOrder(s.env, orders[10].id)).payment_status, 'paid')
+  assert.deepEqual(s.calls.slice(before).map(c => c.path), ['/v1/orders/ord_10'])
+  assert.equal(s.db.prepare('SELECT count(*) n FROM recharge_orders WHERE notify_version>checked_notify_version').get()!.n, 10)
+})
+
+test('a 429 stop during creation prevents automatic replays when the remote order ID is still unknown', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  let now = Date.now(); t.mock.method(Date, 'now', () => now)
+  s.override(path => path === '/v1/orders'
+    ? Response.json({ error: { code: 'rate_limited', retryable: false, poll_stop: true, retry_after: 300 } }, { status: 429 })
+    : undefined)
+  const poll = () => s.call('/api/orders/' + order.id + '/fulfillment', { action: 'poll' }, buyer)
+  await poll()
+  now += 5000
+  await poll(); await s.call('/api/orders', undefined, buyer)
+  now += 301000
+  await reconcileRecharge(s.env); await poll()
+  assert.equal(s.calls.filter(c => c.path === '/v1/orders').length, 1)
+  assert.equal((await getOrder(s.env, order.id)).payment_status, 'unpaid')
+  assert.equal(s.calls.some(c => c.path === '/v1/redemptions'), false)
+})
+
+test('a typed refund arriving after validation but before dispatch prevents an in-flight retry', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
+  await s.submit(order.id, buyer); s.setTask('failed', true)
+  assert.equal((await (await s.query(order.id, buyer)).json()).order.fulfillment.canSubmit, true)
+  const batch = s.env.INTEREST_DB.batch.bind(s.env.INTEREST_DB)
+  let inject = true
+  s.env.INTEREST_DB.batch = async statements => {
+    if (inject) {
+      inject = false
+      const hint = { refund_id: 'rf_before_dispatch', type: 'full', payment_status: 'refunded' }
+      assert.equal((await s.notice('full_during_retry', hint)).status, 200)
+    }
+    return batch(statements)
+  }
+  const result = await s.submit(order.id, buyer)
+  assert.equal(s.db.prepare('SELECT financial_hold FROM recharge_orders').get()!.financial_hold, 1)
+  assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
+  assert.notEqual(result.status, 200)
+  assert.equal((await getOrder(s.env, order.id)).refunded_cents, 0)
+})
+
+test('known application and receipt IDs jointly bound ordinary refunds without double counting', async t => {
+  const s = setup(t), agent = s.partner(), buyer = await s.buyer(), order = await partnerOrder(s, buyer), admin = await s.login()
+  const id = await approveRefund(s, order.id, buyer, admin, 1000)
+  await s.call('/api/admin/refunds/'+id, { action:'execute-refund', version:1, note:'退十元' }, admin)
+  s.setRefund('succeeded'); s.setPayment('partially_refunded')
+  assert.equal((await reconcileRechargeRefunds(s.env)).completed, 1)
+  const ordinary = () => s.db.prepare('SELECT ordinary FROM recharge_receipt_totals').get()!.ordinary
+  const held = () => s.db.prepare('SELECT financial_hold FROM recharge_orders').get()!.financial_hold
+  assert.equal(ordinary(), 1000); assert.equal(held(), 0)
+  assert.equal((await s.call('/api/partner/payouts', { key:crypto.randomUUID(), recipient:'LOCAL ONLY' }, agent)).status, 201)
+  const path = '/api/admin/partner-payouts/' + s.db.prepare('SELECT id FROM partner_payouts').get()!.id
+  assert.equal((await s.call(path, { action:'approve', version:0, note:'审核' }, admin)).status, 200)
+  s.override(p => {
+    if (!p.startsWith('/v1/refunds/')) return
+    const own = p.endsWith('/rf_test')
+    return Response.json({ data:{ refund_id:own?'rf_test':'rf_other', order_id:'ord_test', merchant_refund_no:own?id:'external',
+      amount:own?'10.00':'5.00', status:'succeeded', type:'partial' } })
+  })
+  await s.notice('new_refund', { refund_id:'rf_other', type:'partial' })
+  await reconcileRecharge(s.env,true)
+  assert.equal(ordinary(), 1500); assert.equal(held(), 1)
+  assert.equal((await s.call(path, { action:'start-transfer', version:1, note:'转账前核对' }, admin)).status, 409)
+  await s.notice('earlier_refund', { refund_id:'rf_test', type:'partial' })
+  await reconcileRecharge(s.env,true)
+  assert.equal(ordinary(), 1500)
+  assert.equal((await getOrder(s.env, order.id)).refunded_cents, 1000)
+})
+
+test('a stopped ordinary receipt freezes funds until full return on the original order is accounted', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  await s.query(order.id,buyer); s.setPayment('paid'); await s.query(order.id,buyer)
+  const hint = { refund_id:'rf_stopped', type:'full', payment_status:'refunded' }
+  const held = () => s.db.prepare('SELECT financial_hold FROM recharge_orders').get()!.financial_hold
+  await s.notice('evt_full_stop',hint)
+  assert.equal(held(),1)
+  s.override(p => p === '/v1/refunds/rf_stopped'
+    ? Response.json({ error:{ poll_stop:true, retryable:false } },{ status:429 })
+    : p === '/v1/orders/ord_test' ? Response.json({ data:{...s.remoteOrder(), payment_status:'refunded', refunded_amount:'139.00', merchant_margin:'-110.00'} }) : undefined)
+  await reconcileRecharge(s.env,true)
+  assert.equal(s.db.prepare('SELECT status FROM recharge_refund_receipts').get()!.status,'stopped')
+  assert.equal(held(),1)
+  assert.equal((await reconcileExternalRechargeRefunds(s.env)).completed,1)
+  assert.equal((await getOrder(s.env,order.id)).refunded_cents,13900)
+  await s.notice('evt_repeat_full_stop',hint)
+  assert.equal(held(),0)
+  assert.equal(s.calls.filter(c => c.path === '/v1/refunds/rf_stopped').length,1)
+})
+
+test('an adjustment receipt ahead of its order keeps an oversized approval pending and auditable', async t => {
+  const s = setup(t), buyer = await s.buyer(), admin = await s.login(), order = await s.create(buyer)
+  await s.query(order.id,buyer); s.setPayment('paid'); await s.query(order.id,buyer)
+  const current = await getOrder(s.env,order.id)
+  await s.call('/api/orders/'+order.id+'/refunds', { key:crypto.randomUUID(), version:current.version, reason:'申请售后' }, buyer)
+  const path = '/api/admin/refunds/' + s.db.prepare('SELECT id FROM refund_cases').get()!.id
+  const hint = { refund_id:'rf_credit', type:'price_adjustment' }
+  s.override(p => p === '/v1/refunds/rf_credit' ? Response.json({ data:{ ...hint, order_id:'ord_test', status:'succeeded', amount:'45.00' } }) : undefined)
+  await s.notice('evt_approval',hint); await reconcileRecharge(s.env,true)
+  assert.equal((await s.call(path, { action:'approve-submit-platform', version:0, amountCents:13900, note:'原金额' }, admin)).status,409)
+  assert.equal(s.db.prepare('SELECT status FROM refund_cases').get()!.status,'pending')
+  assert.equal(s.db.prepare("SELECT COUNT(*) n FROM refund_events WHERE status='approved'").get()!.n,0)
+  assert.equal(s.calls.some(c => c.path.endsWith('/refunds')),false)
+  s.override(p => p === '/v1/orders/ord_test' ? Response.json({ data:{...s.remoteOrder(), payment_status:'partially_refunded', price_adjustment_amount:'45.00'} }) : undefined)
+  await s.query(order.id,buyer)
+  assert.equal((await s.call(path, { action:'approve', version:0, amountCents:9400, note:'按剩余实付审批' }, admin)).status,200)
+})
+
+test('only an undispatched excess approval returns to review after a late adjustment', async t => {
+  const s = setup(t), buyer = await s.buyer(), admin = await s.login(), order = await s.create(buyer)
+  await s.query(order.id,buyer); s.setPayment('paid'); await s.query(order.id,buyer)
+  const id = await approveRefund(s,order.id,buyer,admin,13900)
+  const path = '/api/admin/refunds/' + id
+  let amount = '45.00'
+  s.override(p => p === '/v1/orders/ord_test' ? Response.json({ data:{...s.remoteOrder(), payment_status:'partially_refunded', price_adjustment_amount:amount} }) : undefined)
+  await s.query(order.id,buyer)
+  const execute = (version: number) => s.call(path, { action:'execute-refund', version, note:'核对退款' }, admin)
+  assert.equal((await execute(1)).status,409)
+  const reopened = s.db.prepare('SELECT * FROM refund_cases').get()!
+  assert.equal(reopened.status,'pending'); assert.equal(reopened.approved_cents,null); assert.equal(reopened.version,2)
+  assert.equal((await getOrder(s.env,order.id)).refund_hold,1)
+  assert.match(String(s.db.prepare("SELECT note FROM refund_events WHERE status='pending' AND actor='system'").get()!.note),/139\.00/)
+  assert.equal((await execute(1)).status,409)
+  assert.equal(s.calls.some(c => c.path.endsWith('/refunds')),false)
+  assert.equal((await s.call(path, { action:'approve', version:2, amountCents:9400, note:'重审' }, admin)).status,200)
+  await execute(3)
+  assert.equal(JSON.parse(s.calls.find(c => c.path.endsWith('/refunds'))!.body).amount,'94.00')
+  amount = '46.00'; await s.query(order.id,buyer); await execute(3)
+  assert.equal(s.db.prepare('SELECT status FROM refund_cases').get()!.status,'approved')
+  assert.equal(s.calls.filter(c => c.path.endsWith('/refunds')).length,1)
+})
+
+test('0079 upgrade freezes a missing second ordinary refund without double counting known application IDs', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    const dir = new URL('../migrations/', import.meta.url)
+    for (const file of readdirSync(dir).filter(f => f.endsWith('.sql') && f<'0079_').sort()) db.exec(readFileSync(new URL(file,dir),'utf8'))
+    db.exec(`INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,status,mode,payment_status,created_at,updated_at,last_event_id,refunded_cents)
+      VALUES ('legacy','owner','key','plus','Plus',13900,'success','live','paid',1,1,'event',1000);
+      INSERT INTO recharge_orders(order_id,account,product_code,collection_mode,create_body,remote_id,updated_at,refunded_cents,merchant_margin_cents,financial_hold)
+      VALUES ('legacy','account','plus','platform_collect','{}','ord_old',1,1000,1900,0);
+      INSERT INTO refund_cases(id,order_id,request_key,reason,status,requested_cents,approved_cents,created_at,updated_at,last_event_id)
+      VALUES ('case','legacy','request','test','refunded',1000,1000,1,1,'audit');
+      INSERT INTO recharge_refunds(case_id,order_id,create_body,remote_id,status) VALUES ('case','legacy','{}','original','succeeded');
+      INSERT INTO recharge_webhooks VALUES ('account','evt1','refund.succeeded','hash',1),('account','evt2','refund.succeeded','hash',1);
+      INSERT INTO recharge_refund_receipts(account,remote_order_id,refund_id,event_id,type,status,received_at,verified_at,amount_cents)
+        VALUES ('account','ord_old','different','evt1','partial','succeeded',1,1,500);`)
+    db.exec(readFileSync(new URL('0079_recharge_refund_evidence.sql',dir),'utf8'))
+    const held = () => db.prepare('SELECT financial_hold FROM recharge_orders').get()!.financial_hold
+    assert.equal(held(),1)
+    db.exec(`UPDATE recharge_orders SET refunded_cents=1500,financial_hold=0;
+      INSERT INTO recharge_refund_receipts(account,remote_order_id,refund_id,event_id,type,received_at)
+      VALUES ('account','ord_old','original','evt2','partial',2);`)
+    assert.equal(held(),0)
+    assert.equal(db.prepare('SELECT ordinary FROM recharge_receipt_totals').get()!.ordinary,1500)
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[])
+  } finally { db.close() }
+})
+
+
+for (const cooling of ['order', 'task']) {
+  test('a pending ' + cooling + ' check cannot starve the other resource in a full Cron sweep', async t => {
+    const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+    let now = Date.now(); t.mock.method(Date, 'now', () => now)
+    await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
+    await s.submit(order.id, buyer); s.setTask('running')
+    const orderPath = '/v1/orders/ord_test', taskPath = '/v1/redemptions/ful_test'
+    const cooled = cooling === 'order' ? orderPath : taskPath
+    const available = cooling === 'order' ? taskPath : orderPath
+    s.override(path => path === cooled ? Response.json({
+      data: cooling === 'order' ? s.remoteOrder() : s.redemption(), meta: { poll_after: 3600 },
+    }) : undefined)
+    await s.query(order.id, buyer)
+    // The notification arrives before the read models reflect completion.
+    await signedStatusNotice(s, 'fulfillment.succeeded', 'partial_wakeup')
+    now += 10000
+    const before = s.calls.length
+    await reconcileRecharge(s.env, true)
+    assert.deepEqual(s.calls.slice(before).map(c => c.path), [available])
+    s.setTask('succeeded')
+    s.override(path => path === orderPath
+      ? Response.json({ data: { ...s.remoteOrder(), fulfillment_status: 'succeeded' } }) : undefined)
+    now += 301000
+    await reconcileRecharge(s.env)
+    assert.deepEqual(s.calls.slice(before).map(c => c.path), [available, available])
+    assert.equal((await getOrder(s.env, order.id)).status, 'success')
+    assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
+  })
+}
+
+test('an admin check receiving a fresh 429 stop spends the pending order notification once', async t => {
+  const s = setup(t), buyer = await s.buyer(), admin = await s.login(), order = await s.create(buyer)
+  let now = Date.now(); t.mock.method(Date, 'now', () => now)
+  await s.query(order.id, buyer)
+  await signedStatusNotice(s, 'order.paid', 'before_admin_429')
+  const before = s.calls.length
+  s.override(path => path === '/v1/orders/ord_test'
+    ? Response.json({ error: { code: 'rate_limited', poll_stop: true, retry_after: 300 } }, { status: 429 })
+    : undefined)
+  await s.call('/api/admin/orders/' + order.id + '/platform-status', { automatic: true }, admin)
+  now += 301000
+  await reconcileRecharge(s.env, true); await reconcileRecharge(s.env)
+  assert.deepEqual(s.calls.slice(before).map(c => c.path), ['/v1/orders/ord_test'])
+  assert.equal((await getOrder(s.env, order.id)).payment_status, 'unpaid')
+  s.override(undefined); s.setPayment('paid')
+  await signedStatusNotice(s, 'order.paid', 'after_admin_429')
+  await reconcileRecharge(s.env, true)
+  assert.equal((await getOrder(s.env, order.id)).payment_status, 'paid')
+})
+
+test('a stale stopped task cannot renew the previous retry grant after a newer completion event', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
+  await s.submit(order.id, buyer); s.setTask('failed', true)
+  const poll = () => s.call('/api/orders/' + order.id + '/fulfillment', { action: 'poll' }, buyer)
+  s.override(path => path === '/v1/redemptions/ful_test'
+    ? Response.json({ data: { ...s.redemption(), progress_version: 3 } }) : undefined)
+  assert.equal((await (await poll()).json()).order.fulfillment.canSubmit, true)
+  await signedStatusNotice(s, 'fulfillment.succeeded', 'completion_before_stale')
+  s.override(path => path === '/v1/redemptions/ful_test' ? Response.json({
+    data: { ...s.redemption(), latest_redemption_id: 'ful_new', latest_attempt_no: 2, progress_version: 2 },
+    meta: { poll_stop: true, poll_after: 300 },
+  }) : undefined)
+  await poll()
+  const current = (await (await s.call('/api/orders/' + order.id, undefined, buyer)).json()).order
+  const retry = await s.submit(order.id, buyer)
+  assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
+  assert.notEqual(retry.status, 200)
+  assert.equal(current.fulfillment.canSubmit, false)
+  assert.equal(s.db.prepare('SELECT progress_version FROM recharge_redemptions').get()!.progress_version, 3)
+})
+
+test('late payment notice between saving an attempt and dispatch cannot strand a never-sent credential as unknown', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
+  const batch = s.env.INTEREST_DB.batch.bind(s.env.INTEREST_DB)
+  let inserted = false
+  s.env.INTEREST_DB.batch = async statements => {
+    const result = await batch(statements)
+    if (!inserted && s.db.prepare('SELECT 1 FROM recharge_redemptions').get()) {
+      inserted = true
+      await signedStatusNotice(s, 'order.paid', 'notice_before_dispatch')
+    }
+    return result
+  }
+  const first = await s.submit(order.id, buyer)
+  assert.equal(inserted, true)
+  assert.equal(first.status, 200)
+  assert.equal((await s.query(order.id, buyer)).status, 200)
+  assert.equal(s.db.prepare('SELECT status FROM recharge_redemptions').get()!.status, 'queued')
+  assert.equal((await s.submit(order.id, buyer)).status, 409)
+  assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
+})
+
+test('a refund hold between registration and dispatch closes only a provably unsent attempt', async t => {
+  const s = setup(t), buyer = await s.buyer(), order = await s.create(buyer)
+  await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
+  const batch = s.env.INTEREST_DB.batch.bind(s.env.INTEREST_DB)
+  let inserted = false
+  s.env.INTEREST_DB.batch = async statements => {
+    const result = await batch(statements)
+    if (!inserted && s.db.prepare('SELECT 1 FROM recharge_redemptions').get()) {
+      inserted = true
+      await s.notice('before_first_dispatch', { refund_id: 'rf_before_first_dispatch', type: 'full' })
+    }
+    return result
+  }
+  assert.equal((await s.submit(order.id, buyer)).status, 409)
+  assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 0)
+  assert.equal(s.db.prepare('SELECT status FROM recharge_redemptions').get()!.status, 'rejected')
+  assert.equal((await (await s.query(order.id, buyer)).json()).order.fulfillment.canSubmit, false)
+})
+
+test('an operator can resolve a stopped partial receipt without restarting its timer or issuing money', async t => {
+  const s = setup(t), agent = s.partner(), buyer = await s.buyer(), order = await partnerOrder(s, buyer), admin = await s.login()
+  let now = Date.now(); t.mock.method(Date, 'now', () => now)
+  const hint = { refund_id: 'rf_stopped_partial', type: 'partial' }
+  const path = '/api/admin/orders/' + order.id + '/platform-status'
+  const held = () => s.db.prepare('SELECT financial_hold FROM recharge_orders').get()!.financial_hold
+  const reads = () => s.calls.filter(c => c.path === '/v1/refunds/rf_stopped_partial').length
+  let limited = true
+  s.override(p => {
+    if (p === '/v1/refunds/rf_stopped_partial') return limited
+      ? Response.json({ error: { poll_stop: true, retry_after: 300 } }, { status: 429 })
+      : Response.json({ data: { ...hint, order_id: 'ord_test', amount: '10.00', status: 'succeeded' } })
+    if (p === '/v1/orders/ord_test') return Response.json({ data: { ...s.remoteOrder(), payment_status: 'partially_refunded', refunded_amount: '10.00', merchant_margin: '39.00' } })
+  })
+  await s.notice('evt_stopped_partial', hint); await reconcileRecharge(s.env, true)
+  assert.equal((await reconcileExternalRechargeRefunds(s.env)).completed, 1)
+  assert.equal(held(), 1)
+  limited = false
+  await s.call(path, {}, admin)
+  assert.equal(reads(), 1)
+  now += 301000
+  await reconcileRecharge(s.env); await s.call(path + '?automatic=1', {}, admin)
+  assert.equal(reads(), 1)
+  assert.equal(held(), 1)
+  assert.equal((await s.call(path, {}, admin)).status, 200)
+  assert.equal(reads(), 2)
+  assert.equal(held(), 0)
+  assert.equal((await (await s.call('/api/partner/dashboard', undefined, agent)).json()).stats.available, 3900)
+  assert.equal((await getOrder(s.env, order.id)).refunded_cents, 1000)
+  assert.equal(s.calls.some(c => c.path.endsWith('/refunds')), false)
 })

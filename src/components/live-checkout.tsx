@@ -191,9 +191,13 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
       {!order.redemptionBlocked && <span>可在下方查看售后进度。</span>}
     </div> : <>
       {order.status === 'pending' && <div className="live-payment">
-        {expired ? <PaymentMessage state="expired" title="订单已过期">付款有效期已结束，请重新下单。若已付款，请先核对付款结果，勿重复支付。</PaymentMessage> : qr ? <PaymentCard qr={qr} image={image} imageError={Boolean(imageError)} remaining={remaining} price={order.price} quantity={product.quantity} /> : <PaymentMessage state="loading" title="正在生成支付二维码">订单已保存，准备好后自动显示。长时间未显示，请刷新进度或联系客服。</PaymentMessage>}
+        {expired ? <PaymentMessage state="expired" title="订单已过期">付款有效期已结束，请重新下单。若已付款，请先核对付款结果，勿重复支付。</PaymentMessage>
+          : qr ? <PaymentCard qr={qr} image={image} imageError={Boolean(imageError)} remaining={remaining} price={order.price} quantity={product.quantity} pollStop={info.pollStop} />
+          : info.pollStop ? <PaymentMessage state="idle" title="自动查单已暂停">订单已保存，请稍后点击「刷新进度」获取付款码。已付款请勿重复支付。</PaymentMessage>
+          : <PaymentMessage state="loading" title="正在生成支付二维码">订单已保存，准备好后自动显示。长时间未显示，请刷新进度或联系客服。</PaymentMessage>}
       </div>}
 
+      {info.pollStop && (order.status === 'processing' || (order.status === 'session' && unknown)) && <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertTitle>自动查单已暂停</AlertTitle><AlertDescription>请稍后点击「刷新进度」核对充值结果，无需再次付款。</AlertDescription></Alert>}
       <CheckoutStageTransition stage={canSubmit ? 'input' : order.status === 'processing' && !unknown ? 'processing' : 'other'}>{stage => <>
       {stage === 'input' && <>
         {unknown && busy !== 'submit' ? <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertTitle>提交待确认</AlertTitle><AlertDescription>{submitFailure && <>{submitFailure}<br /></>}充值服务尚未确认收到本次提交，暂不能确认已开始充值。先刷新查询；仍未确认时，{saved?.canReuse ? '可以使用原资料核对同一次提交。' : '粘贴原 Session 核对同一次提交。'}请勿重新付款。</AlertDescription></Alert>
@@ -222,7 +226,7 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
           onConfirmChange={setConfirmed} onTouch={() => setTouched(true)} onSubmit={() => void run('submit')} />}
       </>}
 
-      {stage === 'processing' && <LiveRechargeProcessing message={info.message} progressStage={info.progressStage} progressUpdatedAt={info.progressUpdatedAt} rechargeStatus={info.rechargeStatus} syncError={Boolean(info.syncError || failure || error)} />}
+      {stage === 'processing' && <LiveRechargeProcessing message={info.message} progressStage={info.progressStage} progressUpdatedAt={info.progressUpdatedAt} rechargeStatus={info.rechargeStatus} syncError={!info.pollStop && Boolean(info.syncError || failure || error)} />}
       </>}</CheckoutStageTransition>
       {order.status === 'success' && <LiveRechargeSuccess adjustment={adjustment} credits={isCodexCreditsPlan(order.plan)} accountEmailMasked={info.accountEmailMasked} finishedAt={info.finishedAt} supportContacts={order.supportContacts} partnerName={order.partnerName} platformWechat={platformWechat} supportsWarranty={order.supportsWarranty} onOrders={onOrders} />}
       {order.status === 'cancelled' && (info.paymentExpired ? <PaymentMessage state="expired" title="订单已过期">付款有效期已结束，请重新下单。若已付款，请先核对付款结果，勿重复支付。</PaymentMessage> : <PaymentMessage state="closed" title="订单已关闭">此订单不再接受付款。</PaymentMessage>)}

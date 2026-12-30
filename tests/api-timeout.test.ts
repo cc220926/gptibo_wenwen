@@ -10,9 +10,11 @@ test('supplier operations have time for chained calls while order reads stay bou
   await api('/api/orders/original/fulfillment', { action: 'poll' })
   await api('/api/orders/original/fulfillment', { action: 'submit' })
   await api('/api/admin/refunds/original', { action: 'approve-submit-platform' })
+  await api('/api/admin/orders/original/platform-status', {})
+  await api('/api/admin/orders/original/platform-status?automatic=1', {})
   await api('/api/orders')
   await api('/api/catalog')
-  assert.deepEqual(budgets, [50000, 50000, 50000, 50000, 15000, 15000])
+  assert.deepEqual(budgets, [50000, 50000, 50000, 50000, 50000, 50000, 15000, 15000])
 })
 
 test('closing the checkout still aborts a supplier operation before its timeout', async t => {

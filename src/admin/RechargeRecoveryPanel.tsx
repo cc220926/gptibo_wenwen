@@ -50,7 +50,8 @@ export function RechargeRecoveryPanel({ order, upstreamOrderId, credential, manu
       if (inFlight.current || document.visibilityState === 'hidden') return
       inFlight.current = true; setBusy('sync')
       try {
-        const result = await api<{ platformStatus?: PlatformOrderStatus }>(`/api/admin/orders/${order.id}/platform-status`, { automatic: true }, controller.signal)
+        // The Go storefront accepts only an empty JSON object on this shared route.
+        const result = await api<{ platformStatus?: PlatformOrderStatus }>(`/api/admin/orders/${order.id}/platform-status?automatic=1`, {}, controller.signal)
         if (!closed) { setAutoCheckedAt(result.platformStatus?.checkedAt ?? null); setSyncError('') }
       } catch (e) {
         if (!closed) { setAutoCheckedAt(null); setSyncError(`上游同步未完成，当前显示上次记录：${errorMessage(e)}`) }
