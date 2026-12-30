@@ -52,11 +52,11 @@ export async function verifiedRefund(env: Env, account: string, remoteId: string
 type Result = { status: 'pending' | 'stopped' | 'legacy'; next?: number }
   | { status: 'succeeded'; type: RefundType; amount: number; merchant: string | null }
 
-async function check(env: Env, row: Receipt, manual = false): Promise<Result> {
+async function check(env: Env, row: Receipt, leaseUntil: number, manual = false): Promise<Result> {
   const path = '/refunds/' + row.refund_id
   let refund: RemoteRefund
   try {
-    refund = await readResource<RemoteRefund>(env, path, manual ? 'manual' : row.next_check_at === 0 ? 'event' : 'auto')
+    refund = await readResource<RemoteRefund>(env, path, manual ? 'manual' : row.next_check_at === 0 ? 'event' : 'auto', leaseUntil)
   } catch (error) {
     if (error instanceof RechargeError && (error.pollStop || !error.retryable)) return { status: 'stopped' }
     return { status: 'pending', next: error instanceof RechargeError ? error.retryAfter ?? 60 : 60 }
@@ -76,21 +76,21 @@ async function check(env: Env, row: Receipt, manual = false): Promise<Result> {
   return { status: 'succeeded', type: refund.type, amount, merchant }
 }
 
-// Only a manual admin check of this same order may revisit a stopped cash
+// Only a manual admin check of this same order may revisit a stopped
 // receipt. The caller holds the order lease and rechecks its totals next.
 // Keep failures stopped and do not consume a newer notification.
 export async function recheckStoppedRefund(env: Env, account: string, remoteId: string, token: string) {
   const db = env.INTEREST_DB
-  const row = await db.prepare(`SELECT r.*,o.price_cents FROM recharge_refund_receipts r
+  const row = await db.prepare(`SELECT r.*,o.price_cents,t.lease_until FROM recharge_refund_receipts r
     JOIN recharge_orders t ON t.account=r.account AND t.remote_id=r.remote_order_id
     JOIN orders o ON o.id=t.order_id
     WHERE r.account=? AND r.remote_order_id=? AND t.lease_token=? AND t.lease_until>?
-      AND r.status='stopped' AND r.type IN ('full','partial')
+      AND r.status='stopped' AND (r.type='price_adjustment' OR (t.financial_hold=1 AND r.type IN ('full','partial')))
       AND NOT EXISTS(SELECT 1 FROM recharge_api_reads a WHERE a.account=r.account
         AND a.resource='/refunds/'||r.refund_id AND a.next_allowed_at>?)
-    ORDER BY r.received_at LIMIT 1`).bind(account, remoteId, token, Date.now(), Date.now()).first<Receipt>()
+    ORDER BY r.received_at LIMIT 1`).bind(account, remoteId, token, Date.now(), Date.now()).first<Receipt & { lease_until: number }>()
   if (!row) return
-  const result = await check(env, row, true)
+  const result = await check(env, row, row.lease_until, true)
   if (result.status !== 'succeeded') return
   await db.prepare(`UPDATE recharge_refund_receipts SET status='succeeded',merchant_refund_no=?,amount_cents=?,verified_at=?
     WHERE account=? AND refund_id=? AND event_id=? AND status='stopped'
@@ -115,7 +115,7 @@ async function reconcileOne(env: Env, row: Receipt) {
       .bind(row.account, row.remote_order_id, token),
   ]) as { results: unknown[] }[]
   if (!claim[2].results.length) return
-  const result = await check(env, row).catch((): Result => ({ status: 'pending' }))
+  const result = await check(env, row, now + 45000).catch((): Result => ({ status: 'pending' }))
   const finished = Date.now()
   const success = result.status === 'succeeded' ? result : null
   const next = result.status === 'pending' ? Math.min(Number.MAX_SAFE_INTEGER, finished + Math.max(5, result.next ?? 60) * 1000) : 0

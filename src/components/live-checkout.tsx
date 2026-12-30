@@ -14,6 +14,7 @@ import { api, errorMessage, RequestError } from '@/lib/api'
 import { requestLane } from '@/lib/request-lane'
 import { visiblePolling } from '@/lib/visible-polling'
 import { checkoutSession } from '@/lib/checkout-session'
+import { checkoutPollResult, checkoutRequestError } from '@/lib/checkout-progress'
 import type { SessionPrecheck } from './session-precheck'
 import type { ServerOrder } from '@/lib/use-store'
 import { productForPlan } from '@/lib/products'
@@ -48,6 +49,8 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
   const lane = useRef(requestLane())
   const attemptKey = useRef<string | undefined>(undefined)
   const savedAttemptKey = useRef<{ source: string; key: string } | null>(null)
+  const latestOrder = useRef(order)
+  useLayoutEffect(() => { latestOrder.current = order }, [order])
   const callbacks = useRef({ onUpdated, onOrderUpdated, transport })
   useEffect(() => { callbacks.current = { onUpdated, onOrderUpdated, transport } }, [onUpdated, onOrderUpdated, transport])
   const info = order.fulfillment!
@@ -72,7 +75,8 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
   const imageError = qrError?.orderId === order.id && qrError.source === qr
   const remaining = Math.max(0, Math.ceil((deadline - clock) / 1000))
   const watching = open && !paused && !rechargePollingStopped(order) && (order.status === 'pending' || order.status === 'processing' || unknown)
-  const supportProblem = submitFailure || failure || error || (failed ? info.message ?? '充值未完成' : touched ? input.problem : null)
+  const requestError = checkoutRequestError(order.status, unknown, submitFailure, failure, error)
+  const supportProblem = submitFailure || requestError || (failed ? info.message ?? '充值未完成' : touched ? input.problem : null)
   useOrderSupportGuide(!paused && !busy && order.status !== 'success' && supportProblem ? `${order.id}:${supportProblem}` : null)
 
   useEffect(() => {
@@ -97,9 +101,10 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
     const controller = new AbortController()
     const stop = visiblePolling(() => lane.current.run(async () => {
       try {
+        const start = latestOrder.current
         const result = await callbacks.current.transport<{ order: ServerOrder }>(`/api/orders/${order.id}/fulfillment`, { action: 'poll' }, controller.signal)
         if (!controller.signal.aborted) {
-          callbacks.current.onOrderUpdated?.(result.order); setFailure('')
+          callbacks.current.onOrderUpdated?.(checkoutPollResult(start, latestOrder.current, result.order)); setFailure('')
           if (result.order.fulfillment?.rechargeStatus !== 'unknown') setSubmitFailure('')
         }
       } catch (e) {
@@ -234,7 +239,7 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
       {order.status === 'failed' && !info.canSubmit && <div className="result-body"><div className="result-icon warning"><TriangleAlert size={30} /></div><h3>{failureTitle}</h3><p>{info.message ?? '请联系客服核对。'}</p></div>}
       {!info.canSubmit && !review && info.message && !['failed', 'success'].includes(order.status) && <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertDescription>{info.message}</AlertDescription></Alert>}
     </>}
-    {((!unknown && submitFailure) || failure || error) && <div className="live-request-error" role="alert"><p>{(!unknown && submitFailure) || failure || error}</p></div>}
+    {requestError && <div className="live-request-error" role="alert"><p>{requestError}</p></div>}
     {order.status !== 'success' && (order.status !== 'cancelled' || info.paymentExpired) && (refreshTarget ? createPortal(refresh, refreshTarget) : <div className="live-sync">{refresh}</div>)}
   </div>
 }

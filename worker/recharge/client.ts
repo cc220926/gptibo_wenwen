@@ -85,13 +85,18 @@ export async function pollStopped(env: Env, path: string) {
 function requestId(value: unknown) {
   return typeof value === 'string' && /^req_[A-Za-z0-9_-]{1,96}$/.test(value) ? value : null
 }
-export function readResource<T>(env: Env, path: string, intent: ReadIntent = 'auto'): Promise<T> {
-  return send<T>(env, path, undefined, '', intent)
+// A second worker can own the order after this deadline. A late response
+// must not rewrite its polling windows, even if the HTTP status is an error.
+function checkDeadline(leaseUntil?: number) {
+  if (leaseUntil !== undefined && leaseUntil <= Date.now()) throw new ApiError('本次操作已超时，请刷新原订单核对后再试。', 409)
 }
-export function request<T>(env: Env, path: string, rawBody?: string, idempotency = ''): Promise<T> {
-  return send<T>(env, path, rawBody, idempotency, 'auto')
+export function readResource<T>(env: Env, path: string, intent: ReadIntent = 'auto', leaseUntil?: number): Promise<T> {
+  return send<T>(env, path, undefined, '', intent, leaseUntil)
 }
-async function send<T>(env: Env, path: string, rawBody: string | undefined, idempotency: string, intent: ReadIntent): Promise<T> {
+export function request<T>(env: Env, path: string, rawBody?: string, idempotency = '', leaseUntil?: number): Promise<T> {
+  return send<T>(env, path, rawBody, idempotency, 'auto', leaseUntil)
+}
+async function send<T>(env: Env, path: string, rawBody: string | undefined, idempotency: string, intent: ReadIntent, leaseUntil?: number): Promise<T> {
   const c = config(env)
   if (!/^\/[a-z0-9][A-Za-z0-9_/?=&%+.-]*$/.test(path)) throw new Error('Invalid Recharge path')
   const url = new URL(c.base + path)
@@ -110,12 +115,14 @@ async function send<T>(env: Env, path: string, rawBody: string | undefined, idem
   const headers: Record<string, string> = { 'X-Partner-Id': c.partner, 'X-Key-Id': c.key, 'X-Timestamp': timestamp, 'X-Nonce': nonce, 'X-Signature': await signature(c.secret, method, url, timestamp, nonce, c.key, idempotency, rawBody ?? ''), Accept: 'application/json' }
   if (rawBody !== undefined) { headers['Content-Type'] = 'application/json'; headers['Idempotency-Key'] = idempotency }
   let response: Response
+  checkDeadline(leaseUntil)
   try { response = await fetch(url.href, { method, headers, body: rawBody, redirect: 'manual', signal: AbortSignal.timeout(10000) }) }
   catch { throw new RechargeError('transport_unknown', true) }
   if (response.status >= 300 && response.status < 400) throw new RechargeError('redirect_rejected', true)
   let result: SupplierEnvelope<T> | null
   // Keep header-only rate limits even if the body is unreadable.
   try { result = JSON.parse(await readRaw(response, 256000)) } catch { result = null }
+  checkDeadline(leaseUntil)
   const { stop, noRetry, resume, wait } = pollHints(response, result)
   const pollStop = stop || (trackedRead && noRetry)
   const valid = response.ok && !result?.error && result?.data != null
@@ -180,11 +187,11 @@ export function cashierLink(env: Env, link: string | null, orderId: string) {
 // The platform's own /payments/:id page uses these endpoints for 当面付.
 // Its signed order still returns the cashier URL, never the Alipay QR payload.
 export type PaymentOrder = Pick<RemoteOrder, 'order_id' | 'merchant_order_no' | 'sale_amount' | 'payment_status' | 'delivery_mode' | 'expires_at'>
-export async function paymentQr(env: Env, link: string | null, remote: PaymentOrder, deadline = Date.parse(remote.expires_at), intent: ReadIntent = 'auto') {
+export async function paymentQr(env: Env, link: string | null, remote: PaymentOrder, deadline = Date.parse(remote.expires_at), intent: ReadIntent = 'auto', leaseUntil?: number) {
   if (env.RECHARGE_PAYMENT_CODE_ENABLED === 'true') {
     if (deadline <= Date.now() || remote.payment_status !== 'pending') return null
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(remote.order_id)) throw new Error('Invalid payment order')
-    const data = await send<{ order_id: string; merchant_order_no: string; amount: string; currency: string; payment_status: string; payment_code_type: string; payment_code: string; expires_at: string }>(env, '/orders/' + remote.order_id + '/payment-code', '{}', 'payment-code:' + remote.order_id, intent)
+    const data = await send<{ order_id: string; merchant_order_no: string; amount: string; currency: string; payment_status: string; payment_code_type: string; payment_code: string; expires_at: string }>(env, '/orders/' + remote.order_id + '/payment-code', '{}', 'payment-code:' + remote.order_id, intent, leaseUntil)
     if (!data || data.order_id !== remote.order_id || data.merchant_order_no !== remote.merchant_order_no || data.currency !== 'CNY' || moneyCents(data.amount) !== moneyCents(remote.sale_amount) || data.payment_code_type !== 'alipay_precreate' || !Number.isFinite(Date.parse(data.expires_at)) || Date.parse(data.expires_at) !== Date.parse(remote.expires_at)) throw new Error('Supplier payment-code mismatch')
     if (data.payment_status !== 'pending' || Math.min(deadline, Date.parse(data.expires_at)) <= Date.now()) return null
     const qr = alipayQr(data.payment_code)
@@ -195,6 +202,7 @@ export async function paymentQr(env: Env, link: string | null, remote: PaymentOr
   const url = cashierLink(env, link, remote.order_id)
   if (!url || deadline <= Date.now()) return null
   const read = async (action: 'status' | 'start') => {
+    checkDeadline(leaseUntil)
     const endpoint = new URL(url); endpoint.pathname += '/' + action
     let response: Response
     try { response = await fetch(endpoint.href, { method: action === 'start' ? 'POST' : 'GET', headers: { Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(10000) }) }

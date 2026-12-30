@@ -12,8 +12,13 @@ const text = (value: unknown, label: string, max = 500) => {
 }
 const publicCase = (c: Case) => ({ id: c.id, status: c.status, requested_cents: c.requested_cents, approved_cents: c.approved_cents, version: c.version, reason: c.reason, note: c.note, created_at: c.created_at, updated_at: c.updated_at })
 const event = (env: Env, id: string, caseId: string, actor: string, note: string) => env.INTEREST_DB.prepare('INSERT INTO refund_events(id,case_id,status,note,actor,created_at) SELECT ?,id,status,?,?,? FROM refund_cases WHERE id=? AND last_event_id=?').bind(id, note, actor, Date.now(), caseId, id)
-async function checkWritten(env: Env, id: string) {
-  if (!await env.INTEREST_DB.prepare('SELECT id FROM refund_events WHERE id=?').bind(id).first()) throw new ApiError('订单、售后或提现状态已更新，请刷新后重试。', 409)
+async function checkWritten(env: Env, id: string, approvalOrderId?: string) {
+  if (await env.INTEREST_DB.prepare('SELECT id FROM refund_events WHERE id=?').bind(id).first()) return
+  if (approvalOrderId && await env.INTEREST_DB.prepare(`SELECT 1 FROM recharge_orders t
+    JOIN recharge_refund_receipts r ON r.account=t.account AND r.remote_order_id=t.remote_id
+    WHERE t.order_id=? AND r.type='price_adjustment' AND r.status IN ('pending','stopped')`)
+    .bind(approvalOrderId).first()) throw new ApiError('差价退款尚未核实，请先到订单详情查询平台原订单，再审核可退金额。', 409)
+  throw new ApiError('订单、售后或提现状态已更新，请刷新后重试。', 409)
 }
 // Release only this cancelled/rejected case. A signed success observed while
 // frozen must survive a poll stop. Publish it in the same transaction, never
@@ -156,7 +161,10 @@ export async function adminRefunds(request: Request, env: Env, url: URL) {
           WHERE o.id=refund_cases.order_id AND o.refund_hold=1 AND o.version=?
             AND o.price_cents-o.refunded_cents-COALESCE(t.price_adjustment_cents,0)>=?
             AND COALESCE(t.lease_until,0)<=?
-            AND (COALESCE(t.financial_hold,0)=0 OR (?=0 AND t.refunded_cents=o.refunded_cents+?))
+            AND ((?=0 AND t.refunded_cents=o.refunded_cents+?) OR (
+              COALESCE(t.financial_hold,0)=0 AND NOT EXISTS(SELECT 1 FROM recharge_refund_receipts r
+                WHERE r.account=t.account AND r.remote_order_id=t.remote_id
+                  AND r.type='price_adjustment' AND r.status IN ('pending','stopped'))))
             AND NOT EXISTS(SELECT 1 FROM recharge_receipt_totals a
               WHERE a.account=t.account AND a.remote_order_id=t.remote_id AND a.adjustments>t.price_adjustment_cents))`)
         .bind(amount, note, now, eventId, row.id, row.version, order.version, amount, now, Number(submitPlatform), amount),
@@ -178,7 +186,7 @@ export async function adminRefunds(request: Request, env: Env, url: URL) {
     await executeRefund(env, row, order, note, 'admin', data.reference)
     return json({ ok: true })
   } else throw new ApiError('当前状态不支持此操作。', 409)
-  await checkWritten(env, eventId)
+  await checkWritten(env, eventId, submitPlatform || data.action === 'approve' ? order.id : undefined)
   if (submitPlatform) {
     const approved = await db.prepare("SELECT * FROM refund_cases WHERE id=? AND status='approved' AND last_event_id=?").bind(row.id, eventId).first<Case>()
     if (!approved) throw new ApiError('售后已更新，请刷新。', 409)
