@@ -27,8 +27,20 @@ func testD1ImportRecovery(t *testing.T, reason, stage string) {
 	dir := t.TempDir()
 	snapshot := filepath.Join(dir, "snapshot.json")
 	script := `
- import {DatabaseSync} from 'node:sqlite';import{readFileSync,readdirSync}from'node:fs';import{pathToFileURL}from'node:url';
- const root=process.argv[1],dir=process.argv[2];const db=new DatabaseSync(dir+'/source.sqlite');for(const f of readdirSync(root+'/migrations').sort())if(f.endsWith('.sql'))db.exec(readFileSync(root+'/migrations/'+f,'utf8'));
+ import {DatabaseSync} from 'node:sqlite';import{readFileSync}from'node:fs';import{pathToFileURL}from'node:url';
+ const root=process.argv[1],dir=process.argv[2];const db=new DatabaseSync(dir+'/source.sqlite');
+ // This importer targets the historical schema plus the explicitly mapped
+ // extensions. Building a fixture with newer Worker-only tables must fail.
+ const base=JSON.parse(readFileSync(root+'/services/storefront/internal/importer/legacy-schema.json','utf8'))
+ const migrations=[
+   ...base.migrations.map(m=>m.name),
+   '0042_delivery_supplier_amount_precision.sql',
+   '0043_partner_product_visibility.sql',
+   '0044_recharge_api_read_backoff.sql',
+   '0045_recharge_remote_attempt.sql',
+   '0046_partner_payout_accounts.sql',
+ ]
+ for(const f of migrations) db.exec(readFileSync(root+'/migrations/'+f,'utf8'))
  db.exec("INSERT INTO partners(id,slug,name,email,active,created_at,updated_at) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','ABCDEF12','Fixture','agent@example.test',1,1700000000000,1700000000000)");
  db.exec("INSERT INTO partner_payout_accounts(partner_id,phone,name,version,last_event_id) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','13800000001','Fixture Receiver',4,'account-audit')");
  db.exec("INSERT INTO orders(id,owner_hash,idempotency_key,plan,plan_name,price_cents,mode,payment_status,status,created_at,updated_at,last_event_id) VALUES('YMX-RECHARGE','owner','recharge-key','plus','Plus',13900,'live','paid','failed',1700000000000,1700000000000,'recharge-initial')");
@@ -67,6 +79,32 @@ func testD1ImportRecovery(t *testing.T, reason, stage string) {
 	}
 	if _, e = importer.Run(ctx, owner, snapshot, "wrong", true); e == nil {
 		t.Fatal("unreviewed snapshot accepted")
+	}
+	// The default settings seeded by 035 must not mask an already configured
+	// target. Check even out-of-band edits made without bumping the version.
+	for _, tc := range []struct{ change, restore string }{
+		{"UPDATE platform_branding SET name='Custom'", "UPDATE platform_branding SET name=DEFAULT"},
+		{"UPDATE platform_announcements SET enabled=true", "UPDATE platform_announcements SET enabled=DEFAULT"},
+		{"UPDATE platform_branding SET version=1", "UPDATE platform_branding SET version=DEFAULT"},
+		{"DELETE FROM platform_announcements WHERE id=1", "INSERT INTO platform_announcements(id) VALUES(1)"},
+	} {
+		settings := func() string {
+			var state string
+			if err := owner.DB.QueryRow(ctx, `SELECT jsonb_build_array((SELECT to_jsonb(b) FROM platform_branding b),
+				(SELECT to_jsonb(a) FROM platform_announcements a))::text`).Scan(&state); err != nil {
+				t.Fatal(err)
+			}
+			return state
+		}
+		execSQL(t, owner, tc.change)
+		before := settings()
+		if _, err := importer.Run(ctx, owner, snapshot, report.SHA256, true); err == nil || err.Error() != "target settings are not fresh" {
+			t.Fatal("configured or missing singleton accepted", tc.change, err)
+		}
+		if settings() != before {
+			t.Fatal("import changed target settings", tc.change)
+		}
+		execSQL(t, owner, tc.restore)
 	}
 	// Older snapshots with neither optional tables nor attempt/watermark columns
 	// must still import without guessing a platform attempt ordinal.
@@ -180,5 +218,48 @@ func testD1ImportRecovery(t *testing.T, reason, stage string) {
 	execSQL(t, owner, `UPDATE catalog_plans SET price_cents=price_cents+1 WHERE id='plus'`)
 	if _, e = importer.Reconcile(ctx, owner, report.SHA256); e == nil {
 		t.Fatal("reconciliation missed mutation")
+	}
+}
+
+// The legacy Go importer cannot represent Worker-only business state. Keep
+// exercising the production baseline and the complete current migration set,
+// and ensure neither can yield a lossy partial archive.
+func TestD1OfflineExportRejectsUnmappedWorkerState(t *testing.T) {
+	root, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `
+ import assert from 'node:assert/strict'
+ import {DatabaseSync} from 'node:sqlite'
+ import {existsSync,readFileSync,readdirSync} from 'node:fs'
+ import {pathToFileURL} from 'node:url'
+ const [root,dir]=process.argv.slice(1)
+ const {exportSnapshot}=await import(pathToFileURL(root+'/services/storefront/scripts/export-d1.mjs'))
+ const source=dir+'/source.sqlite', output=dir+'/snapshot.json'
+ const db=new DatabaseSync(source)
+ const reject=()=>{
+   assert.throws(()=>exportSnapshot(source,output),/source tables differ from supported D1 schema/)
+   assert.equal(existsSync(output),false)
+ }
+ let checkedBaseline=false
+ for(const f of readdirSync(root+'/migrations').sort()){
+   if(!f.endsWith('.sql')) continue
+   db.exec(readFileSync(root+'/migrations/'+f,'utf8'))
+   if(f==='0075_conversion_verification_status.sql'){
+     reject()
+     checkedBaseline=true
+   }
+ }
+ assert(checkedBaseline)
+ db.exec("INSERT INTO recharge_webhooks(account,event_id,event_type,body_hash,received_at,unbound_order_id) VALUES('fixture','evt','refund.succeeded','hash',1,'remote')")
+ db.exec("INSERT INTO recharge_refund_receipts(account,refund_id,remote_order_id,event_id,type,status,amount_cents,verified_at,received_at) VALUES('fixture','rf','remote','evt','price_adjustment','succeeded',4500,2,1)")
+ reject()
+ assert.equal(db.prepare('SELECT amount_cents FROM recharge_refund_receipts').get().amount_cents,4500)
+ db.close()
+ `
+	command := exec.Command("node", "--input-type=module", "-e", script, root, t.TempDir())
+	if out, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("unsupported D1 source check failed: %s", out)
 	}
 }

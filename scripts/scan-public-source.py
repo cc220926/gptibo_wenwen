@@ -147,6 +147,13 @@ def scan(root, files):
                     and parsed_url.path == '/products/us-sms-verification'
                     and text[match.end():].startswith("'")
                 )
+                # The existing Apple ID shortcut contains a percent-encoded space.
+                # Check the entire declaration, including the part beyond URL's match.
+                apple_storefront = (
+                    name == 'src/lib/apple-id.ts'
+                    and parsed_url.scheme == 'https' and parsed_url.netloc == 'aisvip1688.com'
+                    and text == f"export const appleIdPurchaseUrl = 'https://{parsed_url.netloc}/products/apple%20id'"
+                )
                 # Allow only the exact official documentation URLs cited in help articles.
                 help_reference = (
                     name == 'shared/public-help.ts' and parsed_url.scheme == 'https'
@@ -167,7 +174,7 @@ def scan(root, files):
                         ('support.apple.com', '/zh-cn/118428'),
                     }
                 )
-                if not (allowed_host(host) or documented_storefront or codex_redemption or sms_storefront or help_reference):
+                if not (allowed_host(host) or documented_storefront or codex_redemption or sms_storefront or apple_storefront or help_reference):
                     findings.append((name, line, 'unexpected external host'))
     return sorted(set(findings))
 

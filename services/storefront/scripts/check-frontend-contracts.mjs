@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import { verifiedWorkerRoutes } from './worker-route-contracts.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve, relative } from 'node:path'
 
@@ -47,10 +48,14 @@ for(const file of files){const source=program.getSourceFile(file);function visit
  }
  ts.forEachChild(node,visit)
  }visit(source)}
-const missing=[]
+const workers = await verifiedWorkerRoutes()
+const workerOnly=[], missing=[]
 for(const c of contracts.values()){
  const parts=c.path.split('/')
- if(!routes.some(r=>r.method===c.method&&r.path.split('/').length===parts.length&&r.path.split('/').every((p,i)=>parts[i]==='*'||p.startsWith(':')||p===parts[i])))missing.push(c)
+ if(routes.some(r=>r.method===c.method&&r.path.split('/').length===parts.length&&r.path.split('/').every((p,i)=>parts[i]==='*'||p.startsWith(':')||p===parts[i])))continue
+ const key=c.method+' '+c.path
+ if(workers.has(key))workerOnly.push(key)
+ else missing.push(c)
 }
-console.log(JSON.stringify({frontendContracts:contracts.size,registeredRoutes:routes.length,genericCallSites:generic.size,missing},null,2))
+console.log(JSON.stringify({frontendContracts:contracts.size,registeredRoutes:routes.length,genericCallSites:generic.size,workerOnly,missing},null,2))
 if(missing.length||contracts.size<60)process.exitCode=1

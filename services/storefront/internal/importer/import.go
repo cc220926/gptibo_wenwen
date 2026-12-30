@@ -200,6 +200,23 @@ func Run(ctx context.Context, s *store.Store, path, expected string, apply bool)
 		if _, e = tx.Exec(ctx, "LOCK TABLE "+ident(n)+" IN ACCESS EXCLUSIVE MODE"); e != nil {
 			return report, errors.New("target must be offline")
 		}
+		// Migration 035 seeds both rows. Only accept the exact defaults, even
+		// for manual edits that did not increase the version. Never clear them.
+		if n == "platform_branding" || n == "platform_announcements" {
+			query := `SELECT count(*)=1 AND bool_and(id=1 AND version=0
+				AND name='' AND logo='' AND page_title='' AND headline='' AND description='')
+				FROM platform_branding`
+			if n == "platform_announcements" {
+				query = `SELECT count(*)=1 AND bool_and(id=1 AND version=0
+					AND enabled=false AND placement='home' AND title='站点公告' AND content='')
+					FROM platform_announcements`
+			}
+			var fresh bool
+			if e = tx.QueryRow(ctx, query).Scan(&fresh); e != nil || !fresh {
+				return report, errors.New("target settings are not fresh")
+			}
+			continue
+		}
 		if slices.Contains([]string{"storefront_migrations", "accounting_state", "default_price_settings", "payment_settings", "partner_ticket_notifications"}, n) {
 			if n != "storefront_migrations" {
 				var changed bool
