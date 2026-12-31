@@ -80,10 +80,31 @@ for (const [plan, points, price, supply, product] of creditPacks) {
     if (points === 150 || points === 1000) {
       s.db.prepare("INSERT INTO catalog_plans(id,product_id,name,price_cents,enabled,updated_at) VALUES (?,'codex-credits',?,?,1,0)")
         .run(plan, points + ' 点', price)
+      Object.assign(s.products[0], { product_type: 'credit', credits_quantity: points })
     }
     s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ [plan]: product })
     Object.assign(s.products[0], { product_code: product, supply_price: supply })
     return s
+  }
+
+  if (points === 150 || points === 1000) {
+    for (const [type, quantity] of [['subscription', points], ['credit', 500], ['credit', String(points)], ['credit', undefined], [undefined, points]] as const) {
+      test(`Codex ${points} blocks mismatched supply (${type}, ${quantity}) before payment`, async t => {
+        const s = fixture(t), buyer = await s.buyer()
+        Object.assign(s.products[0], { product_type: type, credits_quantity: quantity })
+        s.partner()
+        s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
+        s.db.prepare("INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES ('partner-test',?,?,?)").run(plan, price - 1, price)
+        for (const partner of [undefined, 'partner-test']) {
+          const r = await s.call('/api/orders', { plan, partner, expectedPrice: price, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
+          assert.equal(r.status, 409)
+        }
+        assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
+        assert.deepEqual(s.calls.map(c => c.path), ['/v1/products', '/v1/products'])
+        const catalog = await (await s.call('/api/catalog?partner=partner-test')).json()
+        assert.equal(catalog.plans.find((p: { id: string }) => p.id === plan).enabled, 0)
+      })
+    }
   }
 
   test(`Codex ${points} points freeze the correct SKU and retail price, require verified payment and finish only after recharge success`, async t => {

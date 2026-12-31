@@ -5,6 +5,7 @@ import { rechargeCredentialToken } from '../../shared/recharge-credential.ts'
 import { ApiError, body, hash, json, type Env, type Statement } from '../platform.ts'
 import { change, getOrder, type Order } from '../order-state.ts'
 import { amountText } from '../payments/types.ts'
+import { CODEX_CREDITS } from '../../shared/codex-credits.ts'
 import { PAYMENT_WINDOW_MS, paymentDeadline } from '../../shared/payment-window.ts'
 import { publicAlipayQr } from '../../shared/public-payment.ts'
 import { needsRechargeReview, rechargeStage, type RechargeStage } from '../../shared/recharge-progress.ts'
@@ -35,7 +36,10 @@ export async function supplierProducts(env: Env) {
   if (!Array.isArray(data)) throw new Error('Invalid products')
   return data
 }
-function eligible(product: Product | undefined, price: number): product is Product {
+function eligible(product: Product | undefined, price: number, plan: string): product is Product {
+  // Older offers can omit these fields. Only the two new packs require an exact match.
+  if ((plan === 'codex-credits-150' || plan === 'codex-credits-1000')
+    && (product?.product_type !== 'credit' || product.credits_quantity !== CODEX_CREDITS[plan].points)) return false
   // Dynamic quotes require the separate account-preflight checkout workflow.
   // max_sale_price is a historical compatibility field, not a retail ceiling.
   return !!product && product.available === true && product.quote_required !== true && product.currency === 'CNY' && product.max_quantity >= 1 && Array.isArray(product.delivery_modes) && product.delivery_modes.includes('auto_recharge') && amountCents(product.supply_price) > 0 && price >= amountCents(product.supply_price)
@@ -66,7 +70,7 @@ export async function supplierCatalog<T extends { id: string; price_cents: numbe
       const product = products?.find(p => p?.product_code === map[plan.id])
       const cost = costs.find(c => c.plan === plan.id)?.cost_cents
       if (!products) saleIssue = '供货状态暂时无法核对，请稍后刷新；已有订单仍可处理。'
-      else if (!eligible(product, plan.price_cents)) saleIssue = '套餐供货状态或售价需核对，暂停售卖。'
+      else if (!eligible(product, plan.price_cents, plan.id)) saleIssue = '套餐供货状态或售价需核对，暂停售卖。'
       else if (partnerId && (cost === undefined || cost < amountCents(product.supply_price))) saleIssue = '代理供货价低于上游成本，请联系平台核对，暂停售卖。'
     } catch { saleIssue = '供货信息暂时无法核对，请联系平台。' }
     return { ...plan, enabled: saleIssue ? 0 : plan.enabled, ...(saleIssue ? { saleIssue } : {}) }
@@ -77,7 +81,7 @@ export async function supplierSnapshot(env: Env, plan: string, price: number, pa
   if (!checkoutEnabled(env)) throw new ApiError('真实购买尚未开放。', 409)
   if (env.RECHARGE_COLLECTION_MODE && env.RECHARGE_COLLECTION_MODE !== 'platform_collect') throw new ApiError('当前接入仅支持平台代收。', 503)
   const product = (await supplierProducts(env)).find(p => p.product_code === productMap(env)[plan])
-  if (!eligible(product, price)) throw new ApiError('该套餐暂不可售或价格已更新，请刷新商品。', 409)
+  if (!eligible(product, price, plan)) throw new ApiError('该套餐暂不可售或价格已更新，请刷新商品。', 409)
   if (partnerCost !== undefined && partnerCost < amountCents(product.supply_price)) throw new ApiError('该代理套餐供货价需重新核对，请联系平台支持。', 409)
   const methods = await request<{ code: string }[]>(env, '/payment-methods')
   if (!Array.isArray(methods) || !methods.some(m => m.code === 'alipay')) throw new ApiError('支付宝通道暂不可用，请稍后重试。', 409)
