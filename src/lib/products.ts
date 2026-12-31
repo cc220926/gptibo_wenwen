@@ -1,4 +1,6 @@
-import { ORDER_PLANS, PLANS, type PlanId } from './demo-orders'
+import { ORDER_PLANS, PLAN_DETAILS, type PlanId } from './demo-orders'
+import type { CatalogPlan } from './api'
+import type { PlanSelection } from './purchase-plan'
 
 export const PRODUCTS = [
   { id: 'x-premium', name: 'X Premium', category: '社交订阅', tagline: '你的账号，更多可能。', description: '选择 3 或 6 个月 Premium，继续你的精彩。', pitch: '只需 X 用户名，无需密码。', badge: '个人账号', unit: '份', quantity: '所选订阅周期', method: '账号充值', defaultPlan: 'x-premium-3m' as PlanId },
@@ -14,6 +16,14 @@ export const UPCOMING_PRODUCTS = [
   { id: 'claude', name: 'Claude', category: 'AI 订阅', description: 'Claude 订阅服务，暂未开放购买。', tags: ['套餐待公布', '交付方式待公布'] },
   { id: 'grok', name: 'Grok', category: 'AI 订阅', description: 'Grok 订阅服务，暂未开放购买。', tags: ['套餐待公布', '交付方式待公布'] },
 ] as const
-export function productPlans(id: ProductId) { return PLANS.filter(plan => plan.productId === id) }
+export function productPlans(id: ProductId, catalog: CatalogPlan[] = [], selected?: PlanSelection) {
+  return PLAN_DETAILS.filter(p => p.productId === id).flatMap(p => {
+    const offer = catalog.find(item => item.id === p.id && item.product_id === id && !item.delisted
+      && (p.price !== null || (Number.isSafeInteger(item.price_cents) && item.price_cents > 0)))
+    // Retain a withdrawn selection as disabled, never substitute another size.
+    const price = offer ? offer.price_cents / 100 : p.price ?? (selected?.id === p.id ? selected.price : null)
+    return price === null ? [] : [{ ...p, price, enabled: Boolean(offer?.enabled), listed: Boolean(offer) }]
+  })
+}
 export function productForPlan(planId: PlanId) { return PRODUCTS.find(product => product.id === ORDER_PLANS.find(plan => plan.id === planId)?.productId) ?? { ...PRODUCTS[0], id: 'custom' as const, name: '商品', quantity: '1 份' } }
 export { readStorefrontPage as readPage } from './storefront-routing'

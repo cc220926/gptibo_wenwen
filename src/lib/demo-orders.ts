@@ -4,8 +4,8 @@ import { CODEX_CREDITS } from '../../shared/codex-credits.ts'
 import { emailProduct } from '../../shared/email-products.ts'
 import { confirmedRefundLabel, isFullyRefunded, type PlatformOrderStatus } from '../../shared/platform-order-status.ts'
 
-export const PLANS = [
-  ...Object.entries(CODEX_CREDITS).map(([id, pack]) => ({ id: id as keyof typeof CODEX_CREDITS, productId: 'codex-credits', name: `${pack.points} 点`, price: pack.priceCents / 100, renewalOnly: false, subtitle: '选择需要的点数', description: `${pack.points} 点 · 一次性点数包`, features: ['账号点数直充', '订单内查看进度', '付款后提交 Session'] })),
+export const PLAN_DETAILS = [
+  ...Object.entries(CODEX_CREDITS).map(([id, pack]) => ({ id: id as keyof typeof CODEX_CREDITS, productId: 'codex-credits', name: `${pack.points} 点`, price: pack.priceCents === null ? null : pack.priceCents / 100, renewalOnly: false, subtitle: '选择需要的点数', description: `${pack.points} 点 · 一次性点数包`, features: ['账号点数直充', '订单内查看进度', '付款后提交 Session'] })),
   { id: 'x-premium-3m', productId: 'x-premium', name: 'Premium · 3 个月', price: 35, renewalOnly: false, subtitle: '三个月，探索更多。', description: '轻松开始，体验 Premium', features: ['无需账号密码', '付款前验证账号', '订单进度可查'] },
   { id: 'x-premium-6m', productId: 'x-premium', name: 'Premium · 6 个月', price: 55, renewalOnly: false, subtitle: '六个月，继续精彩。', description: '更长时间，持续探索', features: ['无需账号密码', '付款前验证账号', '订单进度可查'] },
   { id: 'plus', productId: 'chatgpt', name: 'Plus', price: 139, renewalOnly: false, subtitle: '日常灵感，持续在线。', description: '适合日常问答、写作与学习', features: ['写作、学习与灵感探索', '图片理解与创意表达', '个人账号使用体验'] },
@@ -18,8 +18,10 @@ export const PLANS = [
   { id: 'duolingo-12m', productId: 'duolingo', name: '1 年会员', price: 19.9, renewalOnly: false, subtitle: '和 Duo 一起，把学习继续。', description: '1 年会员 · 兑换 CDK 邮件交付', features: ['1 年会员', '邮件兑换 CDK', '自动发货 · 订单页可领取'] },
   { id: 'gmail-account', productId: 'gmail', name: '美国长效白号 · 带 2FA', price: 18.8, renewalOnly: false, subtitle: '一个邮箱，让连接开始。', description: '个人 Gmail 白号 · 账号资料自动邮件交付', features: ['美国个人白号 · 带 2FA', '付款后自动邮件发货', '购买当天首次登录质保'] },
 ] as const
+// Demo orders can only use plans with a local retail price.
+export const PLANS = PLAN_DETAILS.filter((p): p is typeof PLAN_DETAILS[number] & { price: number } => p.price !== null)
 // Retired plans remain readable without silently changing historical purchases.
-export const ORDER_PLANS = [...PLANS, { id: 'pro', productId: 'chatgpt', name: 'Pro', price: 800, renewalOnly: false }] as const
+export const ORDER_PLANS = [...PLAN_DETAILS, { id: 'pro', productId: 'chatgpt', name: 'Pro', price: 800, renewalOnly: false }] as const
 export type PlanId = typeof ORDER_PLANS[number]['id'] | `custom-${string}`
 export type OrderStatus = 'pending' | 'session' | 'processing' | 'success' | 'failed' | 'cancelled'
 export type DemoOrder = { id: string; plan: PlanId; price: number; createdAt: number; status: OrderStatus; startedAt?: number; outcome?: 'success' | 'failed'; smsPhone?: string; customerEmail?: string | null; refundedCents?: number; platformStatus?: PlatformOrderStatus | null; refundHold?: boolean; redemptionBlocked?: boolean }

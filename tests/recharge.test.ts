@@ -8,7 +8,7 @@ import { alipayQr, canonicalQuery, readResource, request as supplierRequest, sig
 import { reconcileRecharge } from '../worker/recharge/service.ts'
 import { purgeRetainedCredentials, retainedCredential, retainedRequest } from '../worker/recharge/saved-credentials.ts'
 import { getOrder } from '../worker/order-state.ts'
-import { orderLabel } from '../src/lib/demo-orders.ts'
+import { makeOrder, orderLabel, PLANS } from '../src/lib/demo-orders.ts'
 import { confirmedRefundLabel } from '../shared/platform-order-status.ts'
 import { reconcileExternalRechargeRefunds, reconcileRechargeRefunds } from '../worker/refunds.ts'
 import { totpCode } from '../worker/totp.ts'
@@ -34,13 +34,61 @@ test('separate Codex mapping preserves subscription SKUs and rejects point-tier 
   assert.deepEqual(productMap(s.env), { plus: 'demo_plus', 'codex-credits-500': 'chatgpt_codex_500_cdk' })
 })
 
-for (const [plan, points, price, supply] of [['codex-credits-250', 250, 9900, '78.82'], ['codex-credits-500', 500, 19900, '156.33']] as const) {
-  test(`Codex ${points} points freeze the correct SKU and retail price, require verified payment and finish only after recharge success`, async t => {
-    const s = setup(t), buyer = await s.buyer()
-    s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
-    const product = `chatgpt_codex_${points}_cdk`
+// Only in-memory fixtures give the unlisted packs a price and a channel SKU.
+const creditPacks = [
+  ['codex-credits-250', 250, 9900, '78.82', 'chatgpt_codex_250_cdk'],
+  ['codex-credits-500', 500, 19900, '156.33', 'chatgpt_codex_500_cdk'],
+  ['codex-credits-150', 150, 6012, '42.00', 'fixture_region_small'],
+  ['codex-credits-1000', 1000, 40123, '312.95', 'chatgpt_codex_1000_cdk'],
+] as const
+
+test('unpriced Codex packs stay absent and cannot be ordered with mappings alone', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  s.partner()
+  s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
+  s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify(Object.fromEntries(creditPacks.map(p => [p[0], p[4]])))
+  for (const [plan] of creditPacks.slice(2)) {
+    assert.ok(!PLANS.some(p => p.id === plan))
+    assert.throws(() => makeOrder(plan), /no longer available/)
+  }
+  for (const partner of [undefined, 'partner-test']) {
+    const response = await s.call('/api/catalog' + (partner ? '?partner=partner-test' : ''))
+    assert.equal(response.status, 200)
+    const catalog = await response.json()
+    for (const [plan, , expectedPrice] of creditPacks.slice(2)) {
+      assert.ok(!catalog.plans.some((p: { id: string }) => p.id === plan))
+      const r = await s.call('/api/orders', { plan, expectedPrice, partner, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
+      assert.equal(r.status, 409)
+    }
+  }
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
+  assert.ok(!s.calls.some(c => c.path === '/v1/orders'))
+})
+
+test('invalid optional pack codes do not displace old mappings', t => {
+  const s = setup(t)
+  const old = { 'codex-credits-250': 'chatgpt_codex_250_cdk', 'codex-credits-500': 'chatgpt_codex_500_cdk' }
+  for (const small of [null, 'bad code', 'demo_plus', old['codex-credits-250'], 'chatgpt_codex_1000_cdk']) {
+    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ ...old, 'codex-credits-150': small, 'codex-credits-1000': old['codex-credits-500'] })
+    assert.deepEqual(productMap(s.env), { plus: 'demo_plus', ...old })
+  }
+})
+
+for (const [plan, points, price, supply, product] of creditPacks) {
+  function fixture(t: Parameters<typeof setup>[0]) {
+    const s = setup(t)
+    if (points === 150 || points === 1000) {
+      s.db.prepare("INSERT INTO catalog_plans(id,product_id,name,price_cents,enabled,updated_at) VALUES (?,'codex-credits',?,?,1,0)")
+        .run(plan, points + ' 点', price)
+    }
     s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ [plan]: product })
     Object.assign(s.products[0], { product_code: product, supply_price: supply })
+    return s
+  }
+
+  test(`Codex ${points} points freeze the correct SKU and retail price, require verified payment and finish only after recharge success`, async t => {
+    const s = fixture(t), buyer = await s.buyer()
+    s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
     const payload = { plan, expectedPrice: price, email: 'buyer@example.test', key: crypto.randomUUID() }
     const response = await s.call('/api/orders', payload, buyer)
     assert.equal(response.status, 201, await response.clone().text())
@@ -67,14 +115,12 @@ for (const [plan, points, price, supply] of [['codex-credits-250', 250, 9900, '7
   })
 
   test(`Codex ${points} points reject changed prices, unavailable supply, CDK-only products and foreign buyers`, async t => {
-    const s = setup(t), buyer = await s.buyer()
-    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ [plan]: `chatgpt_codex_${points}_cdk` })
-    Object.assign(s.products[0], { product_code: `chatgpt_codex_${points}_cdk`, supply_price: supply })
+    const s = fixture(t), buyer = await s.buyer()
     const create = (expectedPrice = price) => s.call('/api/orders', { plan, expectedPrice, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
     assert.equal((await create(price - 100)).status, 409)
     s.products[0].available = false; assert.equal((await create()).status, 409)
     s.products[0].available = true; s.products[0].delivery_modes = ['cdk']; assert.equal((await create()).status, 409)
-    s.products[0].delivery_modes = ['auto_recharge']; s.products[0].supply_price = '250.00'; assert.equal((await create()).status, 409)
+    s.products[0].delivery_modes = ['auto_recharge']; s.products[0].supply_price = ((price + 1) / 100).toFixed(2); assert.equal((await create()).status, 409)
     s.products[0].supply_price = supply
     const response = await create(); assert.equal(response.status, 201, await response.clone().text())
     const order = (await response.json()).order

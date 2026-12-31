@@ -142,10 +142,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const partnerShop = Boolean(store.partner)
   const isDetail = page === 'product/' + product.id
   const partnerProduct = partnerShop && (page === 'product/chatgpt' || page === 'product/codex-credits')
-  const plans = productPlans(product.id).map(p => {
-    const offer = store.catalog.find(item => item.id === p.id && item.product_id === product.id && !item.delisted)
-    return { ...p, price: offer ? offer.price_cents / 100 : p.price, enabled: Boolean(offer?.enabled), listed: Boolean(offer) }
-  })
+  const plans = productPlans(product.id, store.catalog, selected)
   const scopedPlans = partnerProduct ? plans.filter(p => p.listed) : plans
   const productHidden = store.hiddenProductIds.includes(product.id) || !scopedPlans.length
   // Respect explicit credit-pack links without changing the default for unlinked visits.

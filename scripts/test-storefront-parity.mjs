@@ -89,6 +89,23 @@ for (const { id, product_id } of [...tiers, ...credits]) {
     })
 }
 
+for (const points of [150, 1000]) {
+  const id = 'codex-credits-' + points
+  const route = '/product/codex-credits#plan-' + id
+  for (const partner of [false, true]) {
+    check(`Unlisted ${id} cannot select another pack on ${partner ? 'partner' : 'platform'}`,
+      { partner, plans: credits, route }, async page => {
+        await page.locator('.unavailable-plan').waitFor()
+        assert.equal(await page.locator('.summary-cta:visible, .mobile-purchase-bar:visible').count(), 0)
+      })
+  }
+  check('Only a catalog quote makes the new pack selectable ' + id,
+    { partner: false, plans: [...credits, offer(id, points + ' 点', 12345)], route }, async page => {
+      await page.locator('.plan-option.is-selected #plan-' + id).waitFor()
+      assert.equal(await page.locator('.summary-total .total-price').innerText(), '¥123.45')
+    })
+}
+
 check('A removed platform credit link never falls back to the other pack',
   { partner: false, plans: [credits[0]], route: '/product/codex-credits#plan-codex-credits-500' }, async page => {
     await page.locator('.unavailable-plan').waitFor()
