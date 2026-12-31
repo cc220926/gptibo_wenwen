@@ -206,7 +206,8 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     return () => { controller.abort(); stop(); setSalesCount(undefined) }
   }, [showChatgptSales])
   const browsingProducts = page === 'store' || page.startsWith('product/')
-  const greenShop = platformBrand && locale === 'zh-CN' && browsingProducts
+  const harborShop = platformBrand && locale === 'zh-CN'
+  const greenShop = harborShop && browsingProducts
   const infoId = greenShop && page === 'store' ? infoFromHash(planFragment) : undefined
   const design = store.catalogReady && locale === 'zh-CN' && !infoId && (page === 'store' || (page === 'product/chatgpt' && showPurchase))
   const mainShopHome = greenShop && page === 'store' && !infoId
@@ -409,7 +410,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     }
   }
   const serviceInfo = infoId ?? (salesMode === 'contact' ? 'gpt-plus' : salesMode === 'external' ? 'codex-sms' : undefined)
-  return <div className={'store-layout store-polished' + (greenShop ? ' shop-home' : '') + (greenShop && !mainShopHome ? ' shop-detail' : '') + (mainShopHome ? ' harbor-home' : '')}>
+  return <div data-harbor={harborShop || undefined} className={'store-layout store-polished' + (greenShop ? ' shop-home' : '') + (greenShop && !mainShopHome ? ' shop-detail' : '') + (mainShopHome ? ' harbor-home' : '')}>
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>{t('跳转至内容')}</a>
     <header ref={headerRef} className={greenShop ? 'site-header shop-header' : 'site-header'}><div className="header-inner">
       <button className="brand" onClick={() => navigate('store')} aria-label={brandName + (locale === 'en' ? ' home' : ' 首页')}><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></button>

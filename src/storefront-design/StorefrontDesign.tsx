@@ -15,6 +15,7 @@ import { startEffects, type DesignState } from './effects.js'
 import markup from './storefront.html?raw'
 import simpleCatalog from './simple-catalog.html?raw'
 import simpleCss from './simple-catalog.css?inline'
+import harborMotion from './harbor-motion.css?inline'
 import serviceCss from './simple-service.css?inline'
 import productCss from './product-detail.css?inline'
 import subscriptionMarkup from './subscription-detail.html?raw'
@@ -185,6 +186,8 @@ function setupMainShop(template: DocumentFragment) {
   const chiclets = template.querySelector('.chiclets')!
   tiles.querySelector('.harbor-hero')!.after(chiclets)
   chiclets.querySelector('.chiclet-orders')!.remove()
+  const codexIcon = chiclets.querySelector('.mark-codex')!
+  codexIcon.replaceChildren(template.querySelector('#t-codex svg')!.cloneNode(true))
   const chat = chiclets.querySelector<HTMLAnchorElement>('[data-chatgpt-link]')!
   chat.href = '#/'
   chat.dataset.jump = 'chatgpt'
@@ -316,7 +319,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
       amount.replaceChildren(price, unit)
       const label = shortcut.querySelector('strong')!
       label.textContent = tierStatus
-      shortcut.setAttribute('aria-label', [tier.name, price + '/月', tierStatus || '选择套餐'].join('，'))
+      shortcut.setAttribute('aria-label', [tier.name, shortcut.querySelector('.plan-use')!.textContent, price + '/月', tierStatus || '选择套餐'].join('，'))
       continue
     }
     amount.textContent = price + '/月' + (tierStatus ? '\n' + tierStatus : '')
@@ -422,7 +425,7 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    const homeStyles = latest.current.props.partner ? [] : [simpleCss, serviceCss, productCss, subscriptionCss]
+    const homeStyles = latest.current.props.partner ? [] : [simpleCss, harborMotion, serviceCss, productCss, subscriptionCss]
     style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss, ...homeStyles].join('\n')
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'

@@ -91,7 +91,7 @@ export function OrdersWorkspace({
       <h2>正在连接订单服务</h2><p>读取服务器记录后显示订单。</p>
     </div> : filtered.length ? <ul className="order-list orders-panel" aria-label="订单记录">
       {filtered.map(order => <OrderRow key={order.id} order={order} testingEnabled={testingEnabled} onOpen={onOpen} />)}
-    </ul> : <div className="empty-orders orders-panel">
+    </ul> : <div className="empty-orders orders-panel" data-empty={!hasOrders || undefined}>
       <div className="empty-icon"><Search size={26} strokeWidth={1.5} aria-hidden="true" /></div>
       <h2>{hasOrders ? '没有找到匹配的订单' : '还没有购买记录'}</h2>
       <p>{hasOrders ? '试试其他订单号，或切换订单状态。' : '下单后，可在这里查看进度与服务结果。'}</p>

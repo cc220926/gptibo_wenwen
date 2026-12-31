@@ -134,6 +134,62 @@ export function startEffects(root, get) {
     })
     passes.forEach(c => on(c, 'click', () => { get().navigate('product/chatgpt', '#plan-' + c.dataset.plan) }))
   }
+  if (!get().partner) {
+    const home = $('#home')
+    const motion = $('.motion-switch')
+    const setPaused = paused => {
+      home.toggleAttribute('data-still', paused)
+      motion.title = paused ? '播放首页动效' : '暂停首页动效'
+      motion.setAttribute('aria-label', motion.title)
+    }
+    try { setPaused(sessionStorage.getItem('harbor-paused') === 'true') } catch { /* Storage may be disabled. */ }
+    on(motion, 'click', () => {
+      const paused = !home.hasAttribute('data-still')
+      setPaused(paused)
+      try { sessionStorage.setItem('harbor-paused', String(paused)) } catch { /* Keep the in-page setting. */ }
+    })
+    const visible = new Set()
+    const watchHarbor = observer(entries => {
+      for (const { isIntersecting, target } of entries) {
+        if (isIntersecting) visible.add(target)
+        else visible.delete(target)
+      }
+      home.toggleAttribute('data-offscreen', !visible.size)
+    })
+    watchHarbor.observe($('.harbor-hero'))
+    watchHarbor.observe($('#home-plans'))
+
+    // Touch browsers may defer :active until release. Let scrolling cancel the press.
+    let pressed
+    const release = () => {
+      pressed?.removeAttribute('data-pressed')
+      pressed = null
+    }
+    on(home, 'pointerdown', event => {
+      if (!event.isPrimary || event.pointerType !== 'touch' || reduced()) return
+      release()
+      pressed = event.target.closest('.tiles a')
+      pressed?.setAttribute('data-pressed', '')
+    })
+    on(window, 'pointerup', release, { capture: true })
+    on(window, 'pointercancel', release, { capture: true })
+    on(window, 'blur', release)
+
+    // Only one explanation is open at a time within each row.
+    for (const row of $$('.membership .harbor-heading, .harbor-assurances')) {
+      const buttons = [...row.querySelectorAll('button[aria-controls]')]
+      const update = active => {
+        for (const button of buttons) {
+          const panel = root.getElementById(button.getAttribute('aria-controls'))
+          button.setAttribute('aria-expanded', String(button === active))
+          panel.hidden = button !== active
+        }
+      }
+      for (const button of buttons) {
+        on(button, 'click', () => update(button.getAttribute('aria-expanded') === 'true' ? null : button))
+      }
+    }
+  }
   const present = () => {
     const state = get()
     const detail = state.detail

@@ -22,9 +22,15 @@
   --shop-cloud: #0e1624;
   --shop-rule: #32415a;
   --harbor-tint: #223e65;
-  --harbor-art-filter: invert(1) hue-rotate(180deg);
+  --harbor-art-filter: invert(1) contrast(1.035) hue-rotate(180deg) brightness(1.48) saturate(.84);
   --harbor-art-blend: screen;
-  --harbor-night: brightness(.8);
+  --harbor-night: brightness(.58) saturate(1.25);
+  --harbor-reflection: #99caff35;
+  --harbor-dusk: linear-gradient(120deg,#0e2744,#234970);
+  --harbor-sky: linear-gradient(118deg,#102744f5 0%,#0e3158c9 43%,#12345e63 87%);
+  --harbor-headline: #fff;
+  --harbor-caption: #e2efff;
+  --harbor-link-hover: #fff;
 }
 .store-polished > .shop-header {
   background: var(--shop-paper);
@@ -87,7 +93,7 @@
 .harbor-footer {
   text-align: center;
   color: var(--shop-muted);
-  padding: 12px 10px 0;
+  padding: 0 10px;
   font-size: 13px;
 }
 .harbor-footer nav { display: flex; justify-content: center; gap: 26px; margin-bottom: 5px; }
@@ -138,4 +144,53 @@
   .shop-header .header-inner .brand { font-size: 14px; }
   .shop-header .shop-orders svg { display: none; }
   .shop-header .shop-actions :is(button,.shop-support) { padding-inline: 3px; }
+}
+
+/* Keep the search icon for an empty filter result. */
+[data-harbor] .empty-orders:is([role=status],[data-empty])::before,
+body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .result-icon {
+  content: "";
+  display: block;
+  width: 144px;
+  height: 72px;
+  margin: 0 auto 16px;
+  border-radius: 0;
+  background: url('/harbor/boats.webp') left top / 200% 200% no-repeat;
+  mix-blend-mode: multiply;
+}
+[data-harbor] .empty-orders[data-empty] .empty-icon,
+body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .processing-spinner { display: none; }
+body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .result-icon {
+  background-position: right top;
+  width: 124px;
+  height: 62px;
+}
+:root[data-storefront-theme="dark"] [data-harbor] .empty-orders::before,
+:root[data-storefront-theme="dark"] body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .result-icon {
+  filter: invert(1) contrast(1.035) hue-rotate(180deg) brightness(1.48) saturate(.84);
+  mix-blend-mode: screen;
+}
+body:has(.store-layout[data-harbor]) .purchase-flow .live-success-summary .result-icon.success {
+  width: 124px;
+  border-radius: 16px;
+  background: url('/harbor/lighthouse.webp') center / cover;
+  justify-items: start;
+  padding-left: 12px;
+}
+body:has(.store-layout[data-harbor]) .live-success-summary .t-success-check {
+  background: #fff;
+  color: #087e59;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-harbor] .empty-orders[role=status]::before,
+  body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .result-icon {
+    animation: harbor-depart 4s ease-in-out;
+  }
+}
+@keyframes harbor-depart {
+  0% { transform: translateX(-9px); }
+  35% { transform: translate(-5px,-3px) rotate(2deg); }
+  70% { transform: translate(-2px,1px) rotate(-1deg); }
+  100% { transform: none; }
 }

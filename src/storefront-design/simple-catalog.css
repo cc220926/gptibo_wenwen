@@ -32,26 +32,19 @@
   isolation: isolate;
   border-radius: clamp(18px,2vw,30px);
   overflow: hidden;
-  color: #091932;
-  background: linear-gradient(120deg,#edf4fd,#dfeeff);
-  padding: clamp(28px,2.9vw,45px) 5.5%;
+  color: var(--harbor-headline,#091932);
+  background: var(--harbor-dusk,linear-gradient(120deg,#edf4fd,#dfeeff));
+  padding: clamp(25px,2.65vw,41px) 5.5%;
 }
-.harbor-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 39%;
-  z-index: -1;
-  background: url('/harbor/coast.webp') right bottom / 100% 100% no-repeat;
-  mask-image: linear-gradient(90deg,transparent,#000 19%);
-}
+
 .harbor-hero h2 {
   margin: 0;
   font: 700 clamp(36px,4.3vw,66px)/1.18 "Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;
   letter-spacing: -.035em;
 }
-.harbor-hero p { margin: .4em 0 0; font-size: clamp(16px,1.55vw,24px); color: #273246; }
-.harbor-hero div, .harbor-hero a, .harbor-hero button { display: flex; align-items: center; }
-.harbor-hero div { gap: 1.7em; margin-top: 1.45em; font-size: clamp(15px,1.25vw,19px); }
+.harbor-hero p { margin: .4em 0 0; font-size: clamp(16px,1.55vw,24px); color: var(--harbor-caption,#273246); }
+.hero-actions, .harbor-hero a, .hero-actions button { display: flex; align-items: center; }
+.hero-actions { gap: 1.7em; margin-top: 1.45em; font-size: clamp(15px,1.25vw,19px); }
 #home .harbor-hero a {
   padding: .64em 1.24em;
   background: #0562ea;
@@ -60,10 +53,10 @@
   font-weight: 600;
 }
 #home .harbor-hero a:hover { background: #004fca; }
-.harbor-hero svg { margin-right: .35em; }
-.harbor-hero button { background: none; border: none; color: #39465a; padding: .65em 0; cursor: pointer; }
-.harbor-hero button:hover { color: #0753aa; }
-.harbor-hero button::after, .harbor-services a::after, .harbor-tools a::after {
+.hero-actions svg { margin-right: .35em; }
+.hero-actions button { background: none; border: none; color: var(--harbor-caption,#39465a); padding: .65em 0; cursor: pointer; }
+.hero-actions button:hover { color: var(--harbor-link-hover,#0753aa); }
+.hero-actions button::after, .harbor-services a::after, .harbor-tools a::after {
   content: "";
   display: inline-block;
   width: .46em;
@@ -93,22 +86,21 @@
 #home .tiles .mark {
   display: grid;
   place-items: center;
-  width: 1.46em;
-  height: 1.46em;
+  width: 1.38em;
+  height: 1.38em;
   background: transparent;
   flex: none;
 }
 #home .tiles .mark svg { width: 100%; height: 100%; }
 #home .tiles :is(.mark-chatgpt,.mark-codex) { color: inherit; }
 #home .tiles .mark-apple-id .apple-id-logo { width: 1.15em; }
-#home .tiles .mark-muse { background: var(--store-tint); border-radius: 32%; padding: .13em; }
-#home .tiles .mark-codex svg { display: none; }
-#home .tiles .mark-codex::before { content: ">_"; font: 650 1.2em/1 monospace; }
+#home .tiles .mark-muse { background: var(--store-tint); border-radius: 32%; padding: .04em; }
+#home .tiles .mark-codex svg { fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linejoin: round; stroke-linecap: round; }
 .harbor-heading, .harbor-heading h2, .payment-notes { display: flex; align-items: center; gap: .5em; }
 .harbor-heading {
   margin: 0 0 .64em;
   font-size: clamp(24px,2.3vw,36px);
-  font-weight: 690;
+  font-weight: 640;
   line-height: 1.24;
   letter-spacing: -.025em;
 }
@@ -116,7 +108,6 @@
 #home .harbor-heading .mark { width: 1.24em; height: 1.24em; }
 .harbor-heading > svg, .harbor-flow svg { color: var(--blue); }
 .payment-notes { margin-left: auto; color: var(--ink-2); font-size: clamp(14px,1.2vw,18px); font-weight: 450; letter-spacing: 0; }
-.payment-notes span { margin-left: .8em; padding-left: 1.3em; border-left: 1px solid #aab6c6; }
 .harbor-plans, .harbor-tools, .harbor-services { display: grid; gap: var(--shop-gap); grid-template-columns: repeat(4,minmax(0,1fr)); }
 .harbor-plans a, .harbor-tools a, .harbor-services {
   background: var(--white);
@@ -127,40 +118,63 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 6.8% 7.6%;
-  aspect-ratio: 1.22;
-  font-size: clamp(21px,2.27vw,35px);
+  padding: 6% 7% 5.5%;
+  font-size: clamp(21px,2.1vw,32px);
   line-height: 1.16;
   letter-spacing: -.035em;
   isolation: isolate;
   overflow: hidden;
 }
-.harbor-plans a::before, .harbor-tools a::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
+.plan-use {
+  margin-top: .4em;
+  font-size: clamp(13px,1.04vw,16px);
+  font-weight: 420;
+  letter-spacing: 0;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.harbor-plans b { font-weight: 650; }
+.harbor-plans em { font-style: normal; font-weight: 690; margin-top: auto; }
+.vessel {
+  position: relative;
+  width: 118%;
+  margin: 0 -9%;
+  aspect-ratio: 2;
+  --heave: clamp(1.7px,.22vw,3.3px);
+  --roll: 1.45deg;
+}
+.vessel, .harbor-tools a::before {
   filter: var(--harbor-art-filter,none);
   mix-blend-mode: var(--harbor-art-blend,multiply);
+}
+.vessel::before, .vessel::after, .harbor-tools a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background-repeat: no-repeat;
 }
-.harbor-plans a::before {
-  width: 111%;
-  aspect-ratio: 2;
-  top: 49%;
-  left: 50%;
-  transform: translate(-50%,-50%);
+.vessel::before {
+  transform-origin: 50% 74%;
   background-image: url('/harbor/boats.webp');
   background-size: 200% 200%;
 }
-.harbor-plans a[href$="#plan-pro-5x"]::before { background-position: right top; }
-.harbor-plans a[href$="#plan-pro-20x"]::before { background-position: left bottom; }
-.harbor-plans a[href$="#plan-pro-25x"]::before { background-position: right bottom; }
-.harbor-plans b, .harbor-plans em { font-style: normal; font-weight: 720; }
+.vessel::after {
+  inset: 73% 14% 9%;
+  background: url('/harbor/tide.svg') center / 100% 100%;
+  mask-image: radial-gradient(ellipse 50% 64% at 50% 0,#000,transparent);
+  opacity: .65;
+}
+.harbor-plans a[href$="#plan-pro-5x"] .vessel { --period: 5.2s; --phase: -3.2s; }
+.harbor-plans a[href$="#plan-pro-20x"] .vessel { --period: 5.9s; --phase: -1.8s; --roll: 1deg; }
+.harbor-plans a[href$="#plan-pro-25x"] .vessel { --period: 6.8s; --phase: -5.5s; --roll: .65deg; --heave: 1.7px; }
+.harbor-plans a[href$="#plan-pro-5x"] .vessel::before { background-position: right top; }
+.harbor-plans a[href$="#plan-pro-20x"] .vessel::before { background-position: left bottom; }
+.harbor-plans a[href$="#plan-pro-25x"] .vessel::before { background-position: right bottom; }
 .harbor-plans small { font-size: .54em; margin-left: .32em; color: var(--ink-2); font-weight: 450; }
 .harbor-plans strong {
   position: absolute;
-  bottom: 7%;
+  bottom: 5%;
   right: 6%;
   color: var(--blue);
   background: var(--harbor-tint);
@@ -174,33 +188,73 @@
   height: 1.62em;
   font: 500 .8em/1 Arial,sans-serif;
 }
-.harbor-plans [data-unavailable] strong { font-size: 12px; color: var(--ink-2); padding: 4px 7px; top: 6%; bottom: auto; }
-.harbor-plans [data-unavailable]::before { opacity: .56; }
+.harbor-plans [data-unavailable] strong { font-size: 12px; color: var(--ink-2); padding: 4px 7px; top: 5%; bottom: auto; }
+.harbor-plans [data-unavailable] .vessel { opacity: .56; }
 #home .harbor-plans a:hover strong:empty { color: var(--white); background: var(--blue); }
-@media (prefers-reduced-motion: no-preference) {
-  .harbor-plans a, .harbor-tools a { transition: transform .2s,box-shadow .2s; }
-  .harbor-plans a:hover, .harbor-tools a:hover { transform: translateY(-3px); box-shadow: 0 10px 25px #23446812; }
+.plan-guide, .harbor-assurances button, .harbor-answer button {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-weight: 500;
+  min-height: 40px;
+  font-size: clamp(14px,1.1vw,16px);
+  cursor: pointer;
+  padding: 0;
 }
+.plan-guide::after, .harbor-extra summary::after {
+  content: "";
+  width: .4em;
+  height: .4em;
+  margin: -.15em 0 0 .54em;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+.plan-guide[aria-expanded=true]::after, .harbor-extra[open] summary::after { margin-top: .22em; transform: rotate(225deg); }
+.harbor-assurances {
+  display: flex;
+  justify-content: center;
+  gap: clamp(20px,5vw,74px);
+  margin-top: 1.2em;
+  border-top: 1px solid var(--hair);
+  padding-top: .5em;
+}
+.harbor-assurances button { color: var(--ink-2); gap: .45em; }
+.harbor-assurances button:is(:hover,[aria-expanded=true]), #home .harbor-answer a { color: var(--blue); }
+.harbor-answer {
+  font-size: 15px;
+  line-height: 1.7;
+  background: var(--white);
+  border-radius: var(--shop-radius);
+  padding: 18px 22px;
+  margin: 6px 0 16px;
+  color: var(--ink-2);
+}
+.harbor-answer b { color: var(--ink); }
+.harbor-answer p { margin: .24em 0 0; }
+.harbor-answer a { display: inline-block; padding-top: .6em; }
 .harbor-flow, .harbor-flow b, .harbor-flow ol, .harbor-flow li { display: flex; align-items: center; }
-.harbor-flow { margin: 2.2em 2% .25em; font-size: clamp(15px,1.3vw,20px); gap: 7%; }
+.harbor-flow { margin: 1.6em 2% .25em; font-size: clamp(15px,1.3vw,20px); gap: 7%; }
 .harbor-flow ol { flex: 1; list-style: none; padding: 0; margin: 0; }
 .harbor-flow li, .harbor-flow b { gap: .7em; }
 .harbor-flow li:not(:last-child) { flex: 1; }
 .harbor-flow li:not(:last-child)::after { content: ""; height: 1px; flex: 1; margin-inline: 1.4em 2em; background: #adbbce; }
 .harbor-flow span { font-size: .9em; font-weight: 600; background: var(--harbor-tint); color: var(--blue); border-radius: 50%; width: 2em; line-height: 2; text-align: center; }
 #home .harbor-flow:hover, #home .harbor-services a:hover { color: var(--blue); }
-#home :is(#codex,#more-products) { margin-top: clamp(26px,3vw,46px); }
+#home :is(#codex,#more-products) { margin-top: clamp(20px,2.2vw,36px); }
 .harbor-tools { grid-template-columns: repeat(2,minmax(0,1fr)); }
 #home .harbor-tools .codex-item {
   position: relative;
   isolation: isolate;
-  padding: 5% 8% 5% 39%;
+  padding: 5% 8% 5% 40%;
   gap: .25em;
   justify-content: center;
   font-size: clamp(21px,1.8vw,28px);
 }
 .harbor-tools a::before {
-  inset: 9% 61% 9% 3%;
+  inset: 10% 63% 10% 6%;
   background-image: url('/harbor/terminal.webp');
   mask-image: radial-gradient(ellipse closest-side,#000 80%,transparent 115%);
   background-size: contain;
@@ -218,21 +272,23 @@
   align-items: center;
   padding: 1em;
   font-size: clamp(16px,1.4vw,21px);
-  font-weight: 560;
+  font-weight: 510;
   outline-offset: -3px;
 }
 .harbor-services a::after { margin-left: auto; color: var(--ink-2); margin-right: .23em; }
 .harbor-services .fine { font-size: .8em; color: var(--ink-2); margin: 0; }
 .harbor-services .account-link { grid-column: 1/-1; }
-.harbor-extra { padding-top: 12px; }
-.harbor-extra summary { cursor: pointer; font-size: 14px; color: var(--ink-2); width: fit-content; margin: auto; padding: 14px; }
+.harbor-extra { margin-top: clamp(18px,2vw,32px); }
+.harbor-extra::before { content: ""; display: block; width: var(--shop-width); margin: auto; border-top: 1px solid var(--hair); }
+.harbor-extra summary { display: flex; align-items: center; cursor: pointer; font-size: 14px; color: var(--ink-2); width: fit-content; margin: auto; padding: 14px 12px 6px; }
+.harbor-extra summary::-webkit-details-marker { display: none; }
+.harbor-extra summary:hover { color: var(--blue); }
 #home .harbor-extra .store-head { width: var(--shop-width); }
-.harbor-extra[open] { background: var(--white); margin-top: 16px; }
+.harbor-extra[open] { background: var(--white); }
 
 @media (max-width: 979px) {
   .surface.home-polished { --shop-width: calc(100% - 32px); }
-  .harbor-plans [data-unavailable] strong { font-size: 10px; top: 26%; right: 5%; }
-  .harbor-plans a { aspect-ratio: 1.07; }
+  .harbor-plans [data-unavailable] strong { font-size: 10px; right: 5%; }
   .harbor-flow { gap: 3%; margin-inline: 0; }
   .harbor-flow li:not(:last-child)::after { margin-inline: .6em 1.3em; }
   .harbor-services .fine { display: none; }
@@ -240,18 +296,14 @@
 @media (max-width: 760px) {
   .surface.home-polished { --shop-width: calc(100% - 22px); --shop-gap: 8px; --shop-radius: 14px; }
   #home .tiles { padding-top: 12px; }
-  .harbor-hero { min-height: 46vw; padding: 5.4% 4.3% 14%; border-radius: 16px; }
-  .harbor-hero::before {
-    inset: 0;
-    background-image: url('/harbor/lighthouse.webp');
-    mask-image: none;
-  }
-  .harbor-hero h2 { font-size: 6.75vw; }
+  .harbor-hero { min-height: 48vw; padding: 5.6% 4.8% 14%; border-radius: 16px; }
+
+  .harbor-hero h2 { font-size: 6.5vw; }
   .harbor-hero p { font-size: clamp(12px,3.42vw,19px); }
-  .harbor-hero div { font-size: clamp(12px,3.3vw,18px); gap: 1.2em; margin-top: .55em; }
+  .hero-actions { font-size: clamp(12px,3.3vw,18px); gap: 1.2em; margin-top: .75em; }
   #home .harbor-hero a { padding: .55em 1.1em; }
   .harbor-hero a span { display: none; }
-  #home .tiles .chiclets { padding: 17px 0 22px; gap: 1px; }
+  #home .tiles .chiclets { padding: 15px 0 13px; gap: 1px; }
   #home .chiclets .chiclet {
     padding: .48em .25em;
     gap: .4em;
@@ -262,19 +314,23 @@
   }
   #home .chiclets .chiclet .mark { width: 1.74em; height: 1.74em; }
   #home .chiclets .chiclet .apple-id-logo { width: 1.5em; }
-  #home .chiclets .chiclet .mark-codex::before { font-size: 1.45em; }
   .harbor-heading { font-size: clamp(18px,5.3vw,25px); margin-bottom: .72em; }
-  .payment-notes { font-size: clamp(11px,3vw,15px); gap: .36em; }
-  .payment-notes span { margin-left: 0; padding-left: 0; border: none; }
-  .payment-notes span::before { content: "·"; margin-right: .35em; }
+  .payment-notes { display: none; }
   .harbor-plans, .harbor-services { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .harbor-plans a { aspect-ratio: 1.2; padding: 6.6% 7%; font-size: clamp(18px,5.25vw,29px); }
+  .harbor-plans a { padding: 6.4% 7% 5.5%; font-size: clamp(18px,5vw,27px); }
+  .plan-use { margin-top: .3em; font-size: clamp(11.5px,3.05vw,15px); }
+  #home .harbor-heading:has(.plan-guide) { margin-bottom: .36em; }
+  .plan-guide { margin-left: auto; font-size: clamp(13px,3.28vw,15px); padding-right: 4px; }
+  .harbor-assurances { justify-content: space-between; padding: 4px 0 0; gap: 0; margin-top: 14px; }
+  .harbor-assurances button { font-size: clamp(11px,3vw,14px); gap: .25em; }
+  .harbor-answer { font-size: 14px; padding: 14px; }
+  #home .harbor-tools .codex-item b { font-weight: 600; }
   .harbor-flow { margin: 17px 0 0; font-size: clamp(12px,3.25vw,16px); }
   .harbor-flow b { display: none; }
   .harbor-flow li { flex: 1; flex-direction: column; gap: .35em; position: relative; }
   .harbor-flow li:not(:last-child)::after { margin: 0; position: absolute; left: 72%; width: 56%; top: .94em; }
-  #home .harbor-tools .codex-item { padding: 8.5% 3% 8.5% 46%; font-size: clamp(13px,3.65vw,20px); }
-  .harbor-tools a::before { inset: 8% 55% 8% 3%; }
+  #home .harbor-tools .codex-item { padding: 9% 2% 9% 45%; font-size: clamp(13px,3.65vw,20px); }
+  .harbor-tools a::before { inset: 10% 58% 10% 3%; }
   .harbor-tools a::after { top: auto; bottom: 25%; right: 9%; }
   #home .harbor-tools .codex-item span { font-size: .9em; }
   .harbor-services a { font-size: clamp(13px,3.76vw,18px); gap: .52em; padding: .92em 1em; }
@@ -282,6 +338,6 @@
   .harbor-extra summary { padding: 10px; font-size: 13px; }
 }
 @media (max-width: 365px) {
-  .payment-notes svg { display: none; }
+  .harbor-plans [data-unavailable] strong { padding: 3px 4px; }
   .harbor-tools a::after { display: none; }
 }
