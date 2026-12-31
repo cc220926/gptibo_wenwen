@@ -366,3 +366,53 @@ test('an orphaned success cannot inflate pass rates when an earlier batch was lo
   assert.equal(current.verified,1)
   assert.deepEqual([v.warm,v.warmOK,v.started,v.firstPassed,v.passed,v.p50],[0,0,1,0,0,null])
 })
+
+test('social report counts one paid visit, distinct live orders and actual gross per post', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const at = Date.parse('2026-12-28T12:00:00+08:00')
+  const record = (visit: string, platform: string, content: string, campaign = 'credits') =>
+    recordConversions(request('/api/conversions', { ...batch([event('visit')], visit), source: 'social',
+      social: { platform, medium: 'social', campaign, content } }), s.env, at)
+  const visit = id()
+  const paid = await recordOrder(s, visit, id(), at)
+  await record(visit, 'threads', 'a')
+  await record(visit, 'xhs', 'later')
+  await record(id(), 'threads', 'a')
+  await record(id(), 'threads', 'b')
+  await record(id(), 'threads', 'a', 'other')
+  await record(id(), 'xhs', 'a')
+  pay(s, paid, at + 1)
+  s.db.prepare(`INSERT INTO order_events(id,order_id,actor,action,to_status,order_version,created_at)
+    VALUES(?,?,'system','payment-confirmed','session',2,?)`).run(id(), paid, at + 2)
+  pay(s, await recordOrder(s, visit, id(), at, 9900), at + 3)
+  await recordOrder(s, visit, id(), at)
+  const load = (now: number, query = '') => conversionReport(s.env, new URL(origin + '?' + query), now)
+  const result = await load(at + 5)
+  assert.equal(result.socialPosts.length, 4)
+  assert.deepEqual({...result.socialPosts[0]}, { platform: 'threads', medium: 'social', campaign: 'credits', content: 'a',
+    visits: 2, orders: 3, paidOrders: 2, paid: 1, grossCents: 23800 })
+  assert.equal(result.current.visits, 5)
+  assert.equal((await load(at + 2)).socialPosts[0].grossCents, 13900)
+  assert.deepEqual((await load(at + 5, 'source=bing')).socialPosts, [])
+  assert.deepEqual((await load(at + 5, 'device=mobile')).socialPosts, [])
+  assert.doesNotMatch(JSON.stringify(result), new RegExp(visit + '|' + paid + '|later'))
+})
+
+test('social labels are optional and bounded, cannot inject payment data, and expire with the visit', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const at = Date.parse('2026-12-28T12:00:00+08:00')
+  const entries = [
+    undefined, { platform: 'not-a-platform' },
+    { platform: 'wechat', campaign: 'https://private.invalid', medium: 'x'.repeat(65), content: 'a@b.example', paidOrders: 99 },
+  ]
+  for (const social of entries) {
+    const body = { ...batch([event('visit')]), source: 'social', social }
+    assert.equal((await recordConversions(request('/api/conversions', body), s.env, at)).status, 204)
+  }
+  const rows = (await conversionReport(s.env, new URL(origin), at)).socialPosts
+  assert.deepEqual(rows.map(r => [r.platform,r.visits,r.orders,r.paidOrders,r.grossCents]), [[null,2,0,0,0],['wechat',1,0,0,0]])
+  assert.ok(rows.every(r => !r.content && !r.medium && !r.campaign))
+  await expireConversions(s.env, at + 30 * 86400000)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM conversion_visits').get()!.n, 0)
+  assert.equal(s.db.prepare('SELECT visits FROM conversion_daily_totals').get()!.visits, 3)
+})

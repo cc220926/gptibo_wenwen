@@ -108,3 +108,10 @@
   .conversion-report .conversion-verification { grid-template-columns: minmax(0, 1fr); }
   .conversion-report .conversion-summary .conversion-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.conversion-social .conversion-table tbody th:first-child {
+  max-width: min(220px, 42vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.conversion-social .conversion-table small { display: block; color: var(--muted-foreground); font-weight: 400; }

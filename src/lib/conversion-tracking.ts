@@ -1,3 +1,4 @@
+import { socialPlatforms, socialTag, type SocialPlatform, type SocialTag } from '../../shared/social-attribution.ts'
 import { conversionSources, type ConversionEvent, type ConversionKind, type ConversionSource } from '../../shared/conversion.ts'
 import { campaignSource } from '../../shared/github-source.ts'
 import { storefrontSalesMode } from '../../shared/storefront-sales.ts'
@@ -18,8 +19,8 @@ export type ConversionProduct = Pick<ConversionEvent, 'product' | 'plan' | 'cent
 export type WarmConversionKind = Extract<ConversionKind, 'warm_start' | 'warm_ok' | 'warm_error'>
 type EventFields = Pick<ConversionEvent, 'round' | 'provider' | 'ms'>
 type ClientEvent = Omit<ConversionEvent, 'id' | 'attempt'>
-type Visit = { visit: string; source: ConversionSource; lastSeen: number }
-type Batch = Pick<Visit, 'visit' | 'source'> & { partner?: string; events: ConversionEvent[] }
+type Visit = { visit: string; source: ConversionSource; social?: SocialTag; lastSeen: number }
+type Batch = Pick<Visit, 'visit' | 'source' | 'social'> & { partner?: string; events: ConversionEvent[] }
 
 export type ConversionAttempt = {
   record: (kind: ConversionKind, fields?: EventFields) => void
@@ -50,13 +51,33 @@ function knownSource(value: string): ConversionSource | undefined {
   if (label === 'chatgpt' || is('chatgpt.com') || is('chat.openai.com')) return 'chatgpt'
   if (['perplexity.ai', 'claude.ai', 'gemini.google.com', 'copilot.microsoft.com', 'deepseek.com', 'doubao.com', 'kimi.com'].some(is) ||
     ['perplexity', 'claude', 'gemini', 'copilot', 'deepseek', 'doubao', 'kimi'].includes(label)) return 'other_ai'
-  if (['x.com', 't.co', 'twitter.com', 'reddit.com', 'facebook.com', 'instagram.com', 'threads.com', 'threads.net', 'xiaohongshu.com', 'xhslink.com', 'weibo.com', 'bilibili.com', 'zhihu.com', 't.me', 'weixin.qq.com'].some(is) ||
-    ['social', 'x', 'twitter', 'reddit', 'threads', 'wechat', 'weixin', 'xiaohongshu', 'xhs', 'bilibili', 'zhihu', 'telegram'].includes(label)) return 'social'
+  if (label === 'social' || socialPlatform(label)) return 'social'
+}
+
+const socialAliases = new Map<string, SocialPlatform>([
+  ['twitter', 'x'], ['xiaohongshu', 'xhs'], ['weixin', 'wechat'], ['wx', 'wechat'],
+  ['shipinhao', 'wechat_channels'], ['channels', 'wechat_channels'], ['wechat_video', 'wechat_channels'],
+  ['wx_channels', 'wechat_channels'], ['wechat_channel', 'wechat_channels'],
+  ['weixin_channels', 'wechat_channels'], ['视频号', 'wechat_channels'], ['小红书', 'xhs'], ['微信', 'wechat'],
+])
+const socialDomains: [string, SocialPlatform][] = [
+  ['channels.weixin.qq.com', 'wechat_channels'], ['weixin.qq.com', 'wechat'],
+  ['threads.com', 'threads'], ['threads.net', 'threads'], ['xiaohongshu.com', 'xhs'], ['xhslink.com', 'xhs'],
+  ['x.com', 'x'], ['t.co', 'x'], ['twitter.com', 'x'], ['douyin.com', 'douyin'], ['weibo.com', 'weibo'],
+  ['bilibili.com', 'bilibili'], ['zhihu.com', 'zhihu'], ['t.me', 'telegram'], ['reddit.com', 'reddit'],
+  ['facebook.com', 'facebook'], ['instagram.com', 'instagram'],
+]
+function socialPlatform(label: string) {
+  if (Object.hasOwn(socialPlatforms, label)) return label as SocialPlatform
+  return socialAliases.get(label) ?? socialDomains.find(([domain]) => label === domain || label.endsWith('.' + domain))?.[1]
 }
 
 export function conversionSource(referrer: string, page: string): ConversionSource {
   try {
     const current = new URL(page)
+    // Only an explicit, valid post overrides the referrer on a new visit.
+    const platform = socialPlatform(current.searchParams.get('utm_source')?.toLowerCase() ?? '')
+    if (platform && socialTag({ platform, content: current.searchParams.get('utm_content') })?.content) return 'social'
     const previous = referrer ? new URL(referrer) : undefined
     if (previous?.origin === current.origin) return 'unknown'
     const host = previous?.hostname ?? ''
@@ -70,6 +91,17 @@ export function conversionSource(referrer: string, page: string): ConversionSour
   } catch {
     return 'unknown'
   }
+}
+
+function socialLanding(referrer: string, page: string) {
+  const params = new URL(page).searchParams
+  const source = params.get('utm_source')?.toLowerCase() ?? ''
+  const medium = params.get('utm_medium')?.toLowerCase()
+  const platform = socialPlatform(source) ?? (referrer && socialPlatform(new URL(referrer).hostname))
+  return socialTag({
+    platform: platform === 'wechat' && socialPlatform(medium ?? '') === 'wechat_channels' ? 'wechat_channels' : platform,
+    medium, campaign: params.get('utm_campaign'), content: params.get('utm_content'),
+  })
 }
 
 function privateBrowsingSignal(browser: ConversionBrowser) {
@@ -148,7 +180,7 @@ export function createConversionTracker(browser: ConversionBrowser | undefined, 
   const enqueue = (session: Visit, partner: string | undefined, event: ClientEvent, attempt?: string) => {
     if (!browser) return
     touch(storageKey(partner), session)
-    const batch = queue.get(session.visit) ?? { visit: session.visit, source: session.source, partner, events: [] }
+    const batch = queue.get(session.visit) ?? { visit: session.visit, source: session.source, social: session.social, partner, events: [] }
     const payload = eventPayload(browser.crypto.randomUUID(), event, attempt)
     if (payload.kind === 'product' || payload.kind === 'plan') {
       const { product, plan, cents } = payload
@@ -164,14 +196,19 @@ export function createConversionTracker(browser: ConversionBrowser | undefined, 
     if (!visit) {
       try {
         const value = JSON.parse(browser!.sessionStorage.getItem(key) ?? 'null') as Visit | null
-        if (value && uuid.test(value.visit) && Number.isSafeInteger(value.lastSeen) && conversionSources.includes(value.source)) visit = value
+        if (value && uuid.test(value.visit) && Number.isSafeInteger(value.lastSeen) && conversionSources.includes(value.source)) {
+          visit = { visit: value.visit, source: value.source, lastSeen: value.lastSeen, social: socialTag(value.social) }
+        }
       } catch { /* Storage may be inaccessible or its value may be outdated. */ }
     }
     if (visit && time >= visit.lastSeen && time - visit.lastSeen < idleTimeout) {
       visits.set(key, visit)
       return visit
     }
-    visit = { visit: browser!.crypto.randomUUID(), source: conversionSource(browser!.document.referrer, browser!.location.href), lastSeen: time }
+    const referrer = browser!.document.referrer, page = browser!.location.href
+    const source = conversionSource(referrer, page)
+    visit = { visit: browser!.crypto.randomUUID(), source, lastSeen: time,
+      social: source === 'social' ? socialLanding(referrer, page) : undefined }
     visits.set(key, visit)
     enqueue(visit, partner, { kind: 'visit' })
     return visit

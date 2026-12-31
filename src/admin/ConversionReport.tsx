@@ -1,9 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Feedback } from '@/components/workspace-loading'
 import { useResource } from '@/lib/use-resource'
+import { socialPlatforms } from '../../shared/social-attribution.ts'
 import type { ConversionSource } from '../../shared/conversion.ts'
-import type { ConversionBreakdown, ConversionProduct, ConversionReport as Report, ConversionSummary, VerificationStats } from '../../shared/conversion-report.ts'
+import type { ConversionBreakdown, ConversionProduct, ConversionReport as Report, ConversionSummary, SocialPost, VerificationStats } from '../../shared/conversion-report.ts'
 import './conversion-report.css'
 
 const periods: [string, string][] = [['today', '今天'], ['yesterday', '昨天'], ['7', '近 7 天'], ['30', '近 30 天'], ['custom', '自定义']]
@@ -161,6 +162,53 @@ function PriceObservation({ first, last }: { first: number | null; last: number 
   return <>{localDate.format(first)}<small>至 {localDate.format(last)}</small></>
 }
 
+function SocialPosts({ posts }: { posts: SocialPost[] }) {
+  const [expanded, setExpanded] = useState<string>()
+  const groups = new Map<string, SocialPost[]>()
+  for (const post of posts) {
+    const name = post.platform ? socialPlatforms[post.platform] : '未细分平台'
+    const rows = groups.get(name) ?? []
+    rows.push(post)
+    groups.set(name, rows)
+  }
+  function cells(row: Pick<SocialPost, 'visits' | 'orders' | 'paidOrders' | 'grossCents' | 'paid'>) {
+    return <>
+      <td>{counts.format(row.visits)}</td><td>{counts.format(row.orders)}</td>
+      <td>{counts.format(row.paidOrders)}</td><td>{currency.format(row.grossCents / 100)}</td>
+      <td>{formatRate(row.paid, row.visits)}</td>
+    </>
+  }
+  return <div className="conversion-section conversion-social">
+    <h3>社媒来源与帖子</h3>
+    <p className="conversion-note">展开平台查看帖子、活动和媒介。每篇帖子使用不同的 utm_content，例如 post_001。未标记的访问无法追溯到单篇帖子。</p>
+    {posts.length ? <Table title="社媒来源与帖子" headings={['平台 / 帖子', '访问', '下单笔数', '支付笔数', '成交金额', '支付转化率']}>
+      {[...groups].map(([name, rows]) => {
+        const open = expanded === name
+        const total = { visits: 0, orders: 0, paidOrders: 0, grossCents: 0, paid: 0 }
+        for (const row of rows) {
+          total.visits += row.visits
+          total.orders += row.orders
+          total.paidOrders += row.paidOrders
+          total.grossCents += row.grossCents
+          total.paid += row.paid
+        }
+        return <Fragment key={name}>
+          <tr><th scope="row">
+            <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setExpanded(open ? undefined : name)}>
+              <span aria-hidden="true">{open ? '▾' : '▸'}</span>{name}
+            </Button>
+          </th>{cells(total)}</tr>
+          {open && rows.map(row => <tr key={JSON.stringify([row.content,row.campaign,row.medium])}>
+            <th scope="row">{row.content ?? '未标记帖子'}<small>{row.campaign ?? '无活动'} · {row.medium ?? '无媒介'}</small></th>
+            {cells(row)}
+          </tr>)}
+        </Fragment>
+      })}
+    </Table> : <p className="conversion-note">所选范围内暂无社媒访问。</p>}
+    <p className="conversion-note">按每次访问的首次来源统计。成交金额为已确认支付的订单原额，未扣退款。支付转化率为付款访问数除以访问数。</p>
+  </div>
+}
+
 function Breakdown({ title, labels, rows }: { title: string; labels: Record<string, string>; rows: ConversionBreakdown[] }) {
   return <>
     <h4>{title}</h4>
@@ -243,6 +291,7 @@ export function ConversionReport({ revision, partners }: { revision: number; par
           ['实付订单', counts.format(data.current.paidOrders)], ['支付转化率', formatRate(data.current.paid, data.current.visits)],
         ]} />
       </div>
+      {(source === 'all' || source === 'social') && <SocialPosts posts={data.socialPosts ?? []} />}
       <Funnel funnel={data.funnel} />
       <SameTime data={data} />
       <Verification stats={data.verification} />
