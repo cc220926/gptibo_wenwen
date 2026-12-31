@@ -24,11 +24,13 @@
 
 ## GitHub 引流与订单
 
-在管理后台的「访客统计」中查看「搜索、AI 与 GitHub 来源」。展开「GitHub 合计」对比 README、计算器、订阅指南、经博客和其他入口，再展开查看每个位置。博客直接到店另列「教程博客合计」。合计只加一次，支付转化率按有已付订单的访问数除以访问数计算。比如同一次访问里两笔订单都付款，只算一次付款访问。按来源筛查商品浏览到付款之间的步骤，请看[转化分析](conversion-analysis.md)。
+在管理后台的「访客统计」中查看「搜索、AI 与 GitHub 来源」。展开「GitHub 合计」对比 README、计算器、订阅指南、ChatGPT 订阅指南、经博客和其他入口，再展开查看每个位置。博客直接到店另列「教程博客合计」。合计只加一次，支付转化率按有已付订单的访问数除以访问数计算。比如同一次访问里两笔订单都付款，只算一次付款访问。按来源筛查商品浏览到付款之间的步骤，请看[转化分析](conversion-analysis.md)。
 
-公开指南使用固定的 `utm_source=github&utm_medium=referral&utm_campaign=codex_guide_zh`，按位置附加 `utm_content`。全部允许值见 [入口清单](../shared/github-source.ts)。公开链接可转发，统计仅表示从这类链接进入商城的访问。
+两个公开仓库使用 `utm_source=github&utm_medium=referral`，按仓库和入口附加 `utm_campaign`、`utm_content`。全部允许值见[入口清单](../shared/github-source.ts)。公开链接可转发，统计仅表示从这类链接进入商城的访问，无法还原用户最早看到链接的社媒帖子。
 
-- README 按首屏和商城段的现价、历史拆分，指南按篇拆分。旧版 `readme`、`calculator` 保留原有分组，历史不回填。
+- [ChatGPT 订阅指南](https://github.com/cc220926/chatgpt-subscription-guide)直达商城使用 `utm_campaign=chatgpt_subscription_guide`。按 4 个价格入口、6 个商品规格、售后、找回订单和发票共 13 个位置拆分，来源为 `github-subscription-<utm_content>`。
+- 从该指南经 Codex 计算器到店时，计算器沿用 `utm_campaign=codex_guide_zh` 和 `calculator-*` 的位置，另带 `utm_term=subscription-top`、`subscription-example` 或 `subscription-tools`。例如 `github-calculator-result-plus:subscription-example` 计入「ChatGPT 订阅指南 → 计算器 · 示例表 → 结果 · Plus」，不重复计入「计算器」。仅在 GitHub 两个仓库之间跳转不会产生商城访问。
+- [Codex 指南](https://github.com/cc220926/codex-guide-zh)使用 `utm_campaign=codex_guide_zh`。README 按首屏和商城段的现价、历史拆分，指南按篇拆分。旧版 `readme`、`calculator` 保留原有分组，历史不回填。
 - 计算器按现价、历史和六种结果拆分。可用 `utm_term` 标注前序入口，包括指南、博客、README 首屏、示例表、计算器段、Pages 首页和离线工具页。有记录时可继续展开。每次访问只计一个位置，前序入口已包含在该位置合计中。未知前序标记丢弃。
 - 博客的首页、学习路径、3 个专题与 21 篇文章分别使用 `blog-*` 清单中的独立标记，按支付数和访问数排序。计算器区分输入区查价、结果区历史报价及六个商品入口，也可展开查看博客、教程、发布页等前序入口。博客直接到店用 `utm_source=blog`，GitHub 经博客到店用 `utm_source=github`，后者只计入 GitHub。两者仅接受博客主域名 `blog.gptpay1688.com` 或无引荐地址。其他 GitHub 入口只接受 GitHub 域名、指南 Pages 域名或无引荐地址。未细分的 GitHub 访问归「其他」。
 - 匿名顾客在价格页开始访问，浏览商品后才进入转化漏斗。两张表的访问量可能不同，不能相加。来自同一入口的同页面刷新，若浏览器仍带有效的搜索 Cookie，沿用原 30 分钟窗口。GitHub 和博客的匿名统计 Cookie 使用 SameSite=Lax 以便跨站顶层刷新时去重，不用于登录或访问订单。其他入口或落地页会另计。浏览器限制 Cookie、不同标签页共用 Cookie 都会影响归因。

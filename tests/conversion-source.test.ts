@@ -71,7 +71,9 @@ test('main store merges GitHub landings on standalone documents without changing
   const source = conversionSource(origin + '/pricing', origin + '/product/chatgpt')
   assert.equal(source, 'unknown')
   for (const landing of ['/pricing', '/price-history', '/about', '/help/', '/help/codex-reset']) {
-    for (const search of ['github', 'github-readme', 'github-calculator', 'github-calculator-price', 'github-readme-top-history', 'github-guide-credits', 'github-blog-budget', 'github-calculator-result-plus:guide-start']) {
+    for (const search of ['github', 'github-readme', 'github-calculator', 'github-calculator-price', 'github-readme-top-history',
+      'github-guide-credits', 'github-blog-budget', 'github-calculator-result-plus:guide-start',
+      'github-subscription-readme-shop-history', 'github-subscription-invoice', 'github-calculator-price:subscription-tools']) {
       const visit = await track(seed(search, now, landing), { source, now })
       assert.equal(sourceOf(visit), 'github', landing + ' ' + search)
       await track('', { visit, source: 'other', now })
@@ -82,6 +84,7 @@ test('main store merges GitHub landings on standalone documents without changing
   assert.equal(sourceOf(await track(cookie, { source: 'google', now })), 'google')
   assert.equal(sourceOf(await track(cookie, { now: now + 30 * 60_000 })), 'unknown')
   for (const invalid of ['github-private', 'github-guide-compare:blog-home', 'github-calculator-price:fake',
+    'github-subscription-private', 'github-subscription-plus:subscription-top', 'github-calculator-price:subscription-unknown',
     'github-calculator-price:blog-home:blog-budget', 'github-calculator-price:']) {
     assert.equal(sourceOf(await track(seed(invalid, now), { now })), 'unknown', invalid)
   }

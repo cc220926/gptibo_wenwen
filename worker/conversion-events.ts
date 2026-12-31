@@ -1,5 +1,6 @@
 import { socialTag } from '../shared/social-attribution.ts'
-import { blogDomain, blogEntries, calculatorAssists, calculatorEntries, guideEntries, readmeEntries } from '../shared/github-source.ts'
+import { allCalculatorAssists, blogDomain, blogEntries, calculatorEntries, guideEntries,
+  readmeEntries, subscriptionEntries } from '../shared/github-source.ts'
 import { conversionKinds, conversionSources, type ConversionEvent } from '../shared/conversion.ts'
 import { ApiError, body, hash, readCookie, type Env } from './platform.ts'
 import { archiveDailyConversions } from './conversion-report.ts'
@@ -45,11 +46,12 @@ function device(request: Request) {
 const blogSources = JSON.stringify([blogDomain, ...Object.keys(blogEntries)])
 const githubSources = JSON.stringify(['github', 'github-readme', 'github-calculator',
   ...Object.keys({ ...readmeEntries, ...guideEntries, ...blogEntries }).map(key => 'github-' + key),
+  ...Object.keys(subscriptionEntries).map(key => 'github-subscription-' + key),
   ...Object.keys(calculatorEntries).map(key => 'github-' + key),
 ])
 // Validate position and assist independently to avoid sending their Cartesian product to D1.
 const calculatorSources = JSON.stringify(Object.keys(calculatorEntries).map(key => 'github-' + key))
-const calculatorTerms = JSON.stringify(Object.keys(calculatorAssists))
+const calculatorTerms = JSON.stringify(Object.keys(allCalculatorAssists))
 
 export async function recordConversions(request: Request, env: Env, now = Date.now()) {
   if (request.method !== 'POST') throw new ApiError('请使用 POST 提交。',405)

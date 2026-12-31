@@ -65,6 +65,10 @@ test('GitHub referrers and guide links produce one anonymous source without over
   }
   assert.equal(conversionSource('', url + '?utm_source=github'), 'github')
   assert.equal(conversionSource('', tagged + 'calculator'), 'github')
+  const subscription = tagged.replace('codex_guide_zh', 'chatgpt_subscription_guide') + 'codex-credits-250'
+  assert.equal(conversionSource('', subscription), 'github')
+  assert.equal(conversionSource(referringPage('www.google.com'), subscription), 'google')
+  assert.equal(conversionSource(referringPage('cc220926.github.io'), tagged + 'calculator-result-plus&utm_term=subscription-top'), 'github')
   const blog = referringPage('blog.gptpay1688.com')
   assert.equal(conversionSource(blog, tagged + 'blog-tutorial'), 'github')
   assert.equal(conversionSource(blog, tagged + 'calculator-price'), 'blog')

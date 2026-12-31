@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useResource } from '@/lib/use-resource'
 import { Feedback } from '@/components/workspace-loading'
-import { blogDomain, blogEntries, calculatorAssists, calculatorEntries, guideEntries, readmeEntries } from '../../shared/github-source.ts'
+import { blogDomain, blogEntries, calculatorAssists, calculatorEntries, guideEntries,
+  readmeEntries, subscriptionAssists, subscriptionEntries } from '../../shared/github-source.ts'
 import './search-report.css'
 
 type Row = { source: string; visits: number; products: number; orders: number; paid: number; buyers: number; gross: number; refunds: number }
@@ -60,6 +61,9 @@ function sourceGroups(rows: Row[]) {
     if (slot.row.visits) assists.unshift({ ...slot, label: '未标记前序入口' })
     return group(slot.row.source + '-total', slot.label, assists)
   })
+  // These calculator visits belong only to the subscription guide, grouped by its referring links.
+  const subscriptionCalculator = Object.entries(subscriptionAssists).map(([term, label]) =>
+    group(term, label, Object.entries(calculatorEntries).map(([key, result]) => take('github-' + key + ':' + term, result))))
   // A long tail of unused article links would otherwise obscure the pages with visits.
   const blogPages = (prefix: string) => slots(blogEntries, prefix).sort((a, b) =>
     b.row.paid - a.row.paid || b.row.visits - a.row.visits)
@@ -67,6 +71,7 @@ function sourceGroups(rows: Row[]) {
     group('readme-total', 'README', [...slots(readmeEntries), ...legacy('github-readme', '旧版 README')]),
     group('calculator-total', '计算器', [...calculator, ...legacy('github-calculator', '旧版计算器')]),
     group('guide-total', '订阅指南', slots(guideEntries)),
+    group('subscription-total', 'ChatGPT 订阅指南', [...slots(subscriptionEntries, 'github-subscription-'), ...subscriptionCalculator]),
     group('via-blog-total', '经博客', blogPages('github-')),
     take('github', '其他'),
   ])
@@ -126,7 +131,7 @@ export function SearchReport({ days, revision }: { days: number; revision: numbe
         {data.pages.map(p => <div className="search-page" key={p.landing}><code>{p.landing}</code>
           <meter aria-label={p.landing} value={p.visits} max={data.pages[0].visits} /><strong>{p.visits}</strong></div>)}
       </>}
-      <p>展开来源可查各入口的成交。经 GitHub 到博客再进店的访问只计入 GitHub。计算器可继续展开查看有标记的前序入口。旧版链接沿用原分类。</p>
+      <p>展开来源可查各入口的成交。从 ChatGPT 订阅指南进入计算器再到店的访问只计入该指南，可按入口展开查看结果。经 GitHub 到博客再进店的访问只计入 GitHub。旧版链接沿用原分类。</p>
       <p>识别到新来源时开始一次访问，30 分钟内创建的直营实单归入该访问。支付转化率按有付款的访问占比计算，退款从净收款扣除。来源可能缺失或被伪造，访问量不代表 AI 引用次数。</p>
       <h3>IndexNow 自动推送</h3>
       {!data.feeds.length && <p>等待首次扫描。</p>}

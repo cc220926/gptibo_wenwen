@@ -4,6 +4,15 @@ export const readmeEntries = {
   'readme-top-price': '首屏 · 现价', 'readme-top-history': '首屏 · 历史',
   'readme-shop-price': '商城段 · 现价', 'readme-shop-history': '商城段 · 历史',
 }
+export const subscriptionEntries = {
+  ...readmeEntries,
+  plus: 'Plus', 'pro-5x': 'Pro 5×', 'pro-20x': 'Pro 10×', 'pro-25x': 'Pro 25×',
+  'codex-credits-250': 'Codex 250 点', 'codex-credits-500': 'Codex 500 点',
+  'after-sales': '售后与退款', 'order-recovery': '找回订单', invoice: '发票与报销',
+}
+export const subscriptionAssists = {
+  'subscription-top': '计算器 · 首屏', 'subscription-example': '计算器 · 示例表', 'subscription-tools': '计算器 · 工具段',
+}
 export const calculatorEntries = {
   'calculator-price': '输入区 · 现价', 'calculator-history': '输入区 · 历史',
   'calculator-result-history': '结果 · 历史',
@@ -46,6 +55,7 @@ export const calculatorAssists = {
   ...Object.fromEntries(Object.entries(guideEntries).map(([key, label]) => [key, '指南 · ' + label])),
   ...Object.fromEntries(Object.entries(blogEntries).map(([key, label]) => [key, '博客 · ' + label])),
 }
+export const allCalculatorAssists = { ...calculatorAssists, ...subscriptionAssists }
 
 export const blogDomain = 'blog.gptpay1688.com'
 export function isGuideReferral(source: string) {
@@ -55,21 +65,24 @@ export function isGuideReferral(source: string) {
 export function campaignSource(host: string, params: URLSearchParams) {
   const fromGitHub = host === 'github.com' || host.endsWith('.github.com') || host === 'cc220926.github.io'
   const source = params.get('utm_source')
-  const tagged = params.get('utm_campaign') === 'codex_guide_zh' && params.get('utm_medium') === 'referral'
+  const campaign = params.get('utm_medium') === 'referral' ? params.get('utm_campaign') : null
   const content = params.get('utm_content') ?? ''
-  if (tagged && (!host || host === blogDomain) && Object.hasOwn(blogEntries, content)) {
+  if (campaign === 'codex_guide_zh' && (!host || host === blogDomain) && Object.hasOwn(blogEntries, content)) {
     if (source === 'blog') return content
     if (source === 'github') return 'github-' + content
   }
   if (host && !fromGitHub) return
   // GitHub Pages and downloaded calculator files may send no referrer.
   if (source !== 'github') return fromGitHub ? 'github' : undefined
-  if (tagged) {
+  if (campaign === 'chatgpt_subscription_guide' && Object.hasOwn(subscriptionEntries, content)) {
+    return 'github-subscription-' + content
+  }
+  if (campaign === 'codex_guide_zh') {
     if (content === 'readme' || content === 'calculator' ||
         Object.hasOwn(readmeEntries, content) || Object.hasOwn(guideEntries, content)) return 'github-' + content
     if (Object.hasOwn(calculatorEntries, content)) {
       const term = params.get('utm_term') ?? ''
-      return 'github-' + content + (Object.hasOwn(calculatorAssists, term) ? ':' + term : '')
+      return 'github-' + content + (Object.hasOwn(allCalculatorAssists, term) ? ':' + term : '')
     }
   }
   return 'github'
