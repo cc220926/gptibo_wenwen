@@ -395,6 +395,32 @@ async function admin(request: Request, env: Env, url: URL): Promise<Response> {
     if (data.partnerEnabled !== undefined && typeof data.partnerEnabled !== 'boolean') throw new ApiError('代理销售设置无效。')
     if ((data.purchaseNote !== undefined && (typeof data.purchaseNote !== 'string' || data.purchaseNote.length > 2000)) || (data.deliveryInstructions !== undefined && (typeof data.deliveryInstructions !== 'string' || data.deliveryInstructions.length > 2000))) throw new ApiError('商品说明最多 2000 字。')
     const plan = await db.prepare('SELECT * FROM catalog_plans WHERE id=?').bind(planMatch[1]).first<Plan>()
+    if (planMatch[1] === 'codex-credits-1000') {
+      // -1 represents the unpriced draft. Real catalog revisions start at zero.
+      const id = planMatch[1], price = Number(data.priceCents)
+      if ((plan?.version ?? -1) !== data.version) throw new ApiError('套餐已更新，请刷新后重试。', 409)
+      if (data.enabled) {
+        if (!supplierCheckoutEnabled(env) || !productMap(env)[id]) throw new ApiError('1000 点充值渠道未配置，请先保存为下架。', 409)
+        const [offer] = await supplierCatalog(env, [{ id, price_cents: price, enabled: 1 }])
+        if (!offer.enabled) throw new ApiError(offer.saleIssue ?? '1000 点暂不可售。', 409)
+      }
+      if (!plan) {
+        // Only one concurrent first save can claim the audit and initialize prices.
+        const event = crypto.randomUUID(), now = Date.now()
+        await db.batch([
+          db.prepare(`INSERT INTO admin_audit(id,action,target_id,note,created_at)
+            SELECT ?,'plan-update',?,?,? WHERE NOT EXISTS(SELECT 1 FROM catalog_plans WHERE id=?)`)
+            .bind(event, id, `${env.ADMIN_USERNAME}: 待定价→${price}; enabled 0→${Number(data.enabled)}; ${note}`, now, id),
+          db.prepare(`INSERT INTO catalog_plans(id,product_id,name,price_cents,enabled,updated_at,partner_enabled,purchase_note)
+            SELECT ?,'codex-credits','1000 点',?,?,?,1,'一次性 Codex 1000 点数包。付款后提交充值账号的完整 ChatGPT Session JSON，并核对目标账号邮箱。请在原订单查看进度，等待或超时时不要重复下单。'
+            WHERE EXISTS(SELECT 1 FROM admin_audit WHERE id=?)`).bind(id, price, Number(data.enabled), now, event),
+          db.prepare('INSERT INTO partner_default_prices(plan,cost_cents) SELECT ?,? WHERE EXISTS(SELECT 1 FROM admin_audit WHERE id=?)').bind(id, price, event),
+          backfillPartnerPrices(env, event, id),
+        ])
+        if (!await db.prepare('SELECT id FROM admin_audit WHERE id=?').bind(event).first()) throw new ApiError('套餐已更新，请刷新后重试。', 409)
+        return json({ ok: true })
+      }
+    }
     if (!plan) throw new ApiError('套餐不存在。', 404)
     if (plan.version !== data.version) throw new ApiError('套餐已更新，请刷新后重试。', 409)
     const eventId = crypto.randomUUID()

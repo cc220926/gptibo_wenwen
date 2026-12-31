@@ -10,7 +10,7 @@ const offer = points => ({
   price_cents: points === 250 ? 9900 : 19900, cost_cents: 8000, enabled: 1, version: 1,
 })
 
-test('1000 点仅作后台只读提示，真实套餐优先', async t => {
+test('1000 点仅总站可首次定价，未定价不可上架，保存后使用普通套餐编辑', async t => {
   const browser = await chromium.launch({
     ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
     args: ['--host-resolver-rules=MAP * ~NOTFOUND'],
@@ -18,12 +18,19 @@ test('1000 点仅作后台只读提示，真实套餐优先', async t => {
   t.after(() => browser.close())
   const context = await browser.newContext({ locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block' })
   const plans = [offer(250), offer(500)]
-  const errors = [], writes = []
+  const errors = [], writes = [], changes = []
+  const endpoint = '/api/admin/plans/codex-credits-1000'
   await context.routeWebSocket('**/*', socket => socket.close())
   await context.route('**/*', route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname
     if (url.origin !== origin) return route.abort()
     if (req.method() !== 'GET') writes.push(path)
+    if (path === endpoint && req.method() === 'POST') {
+      const { priceCents, enabled, version } = req.postDataJSON()
+      changes.push({ priceCents, enabled, version })
+      plans[2] = { ...offer(1000), price_cents: priceCents, enabled: Number(enabled), version: version + 1 }
+      return route.fulfill({ json: { ok: true } })
+    }
     if (path.endsWith('/session')) return route.fulfill({ json: { authenticated: true, configured: true, mailReady: true } })
     if (path === '/api/admin/overview') return route.fulfill({ json: { stats: { total: 0, paid_amount: 0 }, interest: { total: 0 }, recent: [] } })
     if (path === '/api/admin/partners') return route.fulfill({ json: { rows: [], total: 0 } })
@@ -49,9 +56,9 @@ test('1000 点仅作后台只读提示，真实套餐优先', async t => {
   await admin()
   assert.equal(await row.count(), 1)
   assert.match(await row.innerText(), /待定价.*已下架/s)
-  assert.doesNotMatch(await row.innerText(), /¥|￥|编辑/)
-  assert.equal(await row.locator('button,input,a').count(), 0)
-  assert.equal(await page.getByRole('button', { name: '编辑', exact: true }).count(), 2)
+  assert.doesNotMatch(await row.innerText(), /¥|￥/)
+  assert.equal(await row.getByRole('button', { name: '编辑' }).count(), 1)
+  assert.equal(await page.getByRole('button', { name: '编辑', exact: true }).count(), 3)
   assert.equal(await page.getByText('150 点', { exact: true }).count(), 0)
   await page.setViewportSize({ width: 390, height: 844 })
   for (const url of ['/partner', '/partner?preview=demo']) {
@@ -74,8 +81,37 @@ test('1000 点仅作后台只读提示，真实套餐优先', async t => {
   await form.getByRole('button', { name: '保存并同步所有代理' }).click()
   assert.deepEqual((await saving).postDataJSON().prices.map(p => p.plan), plans.map(p => p.id))
 
-  plans.push({ ...offer(1000), price_cents: 41234 })
   await admin()
+  const edit = row.getByRole('button', { name: '编辑' })
+  const price = page.locator('#admin-plan-price')
+  const toggle = page.getByRole('checkbox', { name: '允许创建新订单' })
+  const submit = page.getByRole('button', { name: '保存修改' })
+  await edit.click()
+  assert.equal(await price.inputValue(), '')
+  assert.equal(await toggle.isChecked(), false)
+  await page.locator('#admin-plan-note').fill('首次定价')
+  for (const value of ['', '0', '-1', '1.234', '100001']) {
+    await price.fill(value)
+    assert.ok(await toggle.isDisabled())
+    assert.ok(await submit.isDisabled())
+  }
+  await price.fill('412.34')
+  await toggle.click()
+  await price.fill('')
+  assert.equal(await toggle.isChecked(), false)
+  await price.fill('412.34')
+  await submit.click()
+  await row.filter({ hasText: '已暂停' }).waitFor()
+  assert.deepEqual(changes, [{ priceCents: 41234, enabled: false, version: -1 }])
+  for (const [version, enabled] of [[0, true], [1, false]]) {
+    await edit.click()
+    assert.equal(await price.inputValue(), '412.34')
+    await toggle.click()
+    await page.locator('#admin-plan-note').fill(enabled ? '上架' : '下架')
+    await submit.click()
+    await row.filter({ hasText: enabled ? '可购买' : '已暂停' }).waitFor()
+    assert.deepEqual(changes.at(-1), { priceCents: 41234, enabled, version })
+  }
   assert.equal(await row.count(), 1)
   assert.doesNotMatch(await row.innerText(), /待定价|已下架/)
   assert.equal(await row.getByRole('button', { name: '编辑' }).count(), 1)
@@ -85,6 +121,6 @@ test('1000 点仅作后台只读提示，真实套餐优先', async t => {
   await pricing.waitFor()
   assert.equal(await pricing.locator('.partner-price-row').count(), 3)
   assert.doesNotMatch(await pricing.innerText(), /待定价/)
-  assert.deepEqual(writes, ['/api/admin/partners/default-prices'])
+  assert.deepEqual(writes, ['/api/admin/partners/default-prices', endpoint, endpoint, endpoint])
   assert.deepEqual(errors, [])
 })

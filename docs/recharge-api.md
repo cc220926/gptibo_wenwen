@@ -98,10 +98,12 @@ npm run security:scan
 用独立配置 `RECHARGE_CODEX_PRODUCT_MAP` 增加点数映射，避免覆盖已有 `RECHARGE_PRODUCT_MAP` 密钥绑定：
 
 ```json
-{"codex-credits-250":"chatgpt_codex_250_cdk","codex-credits-500":"chatgpt_codex_500_cdk"}
+{"codex-credits-250":"chatgpt_codex_250_cdk","codex-credits-500":"chatgpt_codex_500_cdk","codex-credits-1000":"chatgpt_codex_1000_cdk"}
 ```
 
-150 点和 1000 点仅注册规格，没有默认零售价或上架记录。两档只在专用映射中配置。1000 点编码为 `chatgpt_codex_1000_cdk`。150 点须先在当前账号的 `GET /v1/products` 核实渠道二、地区、`product_type=credit`、`credits_quantity=150` 和直充权限，再填写对应的 `product_code`，不能拼接或猜测。未确认前不配置。映射本身不会创建商品，后续仍须单独定价和启用。回退到旧版前先撤下新增规格并移除两个新增映射键，旧版不识别它们。
+1000 点默认待定价、下架。发布时在现有专用映射中追加上例的 1000 点键，保留其他键。映射本身不会创建套餐或开放购买。总站「商品与套餐」中编辑 1000 点，首次保存正价时创建套餐，沿用 250、500 点的规则，以首次售价初始化代理供货价和售价。勾选「允许创建新订单」时核对渠道、规格和供货价，取消勾选可暂停新单。已有订单仍按下单快照处理。
+
+150 点须先在当前账号的 `GET /v1/products` 核实渠道二、地区、`product_type=credit`、`credits_quantity=150` 和直充权限，再填写对应的 `product_code`，不能拼接或猜测。未确认前不配置。如需回退到不识别新增映射的旧版本，先暂停新规格，确认在途单可继续处理，再移除旧版不支持的映射键。
 
 接入包版本 2026-11-13 说明两种交付：`cdk` 模式交付平台品牌的公开 `voucher_code`，用户仍需兑换，发码不等于点数到账；`auto_recharge` 模式付款后提交完整 Session JSON，由平台完成账号充值，前台不交付兑换码。2026-11-14 只读核验两款上游商品的 `delivery_modes` 均含两种模式。本站沿用后者与平台代收支付宝流程，供应目录虽然标记 `fulfillment_mode: cdk`，不据此猜测前台交付方式。
 
