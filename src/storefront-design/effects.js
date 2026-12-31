@@ -77,6 +77,8 @@ export function startEffects(root, get) {
       ? $('#codex .codex-item:not([hidden])')
       : root.getElementById(id)
     if (!element) return
+    const disclosure = element.closest('details')
+    if (disclosure) disclosure.open = true
     if (element.hasAttribute('tabindex')) element.focus({ preventScroll: true })
     element.scrollIntoView({ behavior: smooth && !reduced() ? 'smooth' : 'instant' })
   }
@@ -132,21 +134,15 @@ export function startEffects(root, get) {
     })
     passes.forEach(c => on(c, 'click', () => { get().navigate('product/chatgpt', '#plan-' + c.dataset.plan) }))
   }
-  if (!get().partner) {
-    const panel = $('#chatgpt')
-    for (const control of $$('[data-compare]')) {
-      on(control, 'click', () => {
-        const comparing = panel.classList.toggle('comparing')
-        const heading = $(comparing ? '.compare-heading h3' : '.plan-heading h3')
-        heading.focus({ preventScroll: true })
-        panel.scrollIntoView({ block: 'start', behavior: reduced() ? 'instant' : 'smooth' })
-      })
-    }
-  }
   const present = () => {
     const state = get()
     const detail = state.detail
     const changed = $('#home').hidden !== detail
+    if (changed && !state.partner) {
+      const footer = $('.footer')
+      if (detail) $('#detail').after(footer)
+      else $('.harbor-extra').append(footer)
+    }
     $('#home').hidden = detail
     $('#detail').hidden = !detail
     if (changed) {

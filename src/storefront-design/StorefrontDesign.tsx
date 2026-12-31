@@ -182,19 +182,41 @@ function setupMainShop(template: DocumentFragment) {
   setupSubscription(template)
   const tiles = template.querySelector('.tiles')!
   tiles.innerHTML = simpleCatalog
-  const catalog = tiles.querySelector('.catalog')!
-  catalog.append(template.querySelector('.store-head')!, template.querySelector('.chiclets')!)
-  const support = catalog.querySelector<HTMLElement>('[data-store-contact]')!
-  support.dataset.action = 'support'
-  support.setAttribute('aria-haspopup', 'dialog')
-  for (const id of ['flow', 't-voices']) template.getElementById(id)!.tabIndex = -1
+  const chiclets = template.querySelector('.chiclets')!
+  tiles.querySelector('.harbor-hero')!.after(chiclets)
+  chiclets.querySelector('.chiclet-orders')!.remove()
+  const chat = chiclets.querySelector<HTMLAnchorElement>('[data-chatgpt-link]')!
+  chat.href = '#/'
+  chat.dataset.jump = 'chatgpt'
+  // Category shortcuts for single services go straight to the same details as their cards.
+  for (const id of ['claude', 'gemini', 'muse']) {
+    const link = chiclets.querySelector<HTMLAnchorElement>('[data-jump=' + id + ']')!
+    const card = template.getElementById(id)!
+    if (card.dataset.action) link.dataset.action = card.dataset.action
+    else link.setAttribute('href', card.getAttribute('href')!)
+  }
   for (const heading of tiles.querySelectorAll<HTMLElement>('[data-brand]')) {
-    const source = template.querySelector('.chiclets .mark-' + heading.dataset.brand)!
-    // Keep Gemini's SVG paint server in the visible icon. Only Codex has two cards.
-    const mark = heading.dataset.brand === 'codex' ? source.cloneNode(true) as HTMLElement : source
+    const source = chiclets.querySelector('.mark-' + heading.dataset.brand)!
+    const mark = source.cloneNode(true) as HTMLElement
+    // Share Gemini's gradient with its category icon without duplicating SVG IDs.
+    mark.querySelector('defs')?.remove()
     mark.setAttribute('aria-hidden', 'true')
     heading.prepend(mark)
   }
+
+  // Keep support, warranty and feedback reachable without extending the catalog.
+  const extra = document.createElement('details')
+  extra.className = 'harbor-extra'
+  const summary = document.createElement('summary')
+  summary.textContent = '服务说明与用户反馈'
+  template.querySelector('.trust .flow')!.removeAttribute('id')
+  template.getElementById('t-voices')!.tabIndex = -1
+  const support = template.querySelector<HTMLElement>('[data-store-contact]')!
+  support.dataset.action = 'support'
+  support.setAttribute('aria-haspopup', 'dialog')
+  extra.append(summary, template.querySelector('.store-head')!, template.querySelector('.trust')!,
+    template.querySelector('.voices')!, template.getElementById('help')!, template.querySelector('.footer')!)
+  tiles.after(extra)
 }
 
 function renderData(root: ShadowRoot, props: Props, state: DesignState) {
@@ -219,7 +241,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   if (props.partner) one('.store-head').hidden = Boolean(chat && !headline && !description)
   else {
     one('[data-default-headline]').textContent = props.name
-    if (!chat) one('#chatgpt').classList.remove('comparing')
+    one('.harbor-hero p').hidden = !chat
   }
   const title = one('[data-headline]')
   title.textContent = headline || ''
@@ -282,7 +304,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const option = input.closest('label')!
     option.querySelector('.p')!.firstChild!.textContent = price
     option.querySelector('.p small')!.textContent = ' ' + period
-    const shortcut = one('.lineup a[href$="#plan-' + tier.id + '"]')
+    const shortcut = one(':is(.lineup,.harbor-plans) a[href$="#plan-' + tier.id + '"]')
     shortcut.toggleAttribute('data-unavailable', Boolean(tierStatus))
     const amount = shortcut.querySelector('em')!
     const layer = deck.indexOf(tier.id)
@@ -293,8 +315,8 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
       unit.textContent = '/月'
       amount.replaceChildren(price, unit)
       const label = shortcut.querySelector('strong')!
-      label.dataset.tier = tier.name
-      label.textContent = tierStatus || '购买'
+      label.textContent = tierStatus
+      shortcut.setAttribute('aria-label', [tier.name, price + '/月', tierStatus || '选择套餐'].join('，'))
       continue
     }
     amount.textContent = price + '/月' + (tierStatus ? '\n' + tierStatus : '')
@@ -333,7 +355,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     one('.facts li:nth-child(3) b').innerHTML = '30 天质保<sup>1</sup>'
     one('.facts li:nth-child(3) span').textContent = '质保订阅本身，从充值成功时起算。'
   }
-  one('.tile-wide').hidden = !product('gpt-plus')
+  one(props.partner ? '.tile-wide' : '.account-link').hidden = !product('gpt-plus')
   one('[data-account-price]').textContent = money(GPT_ACCOUNT_PRICE_CENTS)
   const credits = product('codex-credits'), sms = product('codex-sms')
   const [creditTile, smsTile] = all('.codex-item')

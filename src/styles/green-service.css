@@ -70,8 +70,8 @@
 .shop-service .service-faq-list [data-slot=accordion-trigger-icon] { color: var(--shop-highlight); }
 .shop-service-notice.service-notice-dialog .service-notice-scroll p { font-size: 14px; }
 .shop-service-notice.service-notice-dialog footer button:last-child {
-  background: linear-gradient(105deg,#15bf57,#13d679);
-  color: #062719;
+  background: var(--store-blue);
+  color: var(--store-paper);
 }
 @media (max-width: 700px) {
   .shop-service .detail-offer h2 { font-size: 19px; }
@@ -85,7 +85,7 @@
   .shop-service .service-mobile-purchase { background: var(--shop-paper); box-shadow: 0 -1px 0 var(--shop-rule); border: 0; padding-inline: 16px; }
   .shop-service .service-mobile-purchase span { font-size: 12px; }
   .shop-service .service-mobile-purchase button, .shop-service .service-mobile-purchase button:hover:not(:disabled) {
-    color: #062719;
+    color: var(--shop-paper);
     background: var(--shop-fill);
     border-radius: 11px;
     padding-inline: 16px;

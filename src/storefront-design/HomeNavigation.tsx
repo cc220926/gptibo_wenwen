@@ -1,15 +1,6 @@
-import { ChevronDown, Headset, Menu, Moon, Search, Sun, X } from 'lucide-react'
+import { Headset, Menu, Moon, ReceiptText, Search, Sun, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { announcementApplies, type Announcement } from '../../shared/announcements'
 import './home-navigation.css'
-
-export function HomeNotice({ notice }: { notice?: Announcement | null }) {
-  if (!notice || !announcementApplies(notice, 'store')) return null
-  return <details className="home-notice">
-    <summary><span>{notice.title || '站点公告'}</span><ChevronDown size={16} /></summary>
-    <p>{notice.content}</p>
-  </details>
-}
 
 type Props = {
   goHome?: (section: string) => void
@@ -25,6 +16,9 @@ function scrollToSection(id: string) {
 
 export function HomeNavigation(props: Props) {
   const jump = props.goHome ?? scrollToSection
+  const theme = <button aria-label={props.dark ? '切换亮色模式' : '切换暗色模式'} onClick={props.onTheme}>
+    {props.dark ? <Sun size={19}/> : <Moon size={19}/>}<span className="mobile-only">切换主题</span>
+  </button>
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const nav = useRef<HTMLElement>(null)
@@ -50,19 +44,18 @@ export function HomeNavigation(props: Props) {
 
   return <>
     <nav id="shop-nav" aria-label="主导航" data-open={open} ref={nav} onClick={() => setOpen(false)}>
-      {props.hasPlans && <button onClick={() => jump('flow')}>充值流程</button>}
-      {props.hasPlans && <button onClick={() => jump('home-plans')}>套餐价格</button>}
-      <button onClick={() => jump('more-products')}>全部商品</button>
+      <button aria-current={!props.goHome ? 'page' : undefined} onClick={() => jump('home')}>全部商品</button>
+      <button className="desktop-only" onClick={props.onOrders}>我的订单{props.orders > 0 && <span>{props.orders}</span>}</button>
       {props.helpHref ? <a href={props.helpHref}>帮助中心</a> : <button onClick={props.onHelp}>帮助中心</button>}
       {props.blogHref && <a href={props.blogHref}>教程笔记</a>}
-      <button onClick={props.onSupport}>联系客服</button>
-      <button className="header-search" aria-haspopup="dialog" onClick={props.onSearch}><Search size={16} />搜索商品</button>
+      {props.hasPlans && <button className="mobile-only" onClick={() => jump('home-plans')}>套餐价格</button>}
+      <button className="header-search" aria-label="搜索商品" aria-haspopup="dialog" onClick={props.onSearch}><Search size={20} /><span className="mobile-only">搜索商品</span></button>
+      {theme}
       <button className="language-button" lang="en" aria-label="Switch to English" onClick={props.onEnglish}>EN</button>
     </nav>
     <div className="shop-actions">
-      <button className="shop-orders" onClick={props.onOrders}><Search size={15} />订单查询{props.orders > 0 && <span>{props.orders}</span>}</button>
-      <button className="shop-support support-button" aria-label="联系支持" aria-haspopup="dialog" onClick={props.onSupport}><Headset size={23} strokeWidth={2.2} /></button>
-      <button aria-label={props.dark ? '切换亮色模式' : '切换暗色模式'} onClick={props.onTheme}>{props.dark ? <Sun size={19}/> : <Moon size={19}/>}</button>
+      <button className="shop-orders mobile-only" onClick={props.onOrders}><ReceiptText size={16} />我的订单{props.orders > 0 && <span>{props.orders}</span>}</button>
+      <button className="shop-support" aria-label="联系客服" aria-haspopup="dialog" onClick={props.onSupport}><Headset size={20}/><span className="desktop-only">联系客服</span></button>
       <button className="shop-menu" ref={toggle} aria-controls="shop-nav" aria-expanded={open} aria-label={open ? '关闭导航' : '打开导航'} onClick={() => setOpen(!open)}>
         {open ? <X size={22}/> : <Menu size={22}/>}
       </button>

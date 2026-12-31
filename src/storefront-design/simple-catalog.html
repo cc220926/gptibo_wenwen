@@ -1,187 +1,63 @@
-<section id="chatgpt" aria-labelledby="t-gpt">
-  <svg class="ribbon" aria-hidden="true" viewBox="0 0 1440 320" preserveAspectRatio="none" fill="none">
-    <defs>
-      <linearGradient id="thread" x2="1" y2=".2">
-        <stop stop-color="currentColor" stop-opacity=".16"/><stop offset=".29" stop-color="currentColor" stop-opacity=".02"/>
-        <stop offset=".73" stop-color="currentColor" stop-opacity=".08"/><stop offset="1" stop-color="currentColor" stop-opacity=".14"/>
-      </linearGradient>
-      <radialGradient id="thread-light"><stop stop-color="#0ca562" stop-opacity=".36"/><stop offset="1" stop-color="#0ca562" stop-opacity="0"/></radialGradient>
-      <g id="threads" stroke="url(#thread)" stroke-width=".85">
-        <path id="strand" d="M-4 130 Q159 -6 360 145 T787 255 C970 189 1190 33 1444 115"/>
-        <use href="#strand" transform="translate(0 7) scale(1 .988)"/>
-        <use href="#strand" transform="translate(0 14) scale(1 .976)"/>
-        <use href="#strand" transform="translate(0 21) scale(1 .964)"/>
-        <use href="#strand" transform="translate(0 28) scale(1 .952)"/>
-      </g>
-    </defs>
-    <use href="#threads"/>
-    <use href="#threads" transform="translate(0 35) scale(1 .94)"/>
-    <use href="#threads" transform="translate(0 70) scale(1 .88)"/>
-    <use href="#threads" transform="translate(0 105) scale(1 .82)"/>
-    <use href="#threads" transform="translate(0 140) scale(1 .76)"/>
-    <use href="#threads" transform="translate(0 175) scale(1 .7)"/>
-    <path d="M-4 172 Q40 139 84 125" stroke="#069454" opacity=".2" stroke-width="2"/>
-    <circle cx="84" cy="125" r="20" fill="url(#thread-light)"/><circle cx="84" cy="125" r="3" fill="#0b985b" opacity=".32"/>
-  </svg>
-  <div class="membership">
-    <div class="pitch">
-      <p class="signature" lang="en">Think more, create more.</p>
-      <h2 id="t-gpt">ChatGPT 充值<span>继续用你的账号</span></h2>
-      <p class="pitch-note">支付宝付款，保留原有对话和设置。</p>
-      <div class="pitch-actions">
-        <button type="button" data-compare aria-controls="home-plans">比较全部套餐
-          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-        </button>
-        <a href="#/chatgpt" data-scroll="steps">
-          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke-linejoin="round"/></svg>充值教程
-        </a>
-      </div>
-      <div class="pitch-assurances">
-        <span>可开公司发票</span><span>订单进度可查</span><a href="#/" data-jump="t-voices">用户反馈 ↗</a>
-      </div>
-    </div>
-    <div class="plan-sheet">
-      <div class="plan-heading">
-        <h3 tabindex="-1">在售套餐</h3>
-        <a href="/help/plus-vs-pro">套餐怎么选 <span aria-hidden="true">→</span></a>
-      </div>
-      <div class="compare-heading">
-        <h3 tabindex="-1">ChatGPT <span>套餐价格</span></h3>
-        <button type="button" data-compare aria-controls="home-plans">← 返回列表</button>
-      </div>
-      <nav class="lineup" id="home-plans" aria-label="选择 ChatGPT 套餐" tabindex="-1">
-        <a href="#/chatgpt?plan=plus">
-          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" stroke="none">
-            <defs>
-              <linearGradient id="ww-plus-top" x2=".9" y2=".65">
-                <stop stop-color="#a0ffe3"/><stop offset=".48" stop-color="#32e3ab"/><stop offset="1" stop-color="#00b47d"/>
-              </linearGradient>
-              <linearGradient id="ww-plus-edge">
-                <stop stop-color="#55eac0"/><stop offset=".49" stop-color="#08b883"/><stop offset=".51" stop-color="#00895e"/><stop offset="1" stop-color="#00b07a"/>
-              </linearGradient>
-            </defs>
-            <g fill="url(#ww-plus-edge)">
-              <path d="M1 22 18 14l17 8v3q0 1.2-1.2 1.8l-14.3 7.6q-1.5.8-3 0L2.2 26.8Q1 26.2 1 25Z"/>
-              <path fill="#007551" stroke="#c1ffe6" stroke-width=".65" d="M2 22 18 14l16 8q1 .6 0 1.2l-14.6 7.6q-1.4.7-2.8 0L2 23.2q-1-.6 0-1.2Z"/>
-              <path d="M1 16 18 8l17 8v3q0 1.2-1.2 1.8l-14.3 7.6q-1.5.8-3 0L2.2 20.8Q1 20.2 1 19Z"/>
-              <path fill="#00845a" stroke="#c1ffe6" stroke-width=".65" d="M2 16 18 8l16 8q1 .6 0 1.2l-14.6 7.6q-1.4.7-2.8 0L2 17.2q-1-.6 0-1.2Z"/>
-              <path d="M1 10 18 2l17 8v3q0 1.2-1.2 1.8l-14.3 7.6q-1.5.8-3 0L2.2 14.8Q1 14.2 1 13Z"/>
-            </g>
-            <path fill="url(#ww-plus-top)" d="M2 8.8 16.6 1.4q1.4-.7 2.8 0L34 8.8q2 1.1 0 2.2l-14.6 7.6q-1.4.7-2.8 0L2 11q-2-1.1 0-2.2Z"/>
-            <path stroke="#b8ffef" stroke-width=".6" fill="none" d="m2 11 14.6 7.6q1.4.7 2.8 0L34 11"/>
-            <path fill="#0ca97f" d="m9.5 9.8 8.5-4.5 8.5 4.5-8.5 4.5Z"/>
-            <path fill="#f3fffa" d="m10.4 10.3 7.6-4 7.6 4-7.6 4Z"/>
-          </svg>
-          <b><span>ChatGPT </span>Plus</b><span>日常问答、写作与学习</span><em></em><strong></strong>
-        </a>
-        <a href="#/chatgpt?plan=pro-5x">
-          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" stroke="none">
-            <defs>
-              <linearGradient id="ww-five-top" x2="1" y2=".6">
-                <stop stop-color="#b9efff"/><stop offset="1" stop-color="#418aff"/>
-              </linearGradient>
-              <linearGradient id="ww-five-front" x1="0" x2=".86" y2=".8">
-                <stop stop-color="#85dfff"/><stop offset=".55" stop-color="#368eff"/><stop offset="1" stop-color="#1750e8"/>
-              </linearGradient>
-              <linearGradient id="ww-five-side" x2=".36" y2=".9">
-                <stop stop-color="#419efc"/><stop offset="1" stop-color="#113adf"/>
-              </linearGradient>
-            </defs>
-            <path fill="url(#ww-five-front)" d="M1.6 10q0-1.1 1-1.6l14-7.4q1.4-.8 2.8 0l14 7.4q1 .5 1 1.6v15.3q0 1.2-1 1.8l-14.1 7.8q-1.3.7-2.6 0L2.6 27.1q-1-.6-1-1.8Z"/>
-            <path fill="url(#ww-five-side)" d="M18 18 34.4 9.5v15.8q0 1.2-1 1.8l-14.1 7.8q-.6.35-1.3.35Z"/>
-            <path fill="url(#ww-five-top)" d="M1.8 9.4q.2-.6.8-1l14-7.4q1.4-.8 2.8 0l14 7.4q.6.4.8 1L18 18Z"/>
-            <path fill="#d5efff" d="m9.6 9.4 8.4-4.5 8.4 4.5-8.4 4.4Z"/>
-            <path stroke="#ebfcff" stroke-width=".72" stroke-opacity=".88" fill="none" d="M1.8 9.4 18 18l16.2-8.6M18 18v17.2M1.6 17.7l16.4 9 16.4-9"/>
-          </svg>
-          <b><span>ChatGPT </span>Pro 5×</b><span>日常使用 Codex 编程</span><em></em><strong></strong>
-        </a>
-        <a href="#/chatgpt?plan=pro-20x">
-          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" stroke="none">
-            <defs>
-              <linearGradient id="ww-ten-gem" x2=".83" y2=".84">
-                <stop stop-color="#edd8ff"/><stop offset=".47" stop-color="#b182fd"/><stop offset="1" stop-color="#7034e9"/>
-              </linearGradient>
-              <linearGradient id="ww-ten-core" x2=".7" y2=".85">
-                <stop stop-color="#ae84ff"/><stop offset="1" stop-color="#662bea"/>
-              </linearGradient>
-            </defs>
-            <path fill="url(#ww-ten-gem)" d="M1 12 7.1 3.3q.5-.8 1.6-.8h18.6q1.1 0 1.6.8L35 12q.7.9-.1 1.9L19 33.5q-1 1.3-2 0L1.1 13.9Q.3 12.9 1 12Z"/>
-            <path fill="#dec2ff" d="M.75 13 7.6 2.8 11.4 13Z"/>
-            <path fill="#9462f4" d="M11.4 13 18 2.5 24.6 13Z"/>
-            <path fill="#8748ed" d="m24.6 13 3.8-10.2L35.25 13Z"/>
-            <path fill="url(#ww-ten-core)" d="M11.4 13h13.2L18 34Z"/>
-            <path stroke="#f7ecff" stroke-width=".64" stroke-opacity=".86" fill="none" d="M.75 13h34.5M7.6 2.8 18 34 28.4 2.8M11.4 13 18 2.5 24.6 13"/>
-          </svg>
-          <b><span>ChatGPT </span>Pro 10×</b><span>高频编程与长时间任务</span><em></em><strong></strong>
-        </a>
-        <a href="#/chatgpt?plan=pro-25x">
-          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" stroke="none">
-            <defs>
-              <linearGradient id="ww-max-gem" x2=".94" y2=".76">
-                <stop stop-color="#ffdb95"/><stop offset=".48" stop-color="#ff9375"/><stop offset="1" stop-color="#e32763"/>
-              </linearGradient>
-              <linearGradient id="ww-max-core" x2=".34" y2="1">
-                <stop stop-color="#ffb276"/><stop offset="1" stop-color="#ff3b5d"/>
-              </linearGradient>
-            </defs>
-            <path fill="url(#ww-max-gem)" d="M2.4 10.2q0-1.1 1.1-1.7L16.8 1Q18 .3 19.2 1l13.3 7.5q1.1.6 1.1 1.7v15.6q0 1.1-1.1 1.7L19.2 35q-1.2.7-2.4 0L3.5 27.5q-1.1-.6-1.1-1.7Z"/>
-            <path fill="#ffe2b0" opacity=".56" d="M2.7 9.3 18 .7 11.4 21Z"/>
-            <path fill="#ff836e" d="M18 .7 33.3 9.3 24.6 15Z"/>
-            <path fill="url(#ww-max-core)" d="m18 .7 6.6 14.3L18 35.3 11.4 21Z"/>
-            <path fill="#cc1e58" opacity=".42" d="M18 35.3 24.6 15l8.7 11.7Z"/>
-            <path stroke="#fff4e5" stroke-width=".65" stroke-opacity=".86" fill="none" d="M2.7 9.3 11.4 21 18 35.3 24.6 15 33.3 9.3M2.7 26.7 11.4 21 18 .7 24.6 15l8.7 11.7"/>
-          </svg>
-          <b><span>ChatGPT </span>Pro 25×</b><span>多项目并行开发与研究</span><em></em><strong></strong>
-        </a>
-      </nav>
-      <div class="plan-guidance">
-        <p>付款后需在原订单提交完整 Session。</p>
-        <a href="#/chatgpt" data-scroll="steps">开通流程 →</a>
-      </div>
-    </div>
+<section class="harbor-hero" aria-labelledby="harbor-title">
+  <h2 id="harbor-title">给你的 AI 充个电</h2>
+  <p>自己的账号，直接开通或续费。</p>
+  <div>
+    <a href="#/chatgpt" data-chatgpt-link data-scroll="steps">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3 16 10 5 17Z"/></svg>
+      <span>查看</span>开通流程
+    </a>
+    <button type="button" data-action="notice" aria-haspopup="dialog">购前须知</button>
   </div>
 </section>
 
-<section class="catalog" id="more-products" tabindex="-1" aria-label="全部商品">
-  <h2>其他商品</h2>
-  <div class="catalog-grid">
-    <article class="catalog-item tile-wide">
-      <h3><a data-brand="chatgpt" href="#info-gpt-plus">ChatGPT Plus 成品号</a></h3>
-      <div class="catalog-price"><strong data-account-price></strong></div>
-      <p>含 1 个月 Plus，人工发货</p>
-      <button type="button" data-action="account-support" aria-haspopup="dialog">联系客服</button>
-    </article>
-    <div id="codex">
-      <article class="catalog-item codex-item">
-        <h3><a data-brand="codex" data-action="product/codex-credits">Codex 点数</a></h3>
-        <div class="catalog-price rows"></div>
-        <p>一次性点数包，直充到账</p>
-        <span class="catalog-action" aria-hidden="true">选购点数</span>
-      </article>
-      <article class="catalog-item codex-item">
-        <h3><a data-brand="codex" href="#info-codex-sms">Codex 接码</a></h3>
-        <div class="catalog-price">本站缺货</div>
-        <p>美国短信接码，外站提供</p>
-        <a data-sms-shortcut rel="noopener noreferrer" target="_blank">前往外站购买</a>
-      </article>
+<section id="chatgpt" aria-labelledby="t-gpt" tabindex="-1">
+  <div class="membership">
+    <div class="harbor-heading">
+      <h2 id="t-gpt" data-brand="chatgpt">ChatGPT 订阅</h2>
+      <div class="payment-notes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h5"/></svg>
+        可开发票<span>支付宝付款</span>
+      </div>
     </div>
-    <article class="catalog-item" id="claude">
-      <h3><a data-brand="claude" href="#info-claude-api">Claude API</a></h3>
-      <div class="catalog-price">按需询价</div>
-      <p>确认模型、用量和接入方式</p>
-      <button type="button" data-claude data-copy-wx>联系客服</button>
-    </article>
-    <article class="catalog-item" id="muse">
-      <h3><a data-brand="muse" data-action="product/muse">MuseAI</a></h3>
-      <div class="catalog-price fine"></div>
-      <p>独立账号，付款后自动交付</p>
-      <span class="catalog-action" aria-hidden="true">查看规格</span>
-    </article>
-    <article class="catalog-item" id="gemini">
-      <h3><a data-brand="gemini" href="#info-gemini-pro">Gemini Pro</a></h3>
-      <div class="catalog-price"><strong>¥170</strong><small>/ 月</small></div>
-      <p>年付 ¥1,700，客服办理</p>
-      <button type="button" data-copy-wx>复制客服微信</button>
-    </article>
+    <nav class="harbor-plans" id="home-plans" aria-label="选择 ChatGPT 套餐" tabindex="-1">
+      <a href="#/chatgpt?plan=plus"><b>Plus</b><em></em><strong></strong></a>
+      <a href="#/chatgpt?plan=pro-5x"><b>Pro 5×</b><em></em><strong></strong></a>
+      <a href="#/chatgpt?plan=pro-20x"><b>Pro 10×</b><em></em><strong></strong></a>
+      <a href="#/chatgpt?plan=pro-25x"><b>Pro 25×</b><em></em><strong></strong></a>
+    </nav>
+    <a href="#/chatgpt" data-scroll="steps" class="harbor-flow" id="flow" tabindex="-1">
+      <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>购买流程</b>
+      <ol>
+        <li><span>01</span>选择套餐</li><li><span>02</span>支付订单</li>
+        <li><span>03</span>提交资料</li><li><span>04</span>查看进度</li>
+      </ol>
+    </a>
+  </div>
+</section>
+
+<section id="codex" tabindex="-1" aria-labelledby="t-codex">
+  <h2 class="harbor-heading" id="t-codex">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="4"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>Codex
+  </h2>
+  <div class="harbor-tools">
+    <a class="codex-item" data-action="product/codex-credits">
+      <b>Codex 点数</b><span class="rows"></span>
+    </a>
+    <a class="codex-item" href="#info-codex-sms">
+      <b>Codex 接码</b><span>查看详情</span>
+    </a>
+  </div>
+</section>
+
+<section id="more-products" tabindex="-1" aria-labelledby="t-services">
+  <h2 class="harbor-heading" id="t-services">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>更多服务
+  </h2>
+  <div class="harbor-services">
+    <a id="claude" data-brand="claude" href="#info-claude-api">Claude API</a>
+    <a id="muse" data-brand="muse" data-action="product/muse">MuseAI<span class="fine"></span></a>
+    <a id="gemini" data-brand="gemini" href="#info-gemini-pro">Gemini</a>
+    <a data-brand="apple-id" data-apple-id-shortcut>苹果 ID</a>
+    <a class="account-link" data-brand="chatgpt" href="#info-gpt-plus">ChatGPT Plus 成品号<span data-account-price></span></a>
   </div>
 </section>

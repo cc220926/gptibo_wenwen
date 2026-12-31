@@ -44,7 +44,7 @@
 .shop-detail #help .faq-list button { font-size: 16px; }
 .shop-detail .mobile-purchase-bar { background: var(--shop-paper); box-shadow: 0 -1px 0 var(--shop-rule); border: 0; }
 .shop-detail .mobile-purchase-bar.is-covered { visibility: hidden; }
-.shop-detail .mobile-purchase-bar button { background: var(--shop-fill); color: #062719; border-radius: 11px; }
+.shop-detail .mobile-purchase-bar button { background: var(--shop-fill); color: var(--shop-paper); border-radius: 11px; }
 @media (max-width: 899px) {
   .shop-detail .site-footer.page-width { width: min(620px, 100% - 40px); }
   .shop-detail :is(.delivery-guide,.faq-section).page-width { width: min(620px, 100% - 40px); gap: 22px; padding-block: 32px; grid-template-columns: 1fr; }

@@ -78,7 +78,7 @@
   #detail .bag[inert] { visibility: hidden; }
   #detail .bag-in { width: min(620px, 100% - 32px); min-height: 66px; }
   #detail .bag-txt span { display: none; }
-  #detail .bag .pill { background: var(--shop-fill); color: #062719 !important; border-radius: 11px; min-height: 44px; font-weight: 600; }
+  #detail .bag .pill { background: var(--shop-fill); color: var(--shop-paper) !important; border-radius: 11px; min-height: 44px; font-weight: 600; }
   .surface:not(.home-polished) .footer { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 600px) {

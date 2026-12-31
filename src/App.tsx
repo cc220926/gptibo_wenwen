@@ -18,7 +18,8 @@ import { OrdersWorkspace } from '@/components/orders-workspace'
 import { translateStorefront } from '@/lib/storefront-locale'
 import { ShopBrand } from '@/components/shop-brand'
 import { SupportContactsDialog } from '@/components/support-contacts'
-import { StoreAnnouncement } from '@/components/announcement-dialog'
+import { announcementApplies } from '../shared/announcements'
+import { AnnouncementDialog, StoreAnnouncement } from '@/components/announcement-dialog'
 import { DeferredOrderDialogs } from '@/components/deferred-order-dialogs'
 import { ProductCatalog } from '@/components/product-catalog'
 import { LaunchInterestDialog, type InterestProduct } from '@/components/launch-interest-dialog'
@@ -46,7 +47,7 @@ import './styles/catalog-conversion.css'
 import './styles/storefront-i18n.css'
 import './styles/home-guidance.css'
 import './styles/storefront-layout.css'
-import { HomeNavigation, HomeNotice } from './storefront-design/HomeNavigation'
+import { HomeNavigation } from './storefront-design/HomeNavigation'
 import { ServiceInfo } from './storefront-design/ServiceInfo'
 import { infoFromHash } from './storefront-design/service-info-content'
 import './storefront-design/product-detail.css'
@@ -400,6 +401,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     switch (action) {
       case 'orders': navigate('orders'); break
       case 'recover': setRecoveryOpen(true); break
+      case 'notice': setNoticeOpen(true); break
       case 'support': openSupport(); break
       case 'account-support': openAccountSupport(); break
       case 'claude-api': openClaudeSupport(); break
@@ -407,9 +409,8 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     }
   }
   const serviceInfo = infoId ?? (salesMode === 'contact' ? 'gpt-plus' : salesMode === 'external' ? 'codex-sms' : undefined)
-  return <div className={'store-layout store-polished' + (greenShop ? ' shop-home' : '') + (greenShop && !mainShopHome ? ' shop-detail' : '')}>
+  return <div className={'store-layout store-polished' + (greenShop ? ' shop-home' : '') + (greenShop && !mainShopHome ? ' shop-detail' : '') + (mainShopHome ? ' harbor-home' : '')}>
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>{t('跳转至内容')}</a>
-    {mainShopHome && <HomeNotice notice={store.announcement} />}
     <header ref={headerRef} className={greenShop ? 'site-header shop-header' : 'site-header'}><div className="header-inner">
       <button className="brand" onClick={() => navigate('store')} aria-label={brandName + (locale === 'en' ? ' home' : ' 首页')}><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></button>
       {greenShop ? <HomeNavigation
@@ -473,7 +474,14 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     </main>
     {showPurchase && <div className={summaryInView ? 'mobile-purchase-bar is-covered' : 'mobile-purchase-bar'} inert={summaryInView || undefined}><div><strong>¥{Math.floor(plan.price)}<small>.{plan.price.toFixed(2).split('.')[1]}</small></strong><span>{product.name} {plan.name} · {plan.renewalOnly ? '仅续费' : isCredits ? '一次性点数' : isEmailProduct ? '一次购买' : isXGift ? '一次购买' : '按月订阅'}</span>{product.id === 'chatgpt' && barMetric?.enabled && barPresence}</div><Button disabled={store.busy || !store.ready || !plan.enabled || !store.checkoutEnabled} onClick={beginPurchase}>{!store.ready ? '读取中' : !plan.enabled ? '暂停售卖' : !store.checkoutEnabled ? '暂未开放' : plan.renewalOnly ? '立即续费' : '立即购买'} <ArrowRight size={15} /></Button>{product.id === 'chatgpt' && !barMetric?.enabled && barPresence}</div>}
     </>}
-    <footer className="site-footer page-width"><div className="footer-top"><div className="brand footer-brand"><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {brandName} · {t('独立服务商')}</span><div>{helpHref && <a href={helpHref}>{t('购买指南')}</a>}{platformBrand && helpHref && <a href="/pricing">{t('价格表')}</a>}{blogHref && <a href={blogHref}>{t('教程笔记')}</a>}<button onClick={() => setNoticeOpen(true)}>{t('服务须知')}</button><button onClick={openSupport}>{t('联系支持')}</button><button className="footer-language" lang={locale === 'en' ? 'zh-CN' : 'en'} aria-label={locale === 'en' ? '切换为简体中文' : 'Switch to English'} onClick={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}>{locale === 'en' ? '简体中文' : 'English'}</button></div></div></footer>
+    {mainShopHome ? <footer className="harbor-footer">
+      <nav aria-label="帮助与支持">
+        {helpHref ? <a href={helpHref}>帮助中心</a> : <button onClick={() => setHelpOpen(true)}>帮助中心</button>}
+        {blogHref && <a href={blogHref}>教程笔记</a>}
+        <button onClick={openSupport}>联系客服</button>
+      </nav>
+      <span>© {brandName} · 独立服务商</span>
+    </footer> : <footer className="site-footer page-width"><div className="footer-top"><div className="brand footer-brand"><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {brandName} · {t('独立服务商')}</span><div>{helpHref && <a href={helpHref}>{t('购买指南')}</a>}{platformBrand && helpHref && <a href="/pricing">{t('价格表')}</a>}{blogHref && <a href={blogHref}>{t('教程笔记')}</a>}<button onClick={() => setNoticeOpen(true)}>{t('服务须知')}</button><button onClick={openSupport}>{t('联系支持')}</button><button className="footer-language" lang={locale === 'en' ? 'zh-CN' : 'en'} aria-label={locale === 'en' ? '切换为简体中文' : 'Switch to English'} onClick={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}>{locale === 'en' ? '简体中文' : 'English'}</button></div></div></footer>}
     <Dialog open={catalogOpen} onOpenChange={setCatalogOpen}><DialogContent className="design-catalog-dialog storefront-catalog-sheet" initialFocus={() => document.querySelector<HTMLInputElement>('.design-catalog-dialog .store-search input')}>
         <DialogHeader><DialogTitle>{t('搜索商品')}</DialogTitle><DialogDescription>{t('输入商品名称或按品类筛选。')}</DialogDescription></DialogHeader>
         <ProductCatalog showAppleId={platformBrand} polishedLayout searchView onlyCatalogOffers={partnerShop} checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={() => { setCatalogOpen(false); setHelpOpen(true) }} onOrders={() => { setCatalogOpen(false); navigate('orders') }} onNavigate={next => { setCatalogOpen(false); navigate(next) }} onAccountContact={() => { setCatalogOpen(false); openAccountSupport() }} onGeminiContact={platformBrand ? () => { setCatalogOpen(false); openGeminiSupport() } : undefined} onClaudeContact={platformBrand ? () => { setCatalogOpen(false); openClaudeSupport() } : undefined} />
@@ -496,7 +504,9 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     />
     <SupportContactsDialog polishedLayout open={supportOpen} onOpenChange={setSupportOpen} contacts={store.supportContacts} name={brandName} description={supportProduct === 'gpt-plus' ? t('ChatGPT Plus 成品号 · ¥{price} / 1 个月。请联系客服购买，由客服人工发货。', { price: GPT_ACCOUNT_PRICE_CENTS / 100 }) : supportProduct === 'gemini' ? t('Gemini Pro 由人工交付，不支持站内下单。请联系客服确认套餐与交付方式。') : supportProduct === 'claude-api' ? t('Claude API 的套餐、价格与接入方式，请联系客服确认。') : undefined} error={store.error} onHelp={help} onRetry={() => void store.refresh(true)} />
     <StoreAnnouncement announcement={store.announcement} shop={partnerSlug ?? (platformBrand ? '@platform' : undefined)} page={isDetail ? page : page === 'store' ? 'store' : 'orders'} blocked={mainShopHome || Boolean(infoId) || store.shopUnavailable || storefrontDialogOpen} />
-    <Dialog open={noticeOpen} onOpenChange={setNoticeOpen}><DialogContent className="info-dialog motion-dialog"><DialogHeader><DialogTitle>{t('购买前，先了解。')}</DialogTitle><DialogDescription>{brandName} · {t('服务须知')}</DialogDescription></DialogHeader><ul className="notice-list"><li><Check />{t('选择所需服务，确认套餐、金额与适用范围。Pro 10× 支持新开与续费，Pro 25× 支持新开与自动充值。')}</li><li><ShieldCheck />{t('下单需填写可接收邮件的邮箱，付款与服务进度以订单记录为准。')}</li><li><Monitor />{t('订单可通过邮箱验证跨设备找回。遇到问题，请在原订单申请售后。')}</li></ul><Button onClick={() => setNoticeOpen(false)}>{t('了解了')}</Button></DialogContent></Dialog>
+    {mainShopHome && store.announcement && announcementApplies(store.announcement, 'store') ?
+      <AnnouncementDialog announcement={store.announcement} open={noticeOpen} onClose={() => setNoticeOpen(false)} /> :
+      <Dialog open={noticeOpen} onOpenChange={setNoticeOpen}><DialogContent className="info-dialog motion-dialog"><DialogHeader><DialogTitle>{t('购买前，先了解。')}</DialogTitle><DialogDescription>{brandName} · {t('服务须知')}</DialogDescription></DialogHeader><ul className="notice-list"><li><Check />{t('选择所需服务，确认套餐、金额与适用范围。Pro 10× 支持新开与续费，Pro 25× 支持新开与自动充值。')}</li><li><ShieldCheck />{t('下单需填写可接收邮件的邮箱，付款与服务进度以订单记录为准。')}</li><li><Monitor />{t('订单可通过邮箱验证跨设备找回。遇到问题，请在原订单申请售后。')}</li></ul><Button onClick={() => setNoticeOpen(false)}>{t('了解了')}</Button></DialogContent></Dialog>}
   </div>
 }
 export default App
