@@ -44,9 +44,11 @@ function device(request: Request) {
 const blogSources = JSON.stringify([blogDomain, ...Object.keys(blogEntries)])
 const githubSources = JSON.stringify(['github', 'github-readme', 'github-calculator',
   ...Object.keys({ ...readmeEntries, ...guideEntries, ...blogEntries }).map(key => 'github-' + key),
-  ...Object.keys(calculatorEntries).flatMap(key => ['github-' + key,
-    ...Object.keys(calculatorAssists).map(term => 'github-' + key + ':' + term)]),
+  ...Object.keys(calculatorEntries).map(key => 'github-' + key),
 ])
+// Validate position and assist independently to avoid sending their Cartesian product to D1.
+const calculatorSources = JSON.stringify(Object.keys(calculatorEntries).map(key => 'github-' + key))
+const calculatorTerms = JSON.stringify(Object.keys(calculatorAssists))
 
 export async function recordConversions(request: Request, env: Env, now = Date.now()) {
   if (request.method !== 'POST') throw new ApiError('请使用 POST 提交。',405)
@@ -76,6 +78,8 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
         WHEN source='baidu.com' THEN 'baidu'
         WHEN source IN (SELECT value FROM json_each(?)) THEN 'blog'
         WHEN source IN (SELECT value FROM json_each(?)) THEN 'github'
+        WHEN substr(source,1,instr(source,':')-1) IN (SELECT value FROM json_each(?))
+          AND substr(source,instr(source,':')+1) IN (SELECT value FROM json_each(?)) THEN 'github'
         WHEN source IN ('chatgpt.com','chat.openai.com','chatgpt-utm') THEN 'chatgpt'
         WHEN source IN ('perplexity.ai','claude.ai','gemini.google.com','copilot.microsoft.com',
           'deepseek.com','doubao.com','kimi.com') THEN 'other_ai'
@@ -88,7 +92,8 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
     ) THEN 'returning' ELSE 'new' END
     WHERE NOT EXISTS (SELECT 1 FROM conversion_visits WHERE shop=? AND visit=?)`)
     .bind(shop,visit,now,device(request),searchId ? null : String(source),
-      searchId ? blogSources : '[]',searchId ? githubSources : '[]',searchId ?? null,
+      searchId ? blogSources : '[]',searchId ? githubSources : '[]',
+      searchId ? calculatorSources : '[]',searchId ? calculatorTerms : '[]',searchId ?? null,
       now - searchLifetimeSeconds * 1000,now,browser,shop,day,day,browser,shop,visit)
   // Use only known catalogue identifiers and integer amounts. JSON expansion
   // keeps a full batch below the D1 parameter limit.

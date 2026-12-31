@@ -77,6 +77,8 @@ test('GitHub visits honor opt-outs, skip monitoring and staff and do not recount
 for (const [path, content, funnel, channel = 'github'] of [
   ['/pricing', 'calculator-price&utm_term=blog-budget', 'unknown'],
   ['/pricing', 'blog-budget', 'unknown'],
+  ['/pricing', 'blog-apple-web-renewal', 'unknown', 'blog'],
+  ['/price-history', 'calculator-result-history&utm_term=blog-pro-plan-workload', 'unknown'],
   ['/pricing', 'blog-budget', 'unknown', 'blog'],
   ['/price-history', 'calculator', 'unknown'],
   ['/price-history', 'calculator-history', 'unknown'],
@@ -145,7 +147,7 @@ test('only the approved GitHub guide slots cross the attribution boundary', () =
     searchSource(new Request(shop + '/pricing' + tagged + slot, { headers: { referer } }))
   for (const name of [
     'readme-top-price', 'readme-top-history', 'readme-shop-price', 'readme-shop-history',
-    'calculator-price', 'calculator-history', 'calculator-result-plus', 'calculator-result-pro-5x',
+    'calculator-price', 'calculator-history', 'calculator-result-history', 'calculator-result-plus', 'calculator-result-pro-5x',
     'calculator-result-pro-20x', 'calculator-result-pro-25x', 'calculator-result-codex-credits-250',
     'calculator-result-codex-credits-500', 'guide-compare', 'guide-start', 'guide-limits',
     'guide-credits', 'guide-upgrade', 'guide-pro', 'guide-balance', 'guide-safety',
@@ -179,7 +181,12 @@ test('blog links and assisted calculator entries are bounded, including no-refer
     return searchSource(new Request(url, { headers: { referer } }))
   }
   for (const from of ['blog', 'github']) {
-    for (const slug of ['path','budget','duration','limits','usage','billing','tutorial']) {
+    for (const slug of ['path','budget','duration','limits','usage','billing','tutorial',
+      'home','topic-codex','topic-budget','topic-chatgpt',
+      'pro-plan-workload','apple-web-renewal','subscription-seller-check','upgrade-plus-pro-bill',
+      'plus-cost-rmb','choose-chatgpt-plan','chatgpt-subscription-steps','compare-ai-subscription-cost',
+      'student-ai-budget','codex-cli-review','codex-first-project','codex-project-rules-and-handoff',
+      'codex-best-skills-weekly-report','codex-obsidian-knowledge-base','ai-presentation-workflow','codex-video-production-workflow']) {
       const slot = 'blog-' + slug
       const expected = from === 'blog' ? slot : 'github-' + slot
       assert.equal(classify(slot, from), expected)
@@ -188,7 +195,8 @@ test('blog links and assisted calculator entries are bounded, including no-refer
       assert.equal(classify(slot, from, referrer('blog.gptpay1688.com.fake.invalid')), undefined)
     }
   }
-  for (const term of ['readme-top','readme-example','readme-tools','pages-home','offline','guide-compare','blog-usage']) {
+  for (const term of ['readme-top','readme-example','readme-tools','pages-home','offline','guide-compare','blog-usage',
+    'guide-plans','release','readme-faq','blog-codex-project-rules-and-handoff']) {
     assert.equal(classify('calculator-result-pro-5x&utm_term=' + term), 'github-calculator-result-pro-5x:' + term)
     assert.equal(classify('guide-pro&utm_term=' + term), 'github-guide-pro')
   }

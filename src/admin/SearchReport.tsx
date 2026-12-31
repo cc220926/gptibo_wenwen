@@ -60,14 +60,17 @@ function sourceGroups(rows: Row[]) {
     if (slot.row.visits) assists.unshift({ ...slot, label: '未标记前序入口' })
     return group(slot.row.source + '-total', slot.label, assists)
   })
+  // A long tail of unused article links would otherwise obscure the pages with visits.
+  const blogPages = (prefix: string) => slots(blogEntries, prefix).sort((a, b) =>
+    b.row.paid - a.row.paid || b.row.visits - a.row.visits)
   const github = group('github-total', 'GitHub 合计', [
     group('readme-total', 'README', [...slots(readmeEntries), ...legacy('github-readme', '旧版 README')]),
     group('calculator-total', '计算器', [...calculator, ...legacy('github-calculator', '旧版计算器')]),
     group('guide-total', '订阅指南', slots(guideEntries)),
-    group('via-blog-total', '经博客', slots(blogEntries)),
+    group('via-blog-total', '经博客', blogPages('github-')),
     take('github', '其他'),
   ])
-  const blog = group('blog-total', '教程博客合计', [...slots(blogEntries, ''), take(blogDomain, '未细分博客')])
+  const blog = group('blog-total', '教程博客合计', [...blogPages(''), take(blogDomain, '未细分博客')])
   const sources: Entry[] = Array.from(remaining.values(), row => ({ row, label: labels[row.source] ?? row.source }))
   sources.push(github, blog)
   return sources.sort((a, b) => b.row.paid - a.row.paid || b.row.visits - a.row.visits)

@@ -81,7 +81,10 @@ test('main store merges GitHub landings on standalone documents without changing
   const cookie = seed('github-calculator', now)
   assert.equal(sourceOf(await track(cookie, { source: 'google', now })), 'google')
   assert.equal(sourceOf(await track(cookie, { now: now + 30 * 60_000 })), 'unknown')
-  assert.equal(sourceOf(await track(seed('github-private', now), { now })), 'unknown')
+  for (const invalid of ['github-private', 'github-guide-compare:blog-home', 'github-calculator-price:fake',
+    'github-calculator-price:blog-home:blog-budget', 'github-calculator-price:']) {
+    assert.equal(sourceOf(await track(seed(invalid, now), { now })), 'unknown', invalid)
+  }
   assert.equal(sourceOf(await track(seed('github-readme', now, '/'), { now })), 'unknown')
   const partner = await agent('分站')
   const { slug } = db.prepare('SELECT slug FROM partners WHERE id=?').get(partner.id) as { slug: string }

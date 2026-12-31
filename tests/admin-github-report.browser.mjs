@@ -36,7 +36,7 @@ test('GitHub 合计只计一次，按付款访问算转化，可在手机展开�
     if (url.pathname === '/api/admin/overview') return json({ stats: { total: 0, paid_amount: 0 }, interest: { total: 0 }, recent: [] })
     if (url.pathname === '/api/admin/visitors') return json({ days, trend: [], visitors: 0, pageViews: 0, partners: [], platform: { visitors: 0, pageViews: 0 } })
     if (url.pathname === '/api/admin/search-report') {
-      const rows = { 7: [readme, google, calculator, other], 30: [readme, top, result, unassisted, guide, calculator, { ...other, source: 'blog-budget' }, { ...other, source: 'blog.gptpay1688.com' }], 90: [] }[days]
+      const rows = { 7: [readme, google, calculator, other], 30: [readme, top, result, unassisted, guide, calculator, { ...other, source: 'blog-budget' }, { ...other, source: 'blog-codex-project-rules-and-handoff' }], 90: [] }[days]
       return json({ rows, pages: rows.length ? [{ landing: '/pricing', visits: 5 }] : [], feeds: [] })
     }
     if (url.pathname.endsWith('/notifications')) return json({ available: false })
@@ -86,6 +86,7 @@ test('GitHub 合计只计一次，按付款访问算转化，可在手机展开�
   assert.deepEqual(await metrics('教程博客合计'), ['2','0','0','0','0.00','0.00','0.00','0.0%'])
   await report.getByRole('button', { name: '教程博客合计' }).click()
   assert.equal((await metrics('补点还是升级'))[0], '1')
+  assert.equal((await metrics('项目交接'))[0], '1')
   const noVisits = ['0', '0', '0', '0', '0.00', '0.00', '0.00', '—']
   const paid = ['12', '9', '6', '4', '100.90', '25.90', '75.00', '25.0%']
   for (const [name, slot] of [['README', '首屏 · 现价'], ['计算器', '结果 · 500 点'], ['订阅指南', '点数规格']]) {
