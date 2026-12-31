@@ -450,7 +450,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
         ${next ? `<a rel="next" href="${base}/help/${next.slug}"><small>下一篇 ›</small>${escape(next.title)}</a>` : ''}
       </nav>` : ''}
       <section class="help-article-support" aria-labelledby="help-article-support-title">
-        <h2 id="help-article-support-title">订单问题还没解决？</h2>
+        <h2 id="help-article-support-title">本站订单问题还没解决？</h2>
         <p>在原订单点「联系客服」，${orderSupportInstructions}已申请售后的，可以在订单里查进度。</p>
         <div class="help-article-actions">
           <a class="help-article-primary" href="${base}/orders">查看或找回订单 <span aria-hidden="true">→</span></a>
@@ -471,7 +471,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
 }
 
 export const mainHelpTitle = 'ChatGPT 代充帮助中心：付款、Session、到账与售后'
-export const mainHelpDescription = 'ChatGPT Plus 和 Pro 代充怎么选？Codex 点数买多少合适？商城帮助中心介绍支付宝付款、会员续费和账号安全，也能帮你找回订单、确认到账、申请开票或售后。'
+export const mainHelpDescription = 'ChatGPT Plus 和 Pro 代充怎么选？Codex 点数买多少合适？在这里查付款、到账、开票和售后步骤，也能找到两步验证、登录排查、取消订阅和退款教程。'
 function helpCenter(query: string, base: string, blogHome?: string) {
   const normalize = (text: string) => text.normalize('NFKC').toLowerCase()
   const terms = normalize(query).split(/[\s,，、。？！?!：:]+/).filter(Boolean)
@@ -479,7 +479,7 @@ function helpCenter(query: string, base: string, blogHome?: string) {
   const groups = publicHelpCategories.map(category => {
     const articles = publicArticles.filter(article => article.category === category.id).map(article => {
       const search = [category.title, article.title, article.answer, article.keywords ?? ''].join(' ')
-      const text = normalize(search)
+      const text = normalize(search).replace(/\s+/g, '')
       return { article, search, visible: terms.every(term => text.includes(term)) }
     })
     const visibleCount = articles.filter(item => item.visible).length
@@ -499,7 +499,7 @@ function helpCenter(query: string, base: string, blogHome?: string) {
         <button type="submit">搜索</button>
       </form>
     </div>
-    <nav class="help-quick-links" aria-label="常用问题">${base ? '' : `<a href="${pricingPath}">价格表</a>`}<a href="${base}/help/order-recovery">找回订单</a><a href="${base}/help/session-expired">Session 过期</a><a href="${base}/help/completed-still-free">订单已完成，仍是免费版</a></nav>
+    <nav class="help-quick-links" aria-label="常用问题">${base ? '' : `<a href="${pricingPath}">价格表</a>`}<a href="${base}/help/order-recovery">找回订单</a><a href="${base}/help/session-expired">Session 过期</a><a href="${base}/help/completed-still-free">订单已完成，仍是免费版</a><a href="${base}/help/chatgpt-2fa">两步验证</a><a href="${base}/help/chatgpt-cancel-subscription">取消续费</a></nav>
     <p class="help-results" data-help-results role="status"${terms.length ? '' : ' hidden'}>${terms.length ? result : ''}</p>
     <div class="help-topics" id="help-topics">${groups}</div>
     <p class="help-order-action">已经下单？ <a href="${base}/orders">回到我的订单</a></p>

@@ -758,7 +758,7 @@ test('subscription help has distinct canonical pages, official sources and curre
     'duplicate-subscription', 'plus-rmb-price',
     'pro-200-ultrafast', 'codex-api-billing', 'apple-login', 'after-sales', 'is-it-safe', 'invoice',
   ]
-  assert.ok(sitemap.includes('<loc>' + origin + '/help/</loc><lastmod>2026-12-27</lastmod>'))
+  assert.ok(sitemap.includes('<loc>' + origin + '/help/</loc><lastmod>2027-01-01</lastmod>'))
   for (const slug of guides) {
     const path = '/help/' + slug
     assert.ok(index.includes('href="' + path + '"'), slug)
@@ -766,6 +766,26 @@ test('subscription help has distinct canonical pages, official sources and curre
     assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), slug)
     assert.match(html, /id="help-article-sources"/, slug)
     assert.equal(sitemap.split('<loc>' + origin + path + '</loc><lastmod>2026-12-27</lastmod>').length, 2, slug)
+  }
+})
+
+test('ChatGPT guides are discoverable from the help center and sitemap with official references', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const index = await (await s.get('/help/')).text()
+  const sitemap = await (await s.get('/sitemap.xml')).text()
+  for (const group of ['login', 'billing', 'usage']) {
+    assert.ok(index.includes('id="help-' + group + '"'), group)
+    const articles = publicArticles.filter(article => article.category === group)
+    assert.ok(articles.length > 0, group)
+    for (const article of articles) {
+      const path = '/help/' + article.slug
+      assert.ok(index.includes('href="' + path + '"'), path)
+      assert.equal(sitemap.split('<loc>' + origin + path + '</loc><lastmod>' + article.updated + '</lastmod>').length, 2, path)
+      const html = await (await s.get(path)).text()
+      assert.match(html, /id="help-article-sources"[^]*?href="https:\/\/help\.openai\.com\//, path)
+      assert.ok(html.includes('datetime="' + article.updated + '"'), path)
+      if (article.nextHelp) assert.ok(html.includes('href="/help/' + article.nextHelp + '"'), path)
+    }
   }
 })
 
@@ -791,6 +811,18 @@ test('help search finds buying, order and billing questions and the search snipp
   const s = await fixture(); t.after(() => s.db.close())
   const summary = await (await s.get('/llms.txt')).text()
   const queries = [
+    ['ChatGPT两步验证', 'chatgpt-2fa', '已经登录的设备会保留会话'],
+    ['2FA 换手机', 'chatgpt-authenticator-recovery', '一次性邮件恢复'],
+    ['退出所有设备', 'chatgpt-active-sessions', '30 分钟'],
+    ['Wrong authentication method', 'chatgpt-login', '隐私窗口'],
+    ['收不到验证码', 'chatgpt-login-code', '最新一封'],
+    ['关闭自动续费', 'chatgpt-cancel-subscription', 'Google Play'],
+    ['苹果退款', 'chatgpt-refund', 'reportaproblem.apple.com'],
+    ['不明扣款', 'chatgpt-unknown-charge', 'Billing history'],
+    ['删除 记忆', 'chatgpt-memory', '自定义指令'],
+    ['临时对话', 'chatgpt-temporary-chat', 'Unpersonalized'],
+    ['项目指令', 'chatgpt-projects', '周报模板'],
+    ['Network error', 'chatgpt-network-error', '停止生成'],
     ['Pro200 超快模式', 'pro-200-ultrafast', 'GPT-6.2 Sol Work'],
     ['Codex API账单', 'codex-api-billing', 'Responses API'],
     ['Codex Cloud 深度研究', 'plus-vs-pro', '工作区'],
