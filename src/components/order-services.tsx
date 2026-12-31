@@ -154,9 +154,9 @@ export function AfterSales({ order, onOpen, disabled, expanded, testingEnabled }
 export function RefundContent({ order, onUpdated, onBusyChange, onBack, testingEnabled }: { testingEnabled?: boolean; order: ServerOrder; onUpdated?: () => void; onBusyChange: (busy: boolean) => void; onBack: () => void }) {
   const [revision, setRevision] = useState(0); const [reason, setReason] = useState(''); const [key, setKey] = useState(() => crypto.randomUUID()); const [busy, setBusy] = useState(false); const [error, setError] = useState('')
   const adjustmentCents = confirmedPriceAdjustment(order)
-  const adjustment = priceAdjustmentText(adjustmentCents)
-  const data = useResource<{ automaticPlatformRefund?: boolean; supportsWarranty?: boolean; warrantyMessage?: string; cases: RefundCase[]; events: RefundEvent[]; orderVersion: number; refundableCents: number; refundableFeeCents?: number }>(`/api/orders/${order.id}/refunds`, revision + order.version + adjustmentCents, { retainOnError: true })
-  const holdMessage = rechargeHoldMessage(order)
+  const data = useResource<{ automaticPlatformRefund?: boolean; supportsWarranty?: boolean; warrantyMessage?: string; cases: RefundCase[]; events: RefundEvent[]; orderVersion: number; refundableCents: number; refundableFeeCents?: number; adjustmentPending?: boolean }>(`/api/orders/${order.id}/refunds`, revision + order.version + adjustmentCents, { retainOnError: true })
+  const adjustment = data.data?.adjustmentPending ? null : priceAdjustmentText(adjustmentCents)
+  const holdMessage = data.data?.adjustmentPending ? '退款金额核对中，请稍后刷新进度。' : rechargeHoldMessage(order)
   const warrantySupported = data.data?.supportsWarranty !== false
   const submitting = useRef(false)
   useEffect(() => { onBusyChange(busy); return () => onBusyChange(false) }, [busy, onBusyChange])

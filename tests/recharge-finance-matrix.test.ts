@@ -440,6 +440,74 @@ test('an adjustment notice racing the first refund write cannot persist an obsol
   assert.equal(s.db.prepare('SELECT financial_hold FROM recharge_orders').get()!.financial_hold, 0)
 })
 
+for (const timing of ['429', 'stale', 'during-apply', 'existing-case'])
+  test('verified adjustment ahead of order / ' + timing, async (t) => {
+    const { s, buyer, admin, path, order, current, snapshot, advance, supplier, count } = await charged(t)
+    const request = { key: crypto.randomUUID(), version: (await current()).version, reason: '申请售后' }
+    const apply = () => s.call(path, request, buyer)
+    const read = async () => (await s.call(path, undefined, buyer)).json()
+    if (timing === 'existing-case') assert.equal((await apply()).status, 201)
+    advance()
+    const hint = { refund_id: 'rf_adjust', type: 'price_adjustment' }
+    const meta = matrixMeta(true)
+    let caughtUp = false
+    s.override((p) => {
+      if (p === '/v1/refunds/rf_adjust')
+        return Response.json({ data: { ...hint, order_id: 'ord_test', amount: '45.00', status: 'succeeded' }, meta })
+      if (p === '/v1/orders/ord_test') {
+        if (!caughtUp && timing !== 'stale')
+          return Response.json({ error: { code: 'api_poll_too_frequent', retryable: false, retry_after: 296, ...meta } }, { status: 429 })
+        return Response.json({ data: snapshot(caughtUp ? 4500 : 0, 0), meta })
+      }
+      if (p === '/v1/redemptions/ful_test') return Response.json({ data: s.redemption(), meta })
+    })
+    const verify = async () => {
+      assert.equal((await s.notice('evt_adjust', hint)).status, 200)
+      await reconcileRecharge(s.env)
+      assert.equal(s.db.prepare('SELECT adjustments FROM recharge_receipt_totals').get()!.adjustments, 4500)
+      assert.equal(supplier().price_adjustment_cents, 0)
+      caughtUp = true
+    }
+    if (timing === 'during-apply') {
+      // Verify the receipt after the customer checks, just before the INSERT.
+      s.env.INTEREST_LIMITER.limit = async ({ key }) => {
+        if (key.startsWith('refund:') && !caughtUp) await verify()
+        return { success: true }
+      }
+      const result = await apply()
+      assert.equal(caughtUp, true)
+      assert.equal(result.status, 409)
+    } else await verify()
+
+    const calls = s.calls.length
+    advance()
+    assert.equal((await s.notice('evt_adjust', hint)).status, 200)
+    await reconcileRecharge(s.env)
+    const pending = await read()
+    assert.equal(pending.refundableCents, 0)
+    assert.equal(pending.adjustmentPending, true)
+    if (timing === 'existing-case') {
+      assert.equal((await apply()).status, 200)
+      const [row] = pending.cases
+      assert.equal((await s.call(path, { action: 'cancel', id: row.id, version: row.version }, buyer)).status, 200)
+    } else {
+      assert.equal((await apply()).status, 409)
+      assert.equal(s.db.prepare('SELECT COUNT(*) n FROM refund_cases').get()!.n, 0)
+    }
+    assert.equal(s.calls.length, calls)
+    assert.equal((await current()).refund_hold, 0)
+    assert.equal((await current()).status, 'success')
+    assert.equal(supplier().financial_hold, 0)
+    assert.equal((await s.call('/api/admin/orders/' + order.id + '/platform-status', {}, admin)).status, 200)
+    const restored = await read()
+    assert.ok(!restored.adjustmentPending)
+    assert.equal(restored.refundableCents, 9400)
+    assert.equal((await s.call(path, { ...request, key: crypto.randomUUID(), version: restored.orderVersion }, buyer)).status, 201)
+    assert.equal(s.db.prepare("SELECT requested_cents FROM refund_cases WHERE status='pending'").get()!.requested_cents, 9400)
+    assert.equal(count('/v1/redemptions'), 1)
+    assert.equal(count('/v1/orders/ord_test/refunds'), 0)
+  })
+
 test('a stopped adjustment stays off automatic timers and manual verification restores cash refunds without touching commission', async (t) => {
   const s = setup(t),
     agent = s.partner(),
