@@ -64,6 +64,9 @@ test('管理员在手机上筛选转化数据并对比失败、来源和历史�
         failOnce = false
         return route.fulfill({ status: 503, json: { error: '本地测试服务暂不可用' } })
       }
+      if (url.searchParams.get('source') === 'github') {
+        return route.fulfill({ json: { ...fixture, sources: [{ ...summary, key: 'github' }] } })
+      }
       return route.fulfill({ json: fixture })
     }
     if (notifiers.has(url.pathname)) return route.fulfill({ json: { available: false } })
@@ -121,6 +124,9 @@ test('管理员在手机上筛选转化数据并对比失败、来源和历史�
   await select('商店', 'partners', 'shop')
   await select('商店', 'agent-1', 'shop')
   await select('设备', 'mobile', 'device')
+  assert.equal(await report.getByRole('option', { name: 'GitHub', exact: true }).count(), 1)
+  await select('来源', 'github', 'source')
+  await report.getByRole('row', { name: /GitHub/ }).waitFor()
   await select('来源', 'bing', 'source')
   await select('访客类型', 'returning', 'audience')
   await report.getByRole('combobox', { name: '统计日期' }).selectOption('custom')

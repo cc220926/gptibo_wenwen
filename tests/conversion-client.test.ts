@@ -57,6 +57,40 @@ test('source classification keeps only known categories, never full URLs', () =>
   assert.equal(conversionSource('https://shop.example.test/', url), 'unknown')
 })
 
+test('GitHub referrers and guide links produce one anonymous source without overriding search or internal navigation', () => {
+  const url = 'https://shop.example.test/product/codex-credits'
+  const tagged = url + '?utm_source=github&utm_medium=referral&utm_campaign=codex_guide_zh&utm_content='
+  for (const host of ['github.com', 'gist.github.com']) {
+    assert.equal(conversionSource(referringPage(host), url), 'github')
+  }
+  assert.equal(conversionSource('', url + '?utm_source=github'), 'github')
+  assert.equal(conversionSource('', tagged + 'calculator'), 'github')
+  assert.equal(conversionSource(referringPage('cc220926.github.io'), tagged + 'readme'), 'github')
+  assert.equal(conversionSource(referringPage('www.google.com'), tagged + 'readme'), 'google')
+  assert.equal(conversionSource('https://shop.example.test/pricing', tagged + 'calculator'), 'unknown')
+  for (const host of ['notgithub.com', 'github.com.evil.test', 'someone-else.github.io']) {
+    assert.equal(conversionSource(referringPage(host), url), 'other')
+    assert.equal(conversionSource(referringPage(host), tagged + 'readme'), 'other')
+  }
+  assert.equal(conversionSource('', url + '?utm_content=calculator'), 'unknown')
+
+  const { browser, create, sent } = fixture()
+  browser.document.referrer = referringPage('github.com')
+  browser.location.href = tagged + 'readme&arbitrary=do-not-keep'
+  const tracker = create()
+  tracker.event(live, { kind: 'visit' })
+  tracker.flush()
+  assert.equal(sent[0]!.body.source, 'github')
+  browser.document.referrer = referringPage('www.bing.com')
+  browser.location.href = url
+  const restored = create()
+  restored.event(live, { kind: 'product', ...product })
+  restored.flush()
+  assert.equal(sent[1]!.body.visit, sent[0]!.body.visit)
+  assert.equal(sent[1]!.body.source, 'github')
+  assert.doesNotMatch(JSON.stringify(sent[0]!.body), /readme|utm_|github\.com|do-not-keep/)
+})
+
 test('a visit survives a reload per shop, expires after 30 idle minutes, and retains its original source', () => {
   const f = fixture(), first = f.create()
   first.event(live, { ...product, kind: 'product' })

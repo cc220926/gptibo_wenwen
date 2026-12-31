@@ -65,6 +65,7 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
         WHEN source='google' THEN 'google'
         WHEN source='baidu.com' THEN 'baidu'
         WHEN source='blog.gptpay1688.com' THEN 'blog'
+        WHEN source IN ('github','github-readme','github-calculator') THEN 'github'
         WHEN source IN ('chatgpt.com','chat.openai.com','chatgpt-utm') THEN 'chatgpt'
         WHEN source IN ('perplexity.ai','claude.ai','gemini.google.com','copilot.microsoft.com',
           'deepseek.com','doubao.com','kimi.com') THEN 'other_ai'

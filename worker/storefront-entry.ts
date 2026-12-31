@@ -1,4 +1,5 @@
-import { trackSearch, type SearchMetrics } from './search-traffic.ts'
+import { skipStorefrontMetrics } from './conversion-events.ts'
+import { searchSource, trackSearch, type SearchMetrics } from './search-traffic.ts'
 import commerceWorker from './index.ts'
 import { secureResponse } from './security.ts'
 import { publicStorefront, noindexNavigationShell, invalidatePublicCatalog, type SeoEnv } from './public-seo.ts'
@@ -44,8 +45,15 @@ export function withPublicStorefront(worker: typeof commerceWorker) {
         if (publicResponse) {
           if (publicResponse.status === 200 && publicResponse.headers.get('Content-Type')?.startsWith('text/html') &&
               !publicResponse.headers.get('X-Robots-Tag')?.includes('noindex') && /^\/(?:pricing|about|price-history|product\/[a-z0-9_-]+|help\/[a-z0-9-]*)?$/.test(path)) {
-            trackSearch(request, env.SEARCH_METRICS, 'shop')
-            try { attributeLanding(request, publicResponse, env, context) } catch { /* Analytics is optional. */ }
+            try {
+              const source = searchSource(request)
+              const skipGitHub = source?.startsWith('github') &&
+                (request.headers.get('sec-fetch-dest') !== 'document' || skipStorefrontMetrics(request, env))
+              if (source && !skipGitHub) {
+                trackSearch(request, env.SEARCH_METRICS, 'shop', source)
+                await attributeLanding(request, publicResponse, source, env, context)
+              }
+            } catch { /* Analytics is optional. */ }
           }
           return publicResponse
         }

@@ -2,12 +2,16 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Feedback } from '@/components/workspace-loading'
 import { useResource } from '@/lib/use-resource'
+import type { ConversionSource } from '../../shared/conversion.ts'
 import type { ConversionBreakdown, ConversionProduct, ConversionReport as Report, ConversionSummary, VerificationStats } from '../../shared/conversion-report.ts'
 import './conversion-report.css'
 
 const periods: [string, string][] = [['today', '今天'], ['yesterday', '昨天'], ['7', '近 7 天'], ['30', '近 30 天'], ['custom', '自定义']]
 const devices = { mobile: '手机', tablet: '平板', desktop: '电脑' }
-const sources = { bing: 'Bing', google: 'Google', baidu: '百度', blog: '教程博客', chatgpt: 'ChatGPT', other_ai: '其他 AI', social: '社交平台', other: '其他来源', unknown: '直接或未知' }
+const sources: Record<ConversionSource, string> = {
+  bing: 'Bing', google: 'Google', baidu: '百度', blog: '教程博客', github: 'GitHub',
+  chatgpt: 'ChatGPT', other_ai: '其他 AI', social: '社交平台', other: '其他来源', unknown: '直接或未知',
+}
 const audiences = { new: '新访客', returning: '回访访客', unknown: '未知' }
 const all = { all: '全部' }
 const counts = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })

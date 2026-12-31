@@ -42,6 +42,8 @@ test('search landing on a price or help document survives same-origin navigation
   for (const [path, hostname, expected] of [
     ['/pricing', 'cn.bing.com', 'bing'],
     ['/help/plus-vs-pro', 'www.google.com', 'google'],
+    ['/pricing?utm_source=github&utm_medium=referral&utm_campaign=codex_guide_zh&utm_content=readme', 'github.com', 'github'],
+    ['/price-history?utm_source=github&utm_medium=referral&utm_campaign=codex_guide_zh&utm_content=calculator', 'cc220926.github.io', 'github'],
   ]) {
     const referrer = new URL('https://referrer.example.test/search?q=private')
     referrer.hostname = hostname
@@ -59,8 +61,31 @@ test('search landing on a price or help document survives same-origin navigation
     assert.equal(s.sourceOf(visit), expected)
     const row = s.db.prepare('SELECT * FROM conversion_visits WHERE visit=?').get(visit)!
     assert.equal(JSON.stringify(row).includes(cookie.split('=')[1]), false)
-    assert.doesNotMatch(JSON.stringify(row), /private|https:|pricing|plus-vs-pro/)
+    assert.doesNotMatch(JSON.stringify(row), /private|https:|pricing|plus-vs-pro|price-history|utm_|readme|calculator/)
   }
+})
+
+test('main store merges GitHub landings on standalone documents without changing first-touch or cookie scope', async t => {
+  const { db, agent, sourceOf, seed, track } = await setup(t)
+  const now = Date.now()
+  const source = conversionSource(origin + '/pricing', origin + '/product/chatgpt')
+  assert.equal(source, 'unknown')
+  for (const landing of ['/pricing', '/price-history', '/about', '/help/', '/help/codex-reset']) {
+    for (const search of ['github', 'github-readme', 'github-calculator']) {
+      const visit = await track(seed(search, now, landing), { source, now })
+      assert.equal(sourceOf(visit), 'github', landing + ' ' + search)
+      await track('', { visit, source: 'other', now })
+      assert.equal(sourceOf(visit), 'github')
+    }
+  }
+  const cookie = seed('github-calculator', now)
+  assert.equal(sourceOf(await track(cookie, { source: 'google', now })), 'google')
+  assert.equal(sourceOf(await track(cookie, { now: now + 30 * 60_000 })), 'unknown')
+  assert.equal(sourceOf(await track(seed('github-private', now), { now })), 'unknown')
+  assert.equal(sourceOf(await track(seed('github-readme', now, '/'), { now })), 'unknown')
+  const partner = await agent('分站')
+  const { slug } = db.prepare('SELECT slug FROM partners WHERE id=?').get(partner.id) as { slug: string }
+  assert.equal(sourceOf(await track(cookie, { partner: slug, now }), partner.id), 'unknown')
 })
 
 test('a fresh cookie from a storefront page cannot reattribute a later direct visit', async t => {

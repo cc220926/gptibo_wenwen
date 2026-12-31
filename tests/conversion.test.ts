@@ -128,6 +128,25 @@ async function recordOrder(s:Fixture,visit:string,attempt:string,at:number,price
   return order
 }
 
+test('GitHub filter includes its paid checkout and excludes unrelated traffic and unapproved source labels', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const attempt = id()
+  const fromGitHub = { ...batch(verifiedCheckout(attempt)), source: 'github' }
+  for (const source of ['github-readme', 'github-calculator', 'github-other']) {
+    assert.equal((await s.request('/api/conversions', { ...fromGitHub, source })).status, 400)
+    assert.equal((await s.request('/api/admin/conversions?source=' + source, undefined, s.admin)).status, 400)
+  }
+  assert.equal((await s.request('/api/conversions', fromGitHub)).status, 204)
+  assert.equal((await s.request('/api/conversions', batch([event('visit')]))).status, 204)
+  const order = await recordOrder(s, fromGitHub.visit, attempt, Date.now())
+  pay(s, order, Date.now())
+  const filtered = await report(s, '&source=github')
+  assert.deepEqual(filtered.sources.map(row => [row.key, row.visits, row.paidOrders]), [['github', 1, 1]])
+  assert.deepEqual([filtered.funnel.product, filtered.funnel.created, filtered.funnel.paid], [1, 1, 1])
+  assert.equal((await report(s, '&source=bing')).current.paidOrders, 0)
+  assert.doesNotMatch(JSON.stringify(filtered), new RegExp(order + '|' + fromGitHub.visit))
+})
+
 test('a live order proves a missing submit for its checkout only, starting at creation',async t=>{
   const s=await fixture(); t.after(()=>s.db.close())
   const at=Date.parse('2026-12-28T12:00:00+08:00'),visit=id(),attempt=id()

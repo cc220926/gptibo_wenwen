@@ -1,3 +1,5 @@
+import { githubSource } from '../shared/github-source.ts'
+
 // Aggregate only known sources and public paths. Never store raw headers, URLs or identifiers.
 export type SearchMetrics = { writeDataPoint(point: { indexes: string[]; blobs: string[] }): void }
 
@@ -5,8 +7,11 @@ export function searchSource(request: Request) {
   const referrer = request.headers.get('referer')
   let host = ''
   try { if (referrer) host = new URL(referrer).hostname } catch { return }
+  const params = new URL(request.url).searchParams
+  const github = githubSource(host, params)
+  if (github) return github
   if (!host) {
-    const source = new URL(request.url).searchParams.get('utm_source')
+    const source = params.get('utm_source')
     if (source === 'chatgpt.com' || source === 'chatgpt') return 'chatgpt-utm'
     return
   }
@@ -16,10 +21,9 @@ export function searchSource(request: Request) {
   }
 }
 
-export function trackSearch(request: Request, metrics: SearchMetrics | undefined, site: 'shop' | 'blog') {
+export function trackSearch(request: Request, metrics: SearchMetrics | undefined, site: 'shop' | 'blog', source = searchSource(request)) {
   if (!metrics || request.method !== 'GET') return
   try {
-    const source = searchSource(request)
     if (!source || (site === 'blog' && source === 'blog.gptpay1688.com')) return
     const { pathname } = new URL(request.url)
     metrics.writeDataPoint({ indexes: [site], blobs: [source, pathname] })

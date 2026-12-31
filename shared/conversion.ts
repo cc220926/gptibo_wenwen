@@ -20,5 +20,5 @@ export type ConversionEvent = {
   ms?: number
 }
 
-export const conversionSources = ['bing', 'google', 'baidu', 'blog', 'chatgpt', 'other_ai', 'social', 'other', 'unknown'] as const
+export const conversionSources = ['bing', 'google', 'baidu', 'blog', 'github', 'chatgpt', 'other_ai', 'social', 'other', 'unknown'] as const
 export type ConversionSource = typeof conversionSources[number]

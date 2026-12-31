@@ -1,4 +1,5 @@
 import { conversionSources, type ConversionEvent, type ConversionKind, type ConversionSource } from '../../shared/conversion.ts'
+import { githubSource } from '../../shared/github-source.ts'
 import { storefrontSalesMode } from '../../shared/storefront-sales.ts'
 
 type ConversionBrowser = {
@@ -58,7 +59,9 @@ export function conversionSource(referrer: string, page: string): ConversionSour
     const current = new URL(page)
     const previous = referrer ? new URL(referrer) : undefined
     if (previous?.origin === current.origin) return 'unknown'
-    return knownSource(previous?.hostname ?? '') ?? knownSource(current.searchParams.get('utm_source') ?? '') ?? (previous ? 'other' : 'unknown')
+    const host = previous?.hostname ?? ''
+    if (githubSource(host, current.searchParams)) return 'github'
+    return knownSource(host) ?? knownSource(current.searchParams.get('utm_source') ?? '') ?? (previous ? 'other' : 'unknown')
   } catch {
     return 'unknown'
   }

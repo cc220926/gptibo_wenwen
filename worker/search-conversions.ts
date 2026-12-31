@@ -1,18 +1,25 @@
 import { cookie, randomToken, readCookie, type Env } from './platform.ts'
-import { searchSource } from './search-traffic.ts'
 
 type Context = { waitUntil(p: Promise<unknown>): void }
 export const searchLifetimeSeconds = 30 * 60
-export function attributeLanding(request: Request, response: Response, env: Env, context?: Context) {
+export async function attributeLanding(request: Request, response: Response, source: string, env: Env, context?: Context) {
   if (!context || request.method !== 'GET' || request.headers.get('sec-fetch-dest') !== 'document' ||
     request.headers.get('sec-gpc') === '1' || request.headers.get('dnt') === '1') return
-  const source = searchSource(request)
-  if (!source) return
-  const id = randomToken()
   const path = new URL(request.url).pathname
+  const now = Date.now()
+  const previous = readCookie(request, 'search')
+  // Reloading a tagged public URL should not restart the attribution window.
+  // Only a returning GitHub landing can incur a lookup. A different entry starts a new visit.
+  if (previous && source.startsWith('github')) {
+    const existing = await env.INTEREST_DB.prepare(
+      'SELECT 1 FROM search_visits WHERE id=? AND source=? AND landing=? AND started>? AND started<=?'
+    ).bind(previous, source, path, now - searchLifetimeSeconds * 1000, now).first()
+    if (existing) return
+  }
+  const id = randomToken()
   // Browser sessions expire independently of the shopping identity.
   context.waitUntil(env.INTEREST_DB.prepare('INSERT INTO search_visits(id,source,landing,started,product_seen) VALUES(?,?,?,?,?)')
-    .bind(id, source, path, Date.now(), Number(path.startsWith('/product/'))).run().catch(() => undefined))
+    .bind(id, source, path, now, Number(path.startsWith('/product/'))).run().catch(() => undefined))
   response.headers.append('Set-Cookie', cookie(request, 'search', id, searchLifetimeSeconds))
 }
 

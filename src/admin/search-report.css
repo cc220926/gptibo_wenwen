@@ -14,3 +14,14 @@
 .search-feed {display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;font-size:13px;padding-block:12px;border-top:1px solid var(--border)}
 .search-feed small {flex-basis:100%}
 @media(max-width:700px){.search-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.search-report :is(p,h3,.search-page,.search-totals,.search-feed){margin-inline:14px}}
+.search-report .admin-table-scroll:focus-visible,
+.search-github button:focus-visible { outline:2px solid var(--ring);outline-offset:-2px }
+.search-report .admin-table th:first-child { position:sticky;left:0;z-index:1 }
+.search-report .admin-table :is(td,th) { padding:12px 14px }
+.search-report .admin-table tbody th { background:var(--card);color:var(--foreground);font-size:12px;font-weight:600 }
+.search-report .admin-table tbody tr > :is(td,th) { border-bottom:1px solid var(--border) }
+.search-report .admin-table .search-github tr:first-child th { padding-block:0 }
+.search-github button { display:flex;align-items:center;gap:5px;min-height:44px;cursor:pointer }
+.search-github button[aria-expanded=false] svg { transform:rotate(-90deg) }
+.search-report .admin-table .search-entry th { padding-left:34px;font-weight:400 }
+.search-report .admin-table .search-entry > :is(td,th) { background:color-mix(in srgb,var(--secondary) 55%,var(--card)) }
