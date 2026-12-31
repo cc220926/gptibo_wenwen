@@ -60,9 +60,12 @@ test('GitHub visits honor opt-outs, skip monitoring and staff and do not recount
   }
   assert.equal(s.metrics.length, 0)
   const response = await s.document(url, { referer: 'https://github.com/' })
+  assert.match(response.headers.get('set-cookie')!, /^__Host-ymx_search=[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=1800; Secure$/)
+  const other = await s.document('/pricing?utm_source=chatgpt')
+  assert.match(other.headers.get('set-cookie')!, /SameSite=Strict/)
   const cookie = response.headers.get('set-cookie')!.split(';')[0]
   assert.equal((await s.document(url, { cookie })).headers.get('set-cookie'), null)
-  assert.equal(s.db.prepare('SELECT count(*) n FROM search_visits').get()!.n, 1)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM search_visits WHERE source LIKE \'github%\'').get()!.n, 1)
   const changed = await s.document('/price-history' + tagged + 'calculator', { cookie })
   assert.ok(changed.headers.get('set-cookie'))
   assert.notEqual(changed.headers.get('set-cookie')!.split(';')[0], cookie)

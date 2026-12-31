@@ -20,7 +20,10 @@ export async function attributeLanding(request: Request, response: Response, sou
   // Browser sessions expire independently of the shopping identity.
   context.waitUntil(env.INTEREST_DB.prepare('INSERT INTO search_visits(id,source,landing,started,product_seen) VALUES(?,?,?,?,?)')
     .bind(id, source, path, now, Number(path.startsWith('/product/'))).run().catch(() => undefined))
-  response.headers.append('Set-Cookie', cookie(request, 'search', id, searchLifetimeSeconds))
+  // Chrome can repeat the original cross-site navigation on reload. Let only
+  // this anonymous, non-authorizing marker accompany those top-level GETs.
+  const marker = cookie(request, 'search', id, searchLifetimeSeconds)
+  response.headers.append('Set-Cookie', source.startsWith('github') ? marker.replace('SameSite=Strict', 'SameSite=Lax') : marker)
 }
 
 export async function markProduct(request: Request, env: Env) {
