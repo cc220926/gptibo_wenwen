@@ -1,3 +1,4 @@
+import { PendingCodexPack } from '@/admin/PendingCodexPack'
 import { useState } from 'react'
 import { ArrowRight, Check, ChevronRight, Mail, Plus, ReceiptText, RefreshCw, ShieldCheck, Store, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -101,7 +102,7 @@ function ChildEditor({ id, onClose, onSaved }: { id: string; onClose: () => void
     <Feedback error={error} loading={loading} data={data} shape="compact" /><p className="child-status" role="status">{message}</p>
     {data && <WorkspaceTabs label="二级代理管理" defaultValue="account" onValueChange={() => setMessage('')} items={[
       {value: 'account', label: '账号', content: <ChildAccount key={data.partner.version} partner={data.partner} onSaved={refresh} />},
-      {value: 'pricing', label: '供货设置', content: <><div className="child-section-heading"><h3>为每个套餐设定供货价</h3><p>客户售价由二级设置；供货改价仅影响新订单。</p></div><div className="child-price-list">{data.plans.map(p => <ChildPrice key={p.id + ':' + p.version} plan={p} id={id} onSaved={refresh} />)}</div></>},
+      {value: 'pricing', label: '供货设置', content: <><div className="child-section-heading"><h3>为每个套餐设定供货价</h3><p>客户售价由二级设置；供货改价仅影响新订单。</p></div><div className="child-price-list">{data.plans.map(p => <ChildPrice key={p.id + ':' + p.version} plan={p} id={id} onSaved={refresh} />)}</div><PendingCodexPack plans={data.plans} /></>},
       {value: 'orders', label: '订单与收益', content: <><dl className="child-earnings-summary"><div><dt>二级订单</dt><dd>{data.stats.order_count.toLocaleString('zh-CN')}<small>笔</small></dd></div><div><dt>二级已完成收益</dt><dd>{money(data.stats.child_profit_cents)}</dd></div><div><dt>你的已完成差价</dt><dd className="partner-profit">{money(data.stats.upstream_profit_cents)}</dd></div></dl><ChildOrders id={id} revision={revision} /></>},
     ]} />}
   </DialogContent></Dialog>

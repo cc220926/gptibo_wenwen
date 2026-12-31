@@ -1,3 +1,4 @@
+import { PendingCodexPack } from '@/admin/PendingCodexPack'
 import { emailProduct, productNameForId } from '../../shared/email-products'
 import { useState } from 'react'
 import { Check, RefreshCw } from 'lucide-react'
@@ -36,6 +37,7 @@ function DefaultPricesForm({ settings, loading, onEditing, onSaved }: { settings
       <div className="partner-default-retail"><span className="partner-default-mobile-label">平台售价</span><strong>{money(plan.price_cents)}</strong></div>
       <Field data-invalid={invalid(plan) || undefined}><FieldLabel className="partner-default-label" htmlFor={'default-cost-' + plan.id}><span className="sr-only">{planName(plan)}</span>统一供货价（元）</FieldLabel><Input id={'default-cost-' + plan.id} inputMode="decimal" autoComplete="off" value={values[plan.id]} onChange={event => { setValues(previous => ({ ...previous, [plan.id]: event.target.value })); setError(''); onEditing() }} maxLength={9} required disabled={busy || loading} aria-invalid={invalid(plan)} aria-describedby={invalid(plan) ? 'default-cost-error-' + plan.id : undefined} />{invalid(plan) && <FieldError id={'default-cost-error-' + plan.id}>供货价不能高于平台或任一代理的售价，最多两位小数。</FieldError>}</Field>
     </div>)}</div>
+    <PendingCodexPack plans={settings.plans} />
     <div className="partner-default-actions"><Feedback error={error} /><Button type="submit" disabled={busy || loading || !changed || settings.plans.some(invalid)}>{busy ? '保存中…' : '保存并同步所有代理'}</Button></div>
   </form>
 }

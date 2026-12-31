@@ -1,3 +1,4 @@
+import { PendingCodexPack } from '@/admin/PendingCodexPack'
 import { DateTimePicker } from '@/components/workspace-controls'
 import {
   Table,
@@ -467,6 +468,7 @@ export function StoresWorkspace({
                           />
                         </div>
                       ))}
+                      <PendingCodexPack plans={data.prices.filter(p => p.store_id === shop.id)} />
                     </div>{' '}
                     {canRecruit && (
                       <WorkspaceDisclosure
@@ -492,6 +494,7 @@ export function StoresWorkspace({
                               }
                             />
                           ))}
+                        <PendingCodexPack plans={data.prices.filter(p => p.store_id === data.stores[0]?.id)} />
                       </WorkspaceDisclosure>
                     )}
                   </>

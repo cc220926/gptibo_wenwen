@@ -1,3 +1,4 @@
+import { PendingCodexPack } from '@/admin/PendingCodexPack'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -36,6 +37,7 @@ function DefaultForm({ settings, disabled, total, onEditing, onSaved }: { settin
         <Input id={'child-default-' + p.id} value={values[p.id]} inputMode="decimal" autoComplete="off" maxLength={9} required disabled={busy || disabled} aria-invalid={invalid(p)} aria-describedby={'child-default-help-' + p.id} onChange={e => { setValues(v => ({ ...v, [p.id]: e.target.value })); setError(''); onEditing() }} />
         <FieldDescription id={'child-default-help-' + p.id}>二级默认拿货价（元），不得低于我的成本价{invalid(p) && '；请输入有效金额，最多两位小数'}</FieldDescription>
       </Field>)}</div>
+      <PendingCodexPack plans={settings.plans} />
       {!confirming && <Feedback error={error} />}
       <div className="child-actions"><Button type="submit" disabled={blocked || !changed}>{busy ? '处理中…' : '保存默认拿货价'}</Button><Button type="button" variant="outline" disabled={blocked || changed || total === 0} onClick={() => { setError(''); onEditing(); setConfirming(true) }}>一键应用到全部二级</Button></div>
       {changed && <p className="child-help">请先保存默认拿货价，再应用到已有二级代理。</p>}
