@@ -880,6 +880,41 @@ for (const scenario of [
   })
 }
 
+check('A delayed or failed credit catalog never reports a product delisting',
+  { route: '/product/codex-credits#plan-codex-credits-500', plans: credits }, async (page, catalog, refresh) => {
+    const selected = page.locator('.plan-option.is-selected #plan-codex-credits-500')
+    await selected.waitFor()
+    const release = Promise.withResolvers()
+    await page.route('**/api/catalog*', async route => {
+      await release.promise
+      await route.fulfill({ status: 503, json: { error: '测试目录暂不可用' } })
+    }, { times: 1 })
+    await page.reload()
+    const state = page.locator('main .empty-orders')
+    const loading = await state.innerText()
+    release.resolve()
+    await page.locator('.storage-warning').waitFor()
+    assert.match(loading, /正在读取商品/)
+    assert.match(await state.innerText(), /商品暂时加载失败/)
+    assert.equal(await page.locator('.summary-cta, .mobile-purchase-bar').count(), 0)
+    await page.locator('.storage-warning button').click()
+    await selected.waitFor()
+    catalog.plans = []
+    await refresh()
+    await state.getByText('该商品已下架').waitFor()
+  })
+
+check('Mobile credit checkout reattaches the bottom bar after replacing a stale pack',
+  { partner: false, route: '/product/codex-credits#plan-codex-credits-150', plans: credits }, async page => {
+    await page.setViewportSize({ width: 390, height: 750 })
+    await page.locator('.unavailable-plan').getByRole('button').filter({ hasText: '250 点' }).click()
+    await page.locator('.summary-cta').evaluate(button => button.scrollIntoView({ block: 'center' }))
+    await page.locator('.mobile-purchase-bar.is-covered[inert]').waitFor({ state: 'attached' })
+    assert.ok(await page.evaluate(() => parseFloat(document.body.style.getPropertyValue('--mobile-purchase-bar-height')) > 0))
+    await page.evaluate(() => scrollTo(0, 0))
+    await page.locator('.mobile-purchase-bar:not([inert])').waitFor()
+  })
+
 for (const partner of [false, true]) {
   const shop = partner ? 'partner' : 'main'
   check(`Unlisted credit packs cannot fall through to checkout in the ${shop} shop`,

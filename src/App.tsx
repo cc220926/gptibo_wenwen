@@ -250,12 +250,12 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     observer.observe(bar)
     update()
     return () => { observer.disconnect(); document.body.style.removeProperty('--mobile-purchase-bar-height') }
-  }, [design, isDetail, productHidden, store.shopUnavailable])
+  }, [design, showPurchase, store.shopUnavailable])
   // Phones only: hide the fixed bar while the in-page order summary button is on screen, so there is one buy button at a time.
   // The sticky header is excluded from the visible area, otherwise a button tucked under it would count as on screen.
   const [summaryInView, setSummaryInView] = useState(false)
   useEffect(() => {
-    const cta = isDetail ? document.querySelector('.purchase-workspace .summary-cta') : null
+    const cta = showPurchase ? document.querySelector('.purchase-workspace .summary-cta') : null
     if (!cta) return
     const phone = window.matchMedia('(max-width:760px)')
     let observer: IntersectionObserver | undefined
@@ -270,7 +270,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     const frame = requestAnimationFrame(watch)
     phone.addEventListener('change', watch)
     return () => { cancelAnimationFrame(frame); phone.removeEventListener('change', watch); observer?.disconnect(); setSummaryInView(false) }
-  }, [design, isDetail, page, productHidden, store.shopUnavailable])
+  }, [design, showPurchase, page, store.shopUnavailable])
   useEffect(() => applyAppearance(dark, { persist: false }), [dark])
   useEffect(() => {
     const preference = matchMedia('(prefers-color-scheme: dark)')
@@ -424,6 +424,8 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
             </div>
             <Button variant="ghost" onClick={() => navigate('store')}>{t('返回商店')}</Button>
           </section>
+        ) : isCredits && !store.catalogReady ? (
+          <section className="empty-orders page-width" role="status">{t(store.error ? '商品暂时加载失败，请点击上方重试。' : '正在读取商品')}</section>
         ) : isDetail && productHidden ? <section className="empty-orders page-width"><h1>{t('该商品已下架')}</h1><p>{t('商店暂不销售此商品，已有订单可在「我的订单」中继续处理。')}</p><Button onClick={() => navigate('store')}>{t('返回商店')}</Button></section> : isDetail ? <>
         <section className="detail-intro page-width reveal-in"><nav className="product-breadcrumb" aria-label="当前位置"><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('store') }}>全部商品</a><ChevronRight size={13} /><span aria-current="page">{product.name}</span></nav>{product.id === 'chatgpt' && <h1 className="sr-only">{product.name}</h1>}{showChatgptSales && salesCount !== undefined && <p className="chatgpt-sales-count">{locale === 'en' ? 'Total orders' : '累计成交'} <strong>{salesCount.toLocaleString(locale)}</strong>{locale === 'en' ? '' : ' 单'}</p>}</section>
         {product.id === 'chatgpt' && showChatGPTActivity && <CustomerHistory key={partnerSlug} partner={partnerSlug} />}

@@ -36,22 +36,27 @@ export function productMap(env: Env): Record<string, string> {
     const credits: Record<string, string> = JSON.parse(env.RECHARGE_CODEX_PRODUCT_MAP ?? '{}')
     for (const source of [map, credits]) {
       if (!source || typeof source !== 'object' || Array.isArray(source)) throw new Error()
-      for (const [plan, code] of Object.entries(source)) {
-        if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(code)) throw new Error()
-        if (!isCodexCreditsPlan(plan)) {
-          if (source === credits || !['plus', 'pro-5x', 'pro-20x', 'pro-25x'].includes(plan)) throw new Error()
-          continue
-        }
-        const fixed = CODEX_CREDITS[plan].productCode
-        if (fixed !== null && code !== fixed) throw new Error()
-        if (source === credits && Object.hasOwn(map, plan) && map[plan] !== code) throw new Error()
-      }
     }
     const combined = { ...map, ...credits }
-    // Channel two has distinct regional SKUs. Never reuse a known SKU for 150.
+    const fixedCreditCode = (code: string) => Object.values(CODEX_CREDITS).some(pack => pack.productCode === code)
+    for (const [plan, code] of Object.entries(combined)) {
+      const valid = typeof code === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(code)
+      if (!isCodexCreditsPlan(plan)) {
+        if (!valid || Object.hasOwn(credits, plan) || !['plus', 'pro-5x', 'pro-20x', 'pro-25x'].includes(plan)) throw new Error()
+        if (fixedCreditCode(code)) delete combined[plan]
+        continue
+      }
+      const fixed = CODEX_CREDITS[plan].productCode
+      if (!valid || (fixed !== null && code !== fixed) || (Object.hasOwn(map, plan) && map[plan] !== code)) {
+        // An invalid optional pack must not disable unrelated checkouts.
+        if (plan !== 'codex-credits-150' && plan !== 'codex-credits-1000') throw new Error()
+        delete combined[plan]
+      }
+    }
     const small = combined['codex-credits-150']
-    if (small && (Object.values(CODEX_CREDITS).some(pack => pack.productCode === small)
-      || Object.entries(combined).some(([id, code]) => id !== 'codex-credits-150' && code === small))) throw new Error()
+    if (small && (fixedCreditCode(small) || Object.entries(combined).some(([id, code]) => id !== 'codex-credits-150' && code === small))) {
+      delete combined['codex-credits-150']
+    }
     return combined
   } catch { throw new ApiError('充值商品映射配置无效。', 503) }
 }

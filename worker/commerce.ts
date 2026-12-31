@@ -133,7 +133,7 @@ export async function commerce(request: Request, env: Env, ctx?: ConversionConte
         platformMarketingMetric(env).catch(() => null),
         partner ? null : platformBranding(env),
       ])
-      // Storefront prices are configured retail prices, independent of supplier latency.
+      // Storefront prices always come from the configured retail catalog.
       const customOffers = partner ? [] : await serviceCatalog(env) as (Plan & { stock_available: number; delivery_type: string; hidden: number; delisted: number; delivery_provider: string | null; muse_product_code: string | null; muse_max_cost_cents: number | null })[]
       const customOpen = await serviceCheckoutEnabled(env), museRoute = await serviceCheckoutEnabled(env, true)
       // Each supplier SKU opens on its own gate; Muse-branded SKUs also need the Muse payment route.
@@ -142,7 +142,7 @@ export async function commerce(request: Request, env: Env, ctx?: ConversionConte
       let offers = (catalog.plans as Plan[]).filter(plan => !isServicePlan(plan.id)).map(plan => ({ ...plan, enabled: plan.enabled && (
         isXGiftPlan(plan.id) ? xgiftCheckoutEnabled(env) : plan.id === 'gmail-account' ? gmail : isDeliverySupplierPlan(plan.id) ? delivery_supplier : emailProduct(plan.id) ? email : testing || (live && Boolean(mapped[plan.id]))
       ) ? 1 : 0 }))
-      if (partner && live) offers = await supplierCatalog(env, offers, partner.id)
+      if (live) offers = await supplierCatalog(env, offers, partner?.id)
       const hiddenProductIds: readonly string[] = [...new Set([...platformVisibility.hiddenProductIds, ...('hiddenProductIds' in catalog ? catalog.hiddenProductIds : [])])]
       const visible = [...offers, ...customOffers.filter(plan => !plan.hidden && !plan.delisted).map(({ muse_product_code: code, muse_max_cost_cents: _cost, ...plan }) => ({
         ...plan, supply_kind: supplyKind(code),
