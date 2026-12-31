@@ -22,7 +22,8 @@ async function setup(t: TestContext) {
 }
 
 async function track(s: Fixture, visit: string, source: ConversionSource, events: ConversionEvent[], partner?: string) {
-  const response = await s.request('/api/conversions', { visit, source, events, partner })
+  const social = source === 'social' && partner ? { platform: 'wechat_channels', content: 'video_1' } : undefined
+  const response = await s.request('/api/conversions', { visit, source, events, partner, social })
   assert.equal(response.status, 204, await response.text())
 }
 
@@ -123,6 +124,10 @@ test('one browser visit stays separate across shops, and retries do not reattrib
   addPaymentEvent(s, partnerResult.id, 2, paidAt)
 
   const all = await report(s)
+  assert.deepEqual(all.socialPosts.map(p => [p.platform,p.content,p.visits,p.orders,p.paidOrders,p.grossCents]),
+    [['wechat_channels','video_1',1,1,1,partnerPrice]])
+  assert.deepEqual((await report(s, { shop: 'platform' })).socialPosts, [])
+  assert.deepEqual((await report(s, { shop: s.partner.id, source: 'social' })).socialPosts, all.socialPosts)
   assert.deepEqual(counts(all.current), [2, 2, 2, 2, 2])
   assert.deepEqual(prices(all), [[platformPrice, 1, 1, 1, 1], [partnerPrice, 1, 1, 1, 1]])
   assert.deepEqual(prices(await report(s, { shop: 'platform' })), [[platformPrice, 1, 1, 1, 1]])

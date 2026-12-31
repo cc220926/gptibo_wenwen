@@ -26,6 +26,12 @@ const fixture = {
     failed: 20, expired: 3, timeouts: 9, retries: 6, over3s: 16, over8s: 9, p50: 3450, p95: 9800,
     passedNoSubmit: 1, skipped: 0, serverRejected: 1, serverUnavailable: 2,
   },
+  socialPosts: [
+    { platform: 'threads', campaign: 'credits', medium: 'social', content: 'post_001', visits: 8, orders: 3, paid: 1, paidOrders: 2, grossCents: 29800 },
+    { platform: 'threads', campaign: 'credits', medium: 'social', content: 'post_002', visits: 2, orders: 1, paid: 1, paidOrders: 1, grossCents: 9900 },
+    { platform: 'wechat', campaign: null, medium: null, content: null, visits: 1, orders: 0, paid: 0, paidOrders: 0, grossCents: 0 },
+    { platform: 'wechat_channels', campaign: null, medium: 'social', content: 'video_1', visits: 3, orders: 0, paid: 0, paidOrders: 0, grossCents: 0 },
+  ],
   products: [
     { product: 'chatgpt', name: 'ChatGPT', plan: null, planName: null, cents: null, firstSeen: start + hour, lastSeen: start + 4 * hour, views: 44, buy: 40, created: 2, paid: 2, paidWithView: 1, orders: 3, paidOrders: 3 },
     { product: 'chatgpt', name: 'ChatGPT', plan: 'plus', planName: 'Plus', cents: 13800, firstSeen: start + hour, lastSeen: start + 4 * hour, views: 34, buy: 32, created: 1, paid: 1, paidWithView: 0, orders: 1, paidOrders: 1 },
@@ -110,6 +116,16 @@ test('管理员在手机上筛选转化数据并对比失败、来源和历史�
   assert.ok(await unpriced.isVisible())
   assert.equal(await unpriced.getByRole('cell').last().innerText(), '1')
   assert.ok(await report.getByRole('row', { name: /Bing/ }).isVisible())
+
+  const posts = report.getByRole('region', { name: '社媒来源与帖子' })
+  const threads = posts.getByRole('button', { name: 'Threads' })
+  assert.match(await posts.getByRole('row').filter({ hasText: 'Threads' }).innerText(), /10\s+4\s+3\s+¥397.00\s+20.0%/)
+  await threads.click()
+  assert.match(await posts.getByText('post_001', { exact: false }).locator('..').innerText(), /298.00\s+12.5%/)
+  await posts.getByRole('button', { name: '视频号' }).click()
+  assert.ok(await posts.getByText('video_1', { exact: false }).isVisible())
+  assert.ok(await posts.getByRole('button', { name: '微信', exact: true }).isVisible())
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
 
   const request = () => page.waitForResponse(response => new URL(response.url()).pathname === '/api/admin/conversions')
   async function select(name, value, key) {

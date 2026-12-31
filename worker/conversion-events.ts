@@ -1,3 +1,4 @@
+import { socialTag } from '../shared/social-attribution.ts'
 import { blogDomain, blogEntries, calculatorAssists, calculatorEntries, guideEntries, readmeEntries } from '../shared/github-source.ts'
 import { conversionKinds, conversionSources, type ConversionEvent } from '../shared/conversion.ts'
 import { ApiError, body, hash, readCookie, type Env } from './platform.ts'
@@ -56,10 +57,11 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
   if (skipStorefrontMetrics(request,env)) return empty()
   const data = await body(request,16384)
   const { events, visit, visitorId, source } = data
-  if (Object.keys(data).some(k => !['visit','visitorId','source','partner','events'].includes(k)) ||
+  if (Object.keys(data).some(k => !['visit','visitorId','source','social','partner','events'].includes(k)) ||
       !uuid(visit) || (visitorId !== undefined && !uuid(visitorId)) ||
       !conversionSources.some(s => s === source) || !Array.isArray(events) || !events.length || events.length > 20 ||
       !events.every(validEvent)) throw new ApiError('转化统计内容无效。')
+  const tag = source === 'social' ? socialTag(data.social) : undefined
   const shop = (await resolvePartner(env,data.partner))?.id ?? 'platform'
   const db = env.INTEREST_DB
   // Use the existing daily visitor record solely as a yes/no lookup. Never
@@ -70,7 +72,8 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
   // Reuse only their source category in the main store's first batch. The
   // short-lived search cookie identifies a browser, not an individual tab.
   const searchId = shop === 'platform' && source === 'unknown' ? readCookie(request,'search') : undefined
-  const first = db.prepare(`INSERT OR IGNORE INTO conversion_visits(shop,visit,started,device,source,audience)
+  const first = db.prepare(`INSERT OR IGNORE INTO conversion_visits(shop,visit,started,device,source,audience,
+      social_platform,social_medium,social_campaign,social_content)
     SELECT ?,?,?,?,coalesce(?,(
       SELECT CASE
         WHEN source='bing.com' THEN 'bing'
@@ -89,12 +92,13 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
           OR (landing GLOB '/help/*' AND substr(landing,7) NOT GLOB '*[^a-z0-9-]*'))
     ),'unknown'),CASE WHEN ? IS NULL THEN 'unknown' WHEN EXISTS(
       SELECT 1 FROM visitor_days WHERE shop_id=? AND day>=date(?,'-28 days') AND day<? AND visitor_hash=?
-    ) THEN 'returning' ELSE 'new' END
+    ) THEN 'returning' ELSE 'new' END,?,?,?,?
     WHERE NOT EXISTS (SELECT 1 FROM conversion_visits WHERE shop=? AND visit=?)`)
     .bind(shop,visit,now,device(request),searchId ? null : String(source),
       searchId ? blogSources : '[]',searchId ? githubSources : '[]',
       searchId ? calculatorSources : '[]',searchId ? calculatorTerms : '[]',searchId ?? null,
-      now - searchLifetimeSeconds * 1000,now,browser,shop,day,day,browser,shop,visit)
+      now - searchLifetimeSeconds * 1000,now,browser,shop,day,day,browser,
+      tag?.platform ?? null,tag?.medium ?? null,tag?.campaign ?? null,tag?.content ?? null,shop,visit)
   // Use only known catalogue identifiers and integer amounts. JSON expansion
   // keeps a full batch below the D1 parameter limit.
   const add = db.prepare(`INSERT OR IGNORE INTO conversion_events

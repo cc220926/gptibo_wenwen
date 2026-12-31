@@ -1,3 +1,17 @@
+import type { SocialPlatform } from './social-attribution.ts'
+
+export type SocialPost = {
+  platform: SocialPlatform | null
+  medium: string | null
+  campaign: string | null
+  content: string | null
+  visits: number
+  orders: number
+  paidOrders: number
+  paid: number
+  grossCents: number
+}
+
 export type ConversionSummary = {
   visits: number
   product: number
@@ -66,6 +80,7 @@ export type ConversionReport = {
   week: (ConversionSummary | null)[]
   verification: VerificationStats
   products: ConversionProduct[]
+  socialPosts: SocialPost[]
   devices: ConversionBreakdown[]
   sources: ConversionBreakdown[]
   audiences: ConversionBreakdown[]

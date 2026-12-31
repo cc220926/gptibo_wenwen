@@ -1,5 +1,5 @@
 import { conversionSources } from '../shared/conversion.ts'
-import type { ConversionBreakdown, ConversionProduct, ConversionReport, ConversionSummary, VerificationStats } from '../shared/conversion-report.ts'
+import type { ConversionBreakdown, ConversionProduct, ConversionReport, ConversionSummary, SocialPost, VerificationStats } from '../shared/conversion-report.ts'
 import { STOREFRONT_PRODUCTS } from '../shared/product-order.ts'
 import { ApiError, type Database, type Env, type Value } from './platform.ts'
 
@@ -43,16 +43,16 @@ function queryScope(params: URLSearchParams, now: number) {
   const end = Math.min(now + 1, to + DAY)
   // Session cohorts. For comparisons, truncate each day's events AND payments
   // at today's local time; subsequent conversions must not leak into yesterday.
-  const window = (compare: boolean) => ({
+  const window = (compare: boolean, socialOnly = false) => ({
     sql: `WITH scope AS (
       SELECT v.*, (started + ${ZONE}) / ${DAY} AS daynum,
         ${compare ? `(started + ${ZONE}) / ${DAY} * ${DAY} - ${ZONE} + ${now - today + 1}` : end} AS until_ms
-      FROM conversion_visits v WHERE started >= ? AND started < ?${where}
+      FROM conversion_visits v WHERE started >= ? AND started < ?${where}${socialOnly ? " AND source='social'" : ''}
         ${compare ? `AND (started + ${ZONE}) % ${DAY} <= ${now - today}` : ''}
     )`,
     args: [compare ? today - 7 * DAY : from, compare ? now + 1 : end, ...values],
   })
-  return { today, from, to, selected: window(false), compare: window(true) }
+  return { today, from, to, selected: window(false), compare: window(true), social: window(false,true) }
 }
 type Scope = ReturnType<typeof queryScope>['selected']
 
@@ -61,11 +61,32 @@ type Scope = ReturnType<typeof queryScope>['selected']
 // precede the visit's first batch, but never count it past the report cutoff.
 const serverSubmissions = `,
   server_submissions AS (
-    SELECT r.shop,r.visit,r.attempt,r.observed,r.order_id,r.verification_status,s.until_ms,o.plan,o.payment_status
+    SELECT r.shop,r.visit,r.attempt,r.observed,r.order_id,r.verification_status,s.until_ms,o.plan,o.payment_status,o.price_cents
     FROM scope s JOIN conversion_outcomes r ON r.shop=s.shop AND r.visit=s.visit AND r.observed<s.until_ms
     LEFT JOIN orders o ON o.id=r.order_id AND o.mode='live' AND o.is_test=0 AND coalesce(o.partner_id,'platform')=s.shop
     WHERE r.order_id IS NULL OR o.id IS NOT NULL
   )`
+
+const confirmedPayment = `s.payment_status='paid' AND EXISTS (SELECT 1 FROM order_events pe
+        WHERE pe.order_id=s.order_id AND pe.action='payment-confirmed' AND pe.created_at<s.until_ms)`
+
+// Count orders before grouping visits. One visit can pay for several orders,
+// and a repeated payment notification must not multiply the amount.
+async function socialPosts(db: Database, scope: Scope) {
+  const sql = scope.sql + serverSubmissions + `,
+    orders_by_visit AS (
+      SELECT s.shop,s.visit,count(*) orders,sum(${confirmedPayment}) payments,
+        sum(CASE WHEN ${confirmedPayment} THEN s.price_cents ELSE 0 END) gross
+      FROM server_submissions s WHERE s.order_id IS NOT NULL GROUP BY s.shop,s.visit
+    )
+    SELECT social_platform platform,social_medium medium,social_campaign campaign,social_content content,
+      count(*) visits,coalesce(sum(o.orders),0) orders,coalesce(sum(o.payments),0) paidOrders,
+      coalesce(sum(o.payments>0),0) paid,coalesce(sum(o.gross),0) grossCents
+    FROM scope LEFT JOIN orders_by_visit o USING(shop,visit)
+    GROUP BY social_platform,social_medium,social_campaign,social_content
+    ORDER BY grossCents DESC,paidOrders DESC,visits DESC,platform,campaign,content,medium`
+  return (await db.prepare(sql).bind(...scope.args).all<SocialPost>()).results
+}
 
 const facts = serverSubmissions + `,
   facts AS (
@@ -77,8 +98,7 @@ const facts = serverSubmissions + `,
     SELECT s.shop,s.visit,s.attempt,s.observed,'created',c.product_id,s.plan,
       (SELECT b.cents FROM conversion_events b WHERE b.shop=s.shop AND b.visit=s.visit
         AND b.kind='buy' AND b.attempt=s.attempt AND b.plan=s.plan AND b.observed<s.until_ms LIMIT 1),
-      s.payment_status='paid' AND EXISTS (SELECT 1 FROM order_events pe
-        WHERE pe.order_id=s.order_id AND pe.action='payment-confirmed' AND pe.created_at<s.until_ms)
+      ${confirmedPayment}
     FROM server_submissions s LEFT JOIN catalog_plans c ON c.id=s.plan
     WHERE s.order_id IS NOT NULL
   )`
@@ -237,12 +257,13 @@ function values(row?: Group): ConversionSummary {
 }
 
 export async function conversionReport(env: Env, url: URL, now = Date.now()): Promise<ConversionReport> {
-  const { today, from, to, selected, compare } = queryScope(url.searchParams,now)
+  const { today, from, to, selected, compare, social } = queryScope(url.searchParams,now)
   const db = env.INTEREST_DB
-  const [groups,daily,checks,items,steps,coverage] = await Promise.all([
+  const [groups,daily,checks,items,steps,coverage,posts] = await Promise.all([
     summaries(db,selected), summaries(db,compare,true), verification(db,selected), products(db,selected),
     continuousFunnel(db,selected),
     db.prepare('SELECT min(started) first FROM conversion_visits').first<{first:number|null}>(),
+    socialPosts(db,social),
   ])
   const coverageStart = coverage?.first ?? null
   const breakdown = (name:string):ConversionBreakdown[] => groups.filter(row=>row.dimension===name)
@@ -253,5 +274,5 @@ export async function conversionReport(env: Env, url: URL, now = Date.now()): Pr
   return { from:dateOf(from),to:dateOf(to),asOf:now,coverageStart,
     current,funnel:{...current,...steps},today:sameTime(0),yesterday:week[0] ?? null,week,
     devices:breakdown('device'),audiences:breakdown('audience'),sources:breakdown('source'),
-    products:items,verification:checks }
+    products:items,verification:checks,socialPosts:posts }
 }

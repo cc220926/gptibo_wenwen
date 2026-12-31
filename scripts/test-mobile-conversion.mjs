@@ -258,7 +258,9 @@ async function check(transport, verificationProvider = 'turnstile') {
     page.setDefaultTimeout(8000)
     const isCandidate = version === 'candidate'
     const shot = label => page.screenshot({ path: path.join(output, `browser-${version}-${isAltcha ? 'altcha-' : ''}${label}.png`), animations: 'disabled' })
-    await page.goto(origin + '/product/chatgpt#plan-plus')
+    const social = isCandidate && isAltcha && transport === 'ok'
+    const tags = social ? '?utm_source=threads&utm_medium=social&utm_campaign=shop&utm_content=post_001' : ''
+    await page.goto(origin + '/product/chatgpt' + tags + '#plan-plus')
     const buy = page.locator('#detail .lnav [data-buy]:enabled')
     await buy.waitFor()
     if (isAltcha) await page.waitForFunction(() => !!customElements.get('altcha-widget'))
@@ -382,6 +384,11 @@ async function check(transport, verificationProvider = 'turnstile') {
       assert.ok(!sent.includes(email) && !sent.includes(proof) && !sent.includes(orderId), 'analytics contain no email, verification proof or order ID')
       if (isAltcha) assert.ok(!sent.includes(orderRequests[0].body.altcha), 'analytics contain no ALTCHA proof')
       const batchFields = new Set(['visit', 'visitorId', 'partner', 'source', 'events'])
+      if (social) {
+        batchFields.add('social')
+        for (const batch of batches) assert.deepEqual(batch.social, {platform:'threads', medium:'social', campaign:'shop', content:'post_001'})
+        assert.doesNotMatch(JSON.stringify(orderRequests[0].body), /post_001|utm_|threads/)
+      }
       const eventFields = new Set(['id', 'kind', 'product', 'plan', 'cents', 'attempt', 'round', 'provider', 'ms'])
       assert.ok(batches.every(batch => Object.keys(batch).every(key => batchFields.has(key))))
       assert.ok(events.every(event => Object.keys(event).every(key => eventFields.has(key))))
@@ -392,7 +399,8 @@ async function check(transport, verificationProvider = 'turnstile') {
       await waitFor(() => stored.all().length === 2, 'analytics to reach the local Worker')
       const response = await fixture.request('/api/admin/conversions?period=today&device=mobile', undefined, fixture.admin)
       assert.equal(response.status, 200)
-      const { current, funnel, verification } = await response.json()
+      const { current, funnel, verification, socialPosts } = await response.json()
+      assert.deepEqual(socialPosts.map(p => [p.platform, p.content, p.visits]), [['threads', 'post_001', 1]])
       assert.deepEqual([funnel.product, funnel.buy, funnel.open, funnel.form, funnel.verified, funnel.submit], [1, 1, 1, 1, 1, 1])
       assert.deepEqual([current.visits, current.submit, current.verified], [1, 1, 1])
       assert.deepEqual([verification.warm, verification.started, verification.challenges, verification.passed], [1, 1, 1, 1])

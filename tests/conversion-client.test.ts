@@ -18,7 +18,7 @@ function storage(initial: Record<string, string> = {}) {
 
 function fixture() {
   let time = 65536
-  const sent: Array<{ body: { visit: string; visitorId?: string; partner?: string; source: string; events: ConversionEvent[] }; init: RequestInit }> = []
+  const sent: Array<{ body: { visit: string; visitorId?: string; partner?: string; source: string; social?: unknown; events: ConversionEvent[] }; init: RequestInit }> = []
   const page = new EventTarget()
   const browser = {
     addEventListener: page.addEventListener.bind(page),
@@ -301,5 +301,54 @@ test('verification body timeouts preserve HTTP errors used for cookie recovery',
   await assert.rejects(api(path), { name: 'TimeoutError' })
   for (status of [401, 403, 503]) {
     await assert.rejects(api(path), error => error instanceof RequestError && error.status === status)
+  }
+})
+
+test('social links distinguish platforms, keep the first post and send only bounded labels', () => {
+  for (const [tag, platform] of Object.entries({
+    threads: 'threads', xhs: 'xhs', xiaohongshu: 'xhs', X: 'x', twitter: 'x',
+    wechat: 'wechat', weixin: 'wechat', wechat_channels: 'wechat_channels', shipinhao: 'wechat_channels',
+    douyin: 'douyin', bilibili: 'bilibili', zhihu: 'zhihu', telegram: 'telegram',
+  })) {
+    const { browser, create, sent } = fixture()
+    browser.document.referrer = ''
+    browser.location.search = '?utm_source=' + tag + '&utm_medium=social&utm_campaign=codex&utm_content=post_01&email=private'
+    const tracker = create()
+    tracker.event(live, { kind: 'visit' })
+    tracker.flush()
+    browser.location.search = '?utm_source=x&utm_content=post_02'
+    const next = create()
+    next.event(live, { kind: 'product', ...product })
+    next.flush()
+    assert.equal(sent.length, 2)
+    for (const { body } of sent) {
+      assert.equal(body.source, 'social')
+      assert.equal(body.visit, sent[0].body.visit)
+      assert.deepEqual(body.social, { platform, medium: 'social', campaign: 'codex', content: 'post_01' })
+      assert.doesNotMatch(JSON.stringify(body), /private|post_02|https:/)
+    }
+  }
+})
+
+test('social attribution ignores invalid labels and distinguishes WeChat Channels from WeChat', () => {
+  for (const [host, search, expected] of [
+    ['www.threads.net', '', { platform: 'threads' }],
+    ['xhslink.com', '', { platform: 'xhs' }],
+    ['t.co', '', { platform: 'x' }],
+    ['mp.weixin.qq.com', '?utm_source=wechat_channels&utm_content=v3', { platform: 'wechat_channels', content: 'v3' }],
+    ['mp.weixin.qq.com', '?utm_source=threads&utm_content=reshared', { platform: 'threads', content: 'reshared' }],
+    ['mp.weixin.qq.com', '?utm_source=wechat&utm_medium=wechat_channels', { platform: 'wechat_channels', medium: 'wechat_channels' }],
+    ['channels.weixin.qq.com', '', { platform: 'wechat_channels' }],
+    ['mp.weixin.qq.com', '?utm_source=wechat&utm_medium=channels', { platform: 'wechat_channels', medium: 'channels' }],
+    ['mp.weixin.qq.com', '?utm_campaign=a@b.test&utm_content=https://secret.invalid&utm_medium=' + 'z'.repeat(100), { platform: 'wechat' }],
+    ['www.bing.com', '?utm_content=post_01', undefined],
+  ] as const) {
+    const { browser, create, sent } = fixture()
+    browser.document.referrer = referringPage(host)
+    browser.location.search = search
+    const tracker = create()
+    tracker.event(live, { kind: 'visit' })
+    tracker.flush()
+    assert.deepEqual(sent[0].body.social, expected)
   }
 })
