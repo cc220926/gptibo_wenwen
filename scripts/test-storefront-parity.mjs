@@ -880,6 +880,44 @@ for (const scenario of [
   })
 }
 
+for (const partner of [false, true]) {
+  const shop = partner ? 'partner' : 'main'
+  check(`Unlisted credit packs cannot fall through to checkout in the ${shop} shop`,
+    { partner, route: '/product/codex-credits#plan-codex-credits-150', plans: credits }, async page => {
+      const stale = page.locator('.unavailable-plan')
+      await stale.waitFor()
+      assert.equal(await page.locator('.summary-cta, .mobile-purchase-bar').count(), 0)
+      await stale.getByRole('button').filter({ hasText: '250 点' }).click()
+      await page.locator('.plan-option.is-selected #plan-codex-credits-250').waitFor()
+      assert.equal(await page.locator('.plan-option').count(), 2)
+      await page.evaluate(() => { location.hash = 'plan-codex-credits-1000' })
+      await stale.waitFor()
+      assert.equal(await page.locator('.summary-cta, .mobile-purchase-bar').count(), 0)
+      const search = await openSearch(page)
+      for (const points of ['150', '1000']) {
+        await search.locator('.store-search input').fill(points)
+        assert.equal(await search.locator('a[href*="/product/codex-credits"]').count(), 0)
+      }
+    })
+  check(`The ${shop} shop uses server quotes for new credit packs and requires reselection after delisting`,
+    { partner, route: '/product/codex-credits', plans: [...credits,
+      offer('codex-credits-1000', '1000 点', 35150), offer('codex-credits-150', '150 点', 6125)] },
+    async (page, catalog, refresh) => {
+      await page.locator('.plan-option.is-selected #plan-codex-credits-250').waitFor()
+      assert.equal(await page.locator('.plan-option').count(), 4)
+      for (const [points, amount] of [[150, '¥61.25'], [1000, '¥351.50']]) {
+        await page.evaluate(size => { location.hash = 'plan-codex-credits-' + size }, points)
+        await page.locator('.plan-option.is-selected #plan-codex-credits-' + points).waitFor()
+        assert.equal((await page.locator('.summary-total .total-price').textContent()).replace(/\s/g, ''), amount)
+        assert.ok(await page.locator('.summary-cta').isEnabled())
+      }
+      catalog.plans = credits
+      await refresh()
+      await page.locator('.unavailable-plan').waitFor()
+      assert.equal(await page.locator('.summary-cta, .mobile-purchase-bar').count(), 0)
+    })
+}
+
 check('Removing the selected plan shows its last shop quote and requires an explicit replacement',
   { route: '/product/chatgpt#plan-plus' }, async (page, catalog, refresh) => {
     await page.setViewportSize({ width: 390, height: 844 })

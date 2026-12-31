@@ -1,5 +1,6 @@
 import { credentialRetentionEnabled, canRetainCredential, retainedCredential, retainedMetadata, retainedRequest, retainedStatement, type SavedCredential } from './saved-credentials.ts'
 import { categoryMessages, failureMessages, issueMessages, maskedRechargeEmail, publicCode, rechargeIssue, resultStages, reviewMessage, subscriptionExpiryHint, subscriptionFailureMessage, type IssueCode } from './errors.ts'
+import { CODEX_CREDITS } from '../../shared/codex-credits.ts'
 import { credentialExpiryAt, credentialExpiryProblem } from '../../shared/credential-expiry.ts'
 import { rechargeCredentialToken } from '../../shared/recharge-credential.ts'
 import { ApiError, body, hash, json, type Env, type Statement } from '../platform.ts'
@@ -10,7 +11,7 @@ import { publicAlipayQr } from '../../shared/public-payment.ts'
 import { needsRechargeReview, rechargeStage, type RechargeStage } from '../../shared/recharge-progress.ts'
 import { readWindow, saveWindow } from './polling.ts'
 import { receiptStatements, reconcileRefundReceipts, recheckStoppedRefund, verifiedRefund } from './refund-receipts.ts'
-import { readResource, pollStopped, type ReadIntent, cashierLink, checkoutEnabled, config, notifyUrl, paymentLink, paymentQr, productMap, readRaw, request, hmac, marginCents, moneyCents as amountCents, RechargeError, RechargeReadDeferred, type Product, type RemoteOrder, type PaymentOrder, type Redemption, type RemoteRefund } from './client.ts'
+import { readResource, pollStopped, type ReadIntent, cashierLink, checkoutEnabled, config, notifyUrl, paymentLink, paymentQr, productMap, readRaw, request, hmac, marginCents, moneyCents as amountCents, RechargeError, RechargeReadDeferred, type CreditMetadata, type Product, type RemoteOrder, type PaymentOrder, type Redemption, type RemoteRefund } from './client.ts'
 
 type SupplierOrder = { order_id: string; account: string; product_code: string; collection_mode: string; create_body: string; remote_id: string | null; payment_status: string; payment_url: string | null; payment_qr: string | null; expires_at: number | null; attempted_at: number | null; updated_at: number; lease_token: string | null; lease_until: number; supply_cents: number | null; merchant_margin_cents: number | null; refunded_cents: number; price_adjustment_cents: number; financial_hold: number; fulfillment_succeeded_at: number | null; order_retry_blocked: number; verified_at: number | null; notify_version: number; checked_notify_version: number; order_checked_notify_version: number; redemption_checked_notify_version: number }
 type Attempt = { id: string; order_id: string; attempt_no: number; remote_attempt_no: number | null; request_hash: string; credential_mode: 'session' | 'access_token'; remote_id: string | null; status: string; fallback: number; failure_code: string | null; issue_code: IssueCode | null; subscription_expires_hint: string | null; error_category: string | null; result_code: string | null; account_email_masked: string | null; finished_at: number | null; created_at: number; progress_stage: RechargeStage | null; progress_version: number; progress_updated_at: number | null }
@@ -35,10 +36,19 @@ export async function supplierProducts(env: Env) {
   if (!Array.isArray(data)) throw new Error('Invalid products')
   return data
 }
-function eligible(product: Product | undefined, price: number): product is Product {
+function matchesCreditPack(plan: string, data: CreditMetadata) {
+  if (plan !== 'codex-credits-150' && plan !== 'codex-credits-1000') return true
+  // Order responses and fixed-SKU products may omit these fields.
+  return (data.product_type === undefined || data.product_type === 'credit')
+    && (data.credits_quantity === undefined || data.credits_quantity === CODEX_CREDITS[plan].points)
+}
+function eligible(plan: string, product: Product | undefined, price: number): product is Product {
+  if (!product || !matchesCreditPack(plan, product)) return false
+  // Channel two requires positive confirmation from the mapped catalog entry.
+  if (plan === 'codex-credits-150' && (product.product_type === undefined || product.credits_quantity === undefined)) return false
   // Dynamic quotes require the separate account-preflight checkout workflow.
   // max_sale_price is a historical compatibility field, not a retail ceiling.
-  return !!product && product.available === true && product.quote_required !== true && product.currency === 'CNY' && product.max_quantity >= 1 && Array.isArray(product.delivery_modes) && product.delivery_modes.includes('auto_recharge') && amountCents(product.supply_price) > 0 && price >= amountCents(product.supply_price)
+  return product.available === true && product.quote_required !== true && product.currency === 'CNY' && product.max_quantity >= 1 && Array.isArray(product.delivery_modes) && product.delivery_modes.includes('auto_recharge') && amountCents(product.supply_price) > 0 && price >= amountCents(product.supply_price)
 }
 // Catalog checks never authorize a payment: checkout still reads live supplier
 // prices. Share one short-lived request per environment/isolate, and briefly
@@ -66,7 +76,7 @@ export async function supplierCatalog<T extends { id: string; price_cents: numbe
       const product = products?.find(p => p?.product_code === map[plan.id])
       const cost = costs.find(c => c.plan === plan.id)?.cost_cents
       if (!products) saleIssue = '供货状态暂时无法核对，请稍后刷新；已有订单仍可处理。'
-      else if (!eligible(product, plan.price_cents)) saleIssue = '套餐供货状态或售价需核对，暂停售卖。'
+      else if (!eligible(plan.id, product, plan.price_cents)) saleIssue = '套餐供货状态或售价需核对，暂停售卖。'
       else if (partnerId && (cost === undefined || cost < amountCents(product.supply_price))) saleIssue = '代理供货价低于上游成本，请联系平台核对，暂停售卖。'
     } catch { saleIssue = '供货信息暂时无法核对，请联系平台。' }
     return { ...plan, enabled: saleIssue ? 0 : plan.enabled, ...(saleIssue ? { saleIssue } : {}) }
@@ -76,8 +86,9 @@ export async function supplierCatalog<T extends { id: string; price_cents: numbe
 export async function supplierSnapshot(env: Env, plan: string, price: number, partnerCost?: number) {
   if (!checkoutEnabled(env)) throw new ApiError('真实购买尚未开放。', 409)
   if (env.RECHARGE_COLLECTION_MODE && env.RECHARGE_COLLECTION_MODE !== 'platform_collect') throw new ApiError('当前接入仅支持平台代收。', 503)
-  const product = (await supplierProducts(env)).find(p => p.product_code === productMap(env)[plan])
-  if (!eligible(product, price)) throw new ApiError('该套餐暂不可售或价格已更新，请刷新商品。', 409)
+  const code = productMap(env)[plan]
+  const product = code ? (await supplierProducts(env)).find(p => p.product_code === code) : undefined
+  if (!eligible(plan, product, price)) throw new ApiError('该套餐暂不可售或价格已更新，请刷新商品。', 409)
   if (partnerCost !== undefined && partnerCost < amountCents(product.supply_price)) throw new ApiError('该代理套餐供货价需重新核对，请联系平台支持。', 409)
   const methods = await request<{ code: string }[]>(env, '/payment-methods')
   if (!Array.isArray(methods) || !methods.some(m => m.code === 'alipay')) throw new ApiError('支付宝通道暂不可用，请稍后重试。', 409)
@@ -98,6 +109,7 @@ async function locked<T>(env: Env, row: SupplierOrder, run: (fresh: SupplierOrde
 }
 function validateOrder(row: SupplierOrder, order: Order, remote: RemoteOrder) {
   if (!remote || typeof remote.order_id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(remote.order_id) || (row.remote_id && row.remote_id !== remote.order_id) || remote.merchant_order_no !== order.id || remote.product_code !== row.product_code || remote.quantity !== 1 || remote.currency !== 'CNY' || remote.collection_mode !== 'platform_collect' || remote.payment_scope !== 'retail' || remote.delivery_mode !== 'auto_recharge' || amountCents(remote.sale_amount) !== order.price_cents || !['pending', 'paid', 'expired', 'closed', 'partially_refunded', 'refunded'].includes(remote.payment_status)) throw new Error('Supplier order mismatch')
+  if (!matchesCreditPack(order.plan, remote)) throw new Error('Supplier credit pack mismatch')
   if (JSON.parse(row.create_body).payment_channel !== 'alipay' || (remote.payment_channel !== undefined && remote.payment_channel !== 'alipay')) throw new Error('Supplier payment channel mismatch')
 }
 async function applyRemoteOrder(env: Env, row: SupplierOrder, remote: RemoteOrder, refreshCashier: ReadIntent | false = 'auto') {

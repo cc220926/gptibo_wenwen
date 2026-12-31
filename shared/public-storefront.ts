@@ -1,4 +1,5 @@
 import { STOREFRONT_PRODUCTS } from './product-order.ts'
+import { CODEX_CREDITS, isCodexCreditsPlan } from './codex-credits.ts'
 import { serviceProductRoute } from './service-presentation.ts'
 import { smsDescription, storefrontOffer } from './storefront-sales.ts'
 
@@ -13,6 +14,8 @@ export type PublicCatalog = {
   platformBranding?: { name: string; pageTitle: string; headline: string; description: string } | null
 }
 export type PublicProduct = { id: string; path: string; name: string; description: string; offers: PublicOffer[] }
+const creditPoints = (offer: PublicOffer) => isCodexCreditsPlan(offer.id) ? CODEX_CREDITS[offer.id].points : 0
+export function creditSizes(offers: PublicOffer[]) { return offers.map(creditPoints).filter(Boolean).join(' / ') }
 const descriptions: Record<string, string> = {
   chatgpt: '在自己的 ChatGPT 账号上开通或续费 Plus、Pro，需要该账号的完整 Session。付款后在原订单核对账号和充值进度。',
   'codex-credits': 'Codex 点数包一次性补充你账号的 Codex 用量。点数直充需要目标 ChatGPT 账号的完整 Session。',
@@ -28,6 +31,7 @@ export function publicProducts(catalog: PublicCatalog): PublicProduct[] {
     const offer = storefrontOffer(item)
     if (sms && offer.product_id === 'codex-sms' && offer.supply_kind !== 'codex-sms') continue
     const id = offer.supply_kind === 'codex-sms' ? 'codex-sms' : offer.product_id
+    if (id === 'codex-credits' && !offer.price_cents) continue
     if (hidden.has(id)) continue
     const known = STOREFRONT_PRODUCTS.find(p => p.id === id)
     if (known && 'upcoming' in known) continue
@@ -40,6 +44,7 @@ export function publicProducts(catalog: PublicCatalog): PublicProduct[] {
     product.offers.push(offer)
     groups.set(path, product)
   }
+  groups.get('/product/codex-credits')?.offers.sort((a, b) => creditPoints(a) - creditPoints(b))
   return [...groups.values()]
 }
 // A real product route wins over a raw supplier alias. A service product can
@@ -53,10 +58,12 @@ export function publicProductForPath(products: PublicProduct[], path: string) {
 // Search-facing titles for the main store; the storefront name stays unchanged.
 const productTitles: Record<string, string> = {
   chatgpt: 'ChatGPT Plus / Pro 代充与续费 · 套餐价格对比及支付宝付款指南',
-  'codex-credits': 'Codex 点数充值 · 250 / 500 点',
   'codex-sms': 'Codex 接码',
 }
-export function publicProductTitle(product: PublicProduct, brand: string) { return (productTitles[product.id] ?? product.name) + ' · ' + brand }
+export function publicProductTitle(product: PublicProduct, brand: string) {
+  const sizes = product.id === 'codex-credits' && creditSizes(product.offers)
+  return (sizes ? `Codex 点数充值 · ${sizes} 点` : productTitles[product.id] ?? product.name) + ' · ' + brand
+}
 export function publicPrice(cents: number) { return (cents / 100).toFixed(cents % 100 ? 2 : 0) }
 
 export function publicPageMetadata(page: string, catalog: PublicCatalog, homeTitle: string, homeDescription: string): { title: string; description: string; path: string; product?: PublicProduct } | null {

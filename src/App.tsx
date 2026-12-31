@@ -141,21 +141,20 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const product = PRODUCTS.find(p => page === 'product/' + p.id) ?? PRODUCTS[0]
   const partnerShop = Boolean(store.partner)
   const isDetail = page === 'product/' + product.id
-  const partnerProduct = partnerShop && (page === 'product/chatgpt' || page === 'product/codex-credits')
-  const plans = productPlans(product.id).map(p => {
-    const offer = store.catalog.find(item => item.id === p.id && item.product_id === product.id && !item.delisted)
-    return { ...p, price: offer ? offer.price_cents / 100 : p.price, enabled: Boolean(offer?.enabled), listed: Boolean(offer) }
-  })
-  const scopedPlans = partnerProduct ? plans.filter(p => p.listed) : plans
+  const isCredits = product.id === 'codex-credits'
+  const supportsPlanLink = product.id === 'chatgpt' || isCredits
+  const plans = productPlans(product.id, store.catalog, selected)
+  const scopedPlans = isCredits || (partnerShop && supportsPlanLink) ? plans.filter(p => p.listed) : plans
   const productHidden = store.hiddenProductIds.includes(product.id) || !scopedPlans.length
-  const preferAvailable = product.id === 'chatgpt' || partnerProduct
+  const preferAvailable = product.id === 'chatgpt' || (partnerShop && isCredits)
   const plan = resolvePurchasePlan(plans, selected, product.defaultPlan, preferAvailable, planFragment)
-  const unknownLink = planFragment.startsWith('#plan-') && !plans.some(p => '#plan-' + p.id === planFragment)
-  const unavailablePlan = isDetail && preferAvailable && store.catalogReady && !productHidden && (!plan.listed || unknownLink)
+  const unknownLink = (planFragment.startsWith('#plan-') || (isCredits && planFragment.startsWith('#codex-credits-'))) &&
+    !plans.some(p => p.id === planFragment.slice(1).replace(/^plan-/, ''))
+  const unavailablePlan = isDetail && supportsPlanLink && store.catalogReady && !productHidden && (!plan.listed || unknownLink)
   const showPurchase = isDetail && product.id !== 'codex-sms' && !productHidden && !unavailablePlan
   // Capture the first loaded choice before rendering the controls. Leaving the
   // product clears the choice for both in-app navigation and browser history.
-  const keepSelection = (isDetail && selected?.id === plan.id) || (preferAvailable && store.catalogReady && showPurchase && plan.listed)
+  const keepSelection = (isDetail && selected?.id === plan.id) || (supportsPlanLink && store.catalogReady && showPurchase && plan.listed)
   if (keepSelection && (selected?.id !== plan.id || selected.price !== plan.price)) {
     setSelected({ id: plan.id, price: plan.price })
   } else if (!keepSelection && selected) {
@@ -171,7 +170,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     }
     // A remount (e.g. after switching languages) replays explicit plan links.
     const linked = location.hash.slice(1).replace(/^plan-/, '')
-    if (preferAvailable && linked !== id && (unavailablePlan || plans.some(p => p.id === linked))) {
+    if (supportsPlanLink && linked !== id && (unavailablePlan || plans.some(p => p.id === linked))) {
       history.replaceState(history.state, '', '#plan-' + id)
       setPlanFragment(location.hash)
     }
@@ -236,7 +235,6 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const isGmail = product.id === 'gmail'
   const isEmailProduct = product.id === 'gemini' || product.id === 'duolingo' || isGmail
   const isXGift = product.id === 'x-premium'
-  const isCredits = product.id === 'codex-credits'
   const subscriptionFaq = faq.map(([question, answer]) => [question, question === '套餐价格是多少？' ? scopedPlans.map(p => `${p.name} ¥${p.price}／月`).join('，') + '。下单以所选商店的套餐价格和订单确认金额为准。' : answer])
   const activeOrder = orders.find(o => o.id === activeId)
   const presenceEnabled = store.ready && store.checkoutEnabled && !store.testingEnabled && !store.shopUnavailable && !store.hiddenProductIds.includes('chatgpt') && ((isDetail && product.id === 'chatgpt') || (checkoutOpen && productForPlan(emailOpen ? purchaseDraft.plan : activeOrder?.plan ?? purchaseDraft.plan).id === 'chatgpt'))
@@ -310,7 +308,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       setCatalogOpen(false)
       // Plan-only history changes leave the product route unchanged.
       setPlanFragment(location.hash)
-      if (location.hash.startsWith('#plan-')) setSelected(undefined)
+      if (location.hash.startsWith('#plan-') || location.hash.startsWith('#codex-credits-')) setSelected(undefined)
       setPage(readPage())
     }
     window.addEventListener('hashchange', listener)
