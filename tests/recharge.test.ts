@@ -34,13 +34,241 @@ test('separate Codex mapping preserves subscription SKUs and rejects point-tier 
   assert.deepEqual(productMap(s.env), { plus: 'demo_plus', 'codex-credits-500': 'chatgpt_codex_500_cdk' })
 })
 
-for (const [plan, points, price, supply] of [['codex-credits-250', 250, 9900, '78.82'], ['codex-credits-500', 500, 19900, '156.33']] as const) {
+// Prices, costs and the channel-two SKU below are test fixtures only.
+// No retail rows are seeded for the two unpriced sizes by migrations.
+const creditFixtures = [
+  ['codex-credits-150', 150, 6012, 5100, '42.00', 'fixture_channel2_ph_small'],
+  ['codex-credits-250', 250, 9900, 8200, '78.82', 'chatgpt_codex_250_cdk'],
+  ['codex-credits-500', 500, 19900, 16000, '156.33', 'chatgpt_codex_500_cdk'],
+  ['codex-credits-1000', 1000, 40123, 32000, '312.95', 'chatgpt_codex_1000_cdk'],
+] as const
+
+function configureCredits(s: ReturnType<typeof setup>, [plan, points, price, , supply, product]: typeof creditFixtures[number]) {
+  if (points === 150 || points === 1000) {
+    s.db.prepare("INSERT INTO catalog_plans(id,product_id,name,price_cents,enabled,partner_enabled,updated_at) VALUES (?,'codex-credits',?,?,1,1,0)").run(plan, `${points} 点`, price)
+  }
+  s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
+  s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ [plan]: product })
+  Object.assign(s.products[0], { product_code: product, supply_price: supply })
+  if (points === 150) Object.assign(s.products[0], { product_type: 'credit', credits_quantity: 150 })
+}
+
+test('Codex unpriced sizes stay absent on both stores and cannot be ordered even with mappings', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  s.partner()
+  s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
+  s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify(Object.fromEntries(creditFixtures.map(([id, , , , , code]) => [id, code])))
+  assert.equal(productMap(s.env).plus, 'demo_plus')
+  for (const partner of [undefined, 'partner-test']) {
+    const catalog = await (await s.call('/api/catalog' + (partner ? '?partner=' + partner : ''))).json()
+    for (const [plan, , price] of [creditFixtures[0], creditFixtures[3]]) {
+      assert.equal(catalog.plans.some((p: { id: string }) => p.id === plan), false)
+      const response = await s.call('/api/orders', { plan, partner, expectedPrice: price, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
+      assert.equal(response.status, 409)
+    }
+  }
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM orders').get()!.n, 0)
+  assert.equal(s.calls.some(c => c.path === '/v1/orders'), false)
+})
+
+test('Codex invalid new mappings are isolated without interrupting subscriptions or existing packs', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  const existing = { 'codex-credits-250': 'chatgpt_codex_250_cdk', 'codex-credits-500': 'chatgpt_codex_500_cdk' }
+  for (const invalid of [
+    { 'codex-credits-150': 'chatgpt_codex_250_cdk' },
+    { 'codex-credits-150': 'chatgpt_codex_1000_cdk' },
+    { 'codex-credits-150': null },
+    { 'codex-credits-150': 'bad code' },
+    { 'codex-credits-1000': 'chatgpt_codex_500_cdk' },
+    { 'codex-credits-1000': null },
+  ]) {
+    for (const general of [false, true]) {
+      s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ plus: 'demo_plus', ...(general ? invalid : {}) })
+      s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ ...existing, ...(general ? {} : invalid) })
+      assert.deepEqual(productMap(s.env), { plus: 'demo_plus', ...existing })
+    }
+  }
+  s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ plus: 'demo_plus', 'codex-credits-1000': null })
+  s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ ...existing, 'codex-credits-1000': 'chatgpt_codex_1000_cdk' })
+  assert.deepEqual(productMap(s.env), { plus: 'demo_plus', ...existing })
+  assert.equal((await s.create(buyer)).plan, 'plus')
+  const both = { 'codex-credits-150': 'fixture_small', 'codex-credits-1000': 'chatgpt_codex_1000_cdk' }
+  s.env.RECHARGE_PRODUCT_MAP = JSON.stringify(both)
+  s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify(both)
+  assert.deepEqual(productMap(s.env), both)
+  s.env.RECHARGE_CODEX_PRODUCT_MAP = '{"codex-credits-150":"fixture_other_region"}'
+  assert.deepEqual(productMap(s.env), { 'codex-credits-1000': both['codex-credits-1000'] })
+  s.env.RECHARGE_CODEX_PRODUCT_MAP = '{"codex-credits-1000":null}'
+  assert.deepEqual(productMap(s.env), { 'codex-credits-150': both['codex-credits-150'] })
+})
+
+test('Codex fixed pack codes cannot be sold as subscriptions even when the pack is not listed', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  for (const [plan, , , , , code] of creditFixtures.slice(1)) {
+    s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ plus: 'demo_plus', 'pro-5x': code })
+    delete s.env.RECHARGE_CODEX_PRODUCT_MAP
+    assert.deepEqual(productMap(s.env), { plus: 'demo_plus' })
+    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ [plan]: code })
+    assert.deepEqual(productMap(s.env), { plus: 'demo_plus', [plan]: code })
+  }
+  s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ plus: 'demo_plus', 'pro-5x': 'chatgpt_codex_1000_cdk' })
+  s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ 'codex-credits-1000': 'chatgpt_codex_1000_cdk' })
+  Object.assign(s.products[0], { product_code: 'chatgpt_codex_1000_cdk', supply_price: '312.95' })
+  const response = await s.call('/api/orders', { plan: 'pro-5x', expectedPrice: 69900, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
+  assert.equal(response.status, 409)
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM orders').get()!.n, 0)
+})
+
+test('Codex 150 cannot displace an independently known subscription SKU', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  for (const [plan, code] of [
+    ['plus', 'chatgpt_plus_cdk_1m'], ['pro-5x', 'chatgpt_pro_5x_cdk_1m'],
+    ['pro-20x', 'chatgpt_pro_20x_cdk_1m'], ['pro-25x', 'chatgpt_pro_50x_cdk_1m'],
+    ['plus', 'chatgpt_plus_pro20x_ph_1m'], ['pro-5x', 'chatgpt_pro_5x_pro20x_ph_1m'],
+    ['pro-20x', 'chatgpt_pro_20x_pro20x_ph_1m'], ['pro-25x', 'chatgpt_pro_50x_pro20x_ph_1m'],
+  ]) {
+    s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ [plan]: code })
+    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ 'codex-credits-150': code })
+    assert.deepEqual(productMap(s.env), { [plan]: code })
+  }
+  const plus = 'chatgpt_plus_cdk_1m'
+  s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ plus, 'codex-credits-150': plus })
+  delete s.env.RECHARGE_CODEX_PRODUCT_MAP
+  s.products[0].product_code = plus
+  assert.equal((await s.create(buyer)).plan, 'plus')
+})
+
+test('Codex 150 and a subscription sharing an unknown SKU cannot charge either buyer without metadata', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  configureCredits(s, creditFixtures[0])
+  const code = 'fixture_region_small'
+  const unaffected = { plus: 'demo_plus', 'codex-credits-250': 'chatgpt_codex_250_cdk', 'codex-credits-500': 'chatgpt_codex_500_cdk' }
+  s.products[0] = { product_code: code, supply_price: '42.00', max_sale_price: '9999.00', currency: 'CNY', max_quantity: 1, available: true, delivery_modes: ['auto_recharge'] }
+  s.products.push({ ...s.products[0], product_code: 'demo_plus' })
+  for (const [general, dedicated] of [[code, undefined], [undefined, code], [code, code], [code, 'other'], ['other', code]]) {
+    s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ ...unaffected, 'pro-5x': code, 'codex-credits-150': general })
+    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ 'codex-credits-150': dedicated })
+    for (const [plan, expectedPrice] of [['pro-5x', 69900], ['codex-credits-150', 6012]]) {
+      const result = await s.call('/api/orders', { plan, expectedPrice, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
+      assert.equal(result.status, 409)
+    }
+    assert.deepEqual(productMap(s.env), unaffected)
+  }
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
+  assert.equal(s.calls.length, 0)
+  assert.equal((await s.create(buyer)).plan, 'plus')
+})
+
+test('an explicitly identified credit product cannot fulfill a subscription through an unfamiliar code', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ plus: 'demo_plus', 'pro-5x': 'fixture_region_small' })
+  s.products.push({ ...s.products[0], product_code: 'fixture_region_small' })
+  for (const fields of [{ product_type: 'credit' }, { product_type: undefined, credits_quantity: 150 }]) {
+    Object.assign(s.products[1], fields)
+    const r = await s.call('/api/orders', { plan: 'pro-5x', expectedPrice: 69900, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
+    assert.equal(r.status, 409)
+  }
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM recharge_orders').get()!.n, 0)
+  assert.equal((await s.create(buyer)).plan, 'plus')
+})
+
+for (const fixture of [creditFixtures[0], creditFixtures[3]]) {
+  const [plan, points] = fixture
+  test(`Codex ${points}: main catalog checks new packs only and isolates unavailable supply`, async t => {
+    const s = setup(t)
+    const catalog = async () => (await (await s.call('/api/catalog')).json()).plans as { id: string; enabled: number }[]
+    const enabled = (offers: Awaited<ReturnType<typeof catalog>>, id: string) => offers.some(p => p.id === id && p.enabled === 1)
+    assert.ok(enabled(await catalog(), 'plus'))
+    assert.equal(s.calls.length, 0)
+    configureCredits(s, fixture)
+    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ ...JSON.parse(s.env.RECHARGE_CODEX_PRODUCT_MAP!), 'codex-credits-250': 'chatgpt_codex_250_cdk' })
+    const offers = await catalog()
+    assert.ok(enabled(offers, plan))
+    assert.ok(enabled(offers, 'plus') && enabled(offers, 'codex-credits-250'))
+    await catalog()
+    assert.equal(s.calls.filter(c => c.path === '/v1/products').length, 1)
+    // A changed supplier account bypasses the isolate's short catalog cache.
+    s.env.RECHARGE_PARTNER_ID = 'pt_other'
+    s.products.length = 0
+    const missing = await catalog()
+    assert.equal(enabled(missing, plan), false)
+    assert.ok(enabled(missing, 'plus') && enabled(missing, 'codex-credits-250'))
+    s.env.RECHARGE_PARTNER_ID = 'pt_offline'
+    s.override(path => { if (path === '/v1/products') throw new TypeError('offline') })
+    const offline = await catalog()
+    assert.equal(enabled(offline, plan), false)
+    assert.ok(enabled(offline, 'plus') && enabled(offline, 'codex-credits-250'))
+  })
+}
+
+test('Codex: a stalled supply check does not stall the main catalog or enable an unverified pack', async t => {
+  const s = setup(t)
+  configureCredits(s, creditFixtures[0])
+  const provider = Promise.withResolvers<Response>()
+  s.override(path => path === '/v1/products' ? provider.promise : undefined)
+  // The storefront has a 1.5s first-paint budget for its entire catalog.
+  const release = setTimeout(() => provider.resolve(Response.json({ data: s.products })), 1500)
+  try {
+    const { plans } = await (await s.call('/api/catalog')).json()
+    assert.equal(plans.find((p: { id: string }) => p.id === 'plus').enabled, 1)
+    assert.ok(!plans.find((p: { id: string }) => p.id === 'codex-credits-150')?.enabled)
+  } finally {
+    clearTimeout(release)
+    provider.resolve(Response.json({ data: s.products }))
+  }
+})
+
+test('Codex 150 must match the explicitly mapped SKU, product type and pack size on every checkout', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  const [plan, , expectedPrice, , , product] = creditFixtures[0]
+  configureCredits(s, creditFixtures[0])
+  for (const [product_code, product_type, credits_quantity] of [
+    ['another_region', 'credit', 150], [product, undefined, undefined],
+    [product, 'subscription', 150], [product, 'credit', 250], [product, 'credit', '150'],
+  ]) {
+    Object.assign(s.products[0], { product_code, product_type, credits_quantity })
+    const res = await s.call('/api/orders', { plan, expectedPrice, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
+    assert.equal(res.status, 409)
+  }
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM orders').get()!.n, 0)
+  assert.equal(s.calls.some(c => c.path === '/v1/orders'), false)
+})
+
+for (const fixture of [creditFixtures[0], creditFixtures[3]]) {
+  const [plan, points, expectedPrice] = fixture
+  test(`Codex ${points} requires a mapping and rejects contradictory product or paid-order metadata`, async t => {
+    const s = setup(t), buyer = await s.buyer()
+    configureCredits(s, fixture)
+    const create = () => s.call('/api/orders', { plan, expectedPrice, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
+    const mapping = s.env.RECHARGE_CODEX_PRODUCT_MAP
+    delete s.env.RECHARGE_CODEX_PRODUCT_MAP
+    assert.equal((await create()).status, 409)
+    s.env.RECHARGE_CODEX_PRODUCT_MAP = mapping
+    Object.assign(s.products[0], { product_type: 'subscription', credits_quantity: points })
+    assert.equal((await create()).status, 409)
+    Object.assign(s.products[0], { product_type: 'credit', credits_quantity: 500 })
+    assert.equal((await create()).status, 409)
+    Object.assign(s.products[0], { credits_quantity: points })
+    const order = (await (await create()).json()).order
+    await s.query(order.id, buyer)
+    s.setPayment('paid')
+    s.override(path => path === '/v1/orders/ord_test' ? Response.json({ data: { ...s.remoteOrder(), product_type: 'credit', credits_quantity: 500 } }) : undefined)
+    const held = (await (await s.query(order.id, buyer)).json()).order
+    assert.equal(held.fulfillment.financialHold, true)
+    assert.equal(held.fulfillment.paymentQr, null)
+    assert.equal((await getOrder(s.env, order.id)).payment_status, 'unpaid')
+    s.override(undefined)
+    assert.equal((await (await s.query(order.id, buyer)).json()).order.fulfillment.canSubmit, false)
+    s.override(path => path === '/v1/orders/ord_test' ? Response.json({ data: { ...s.remoteOrder(), product_type: 'credit', credits_quantity: points } }) : undefined)
+    assert.equal((await (await s.query(order.id, buyer)).json()).order.status, 'session')
+  })
+}
+
+for (const fixture of creditFixtures) {
+  const [plan, points, price, , supply, product] = fixture
   test(`Codex ${points} points freeze the correct SKU and retail price, require verified payment and finish only after recharge success`, async t => {
     const s = setup(t), buyer = await s.buyer()
-    s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
-    const product = `chatgpt_codex_${points}_cdk`
-    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ [plan]: product })
-    Object.assign(s.products[0], { product_code: product, supply_price: supply })
+    configureCredits(s, fixture)
     const payload = { plan, expectedPrice: price, email: 'buyer@example.test', key: crypto.randomUUID() }
     const response = await s.call('/api/orders', payload, buyer)
     assert.equal(response.status, 201, await response.clone().text())
@@ -68,13 +296,12 @@ for (const [plan, points, price, supply] of [['codex-credits-250', 250, 9900, '7
 
   test(`Codex ${points} points reject changed prices, unavailable supply, CDK-only products and foreign buyers`, async t => {
     const s = setup(t), buyer = await s.buyer()
-    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ [plan]: `chatgpt_codex_${points}_cdk` })
-    Object.assign(s.products[0], { product_code: `chatgpt_codex_${points}_cdk`, supply_price: supply })
+    configureCredits(s, fixture)
     const create = (expectedPrice = price) => s.call('/api/orders', { plan, expectedPrice, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
     assert.equal((await create(price - 100)).status, 409)
     s.products[0].available = false; assert.equal((await create()).status, 409)
     s.products[0].available = true; s.products[0].delivery_modes = ['cdk']; assert.equal((await create()).status, 409)
-    s.products[0].delivery_modes = ['auto_recharge']; s.products[0].supply_price = '250.00'; assert.equal((await create()).status, 409)
+    s.products[0].delivery_modes = ['auto_recharge']; s.products[0].supply_price = ((price + 1) / 100).toFixed(2); assert.equal((await create()).status, 409)
     s.products[0].supply_price = supply
     const response = await create(); assert.equal(response.status, 201, await response.clone().text())
     const order = (await response.json()).order
@@ -2514,13 +2741,11 @@ test('unified supply: payment and fulfillment after repricing preserve original 
   assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
 })
 
-for (const [plan, points, price, cost, supply] of [['codex-credits-250', 250, 9900, 8200, '78.82'], ['codex-credits-500', 500, 19900, 16000, '156.33']] as const) {
+for (const fixture of creditFixtures) {
+  const [plan, points, price, cost, , product] = fixture
   test(`partner Codex ${points}: catalog, verified payment, fulfillment and commission use the right tier`, async t => {
     const s = setup(t), partner = s.partner(), buyer = await s.buyer(), admin = await s.login()
-    s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
-    const product = `chatgpt_codex_${points}_cdk`
-    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ [plan]: product })
-    Object.assign(s.products[0], { product_code: product, supply_price: supply })
+    configureCredits(s, fixture)
     s.db.prepare('INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES (\'partner-test\',?,?,?)').run(plan,cost,price)
     const check = async (r: Response, status = 200) => { assert.equal(r.status,status,await r.clone().text());return r.json() }
     const catalog = await check(await s.call('/api/catalog?partner=partner-test'))

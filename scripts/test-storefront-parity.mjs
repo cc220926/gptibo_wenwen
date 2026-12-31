@@ -902,6 +902,163 @@ for (const scenario of [
   })
 }
 
+check('A delayed or failed credit catalog never reports a product delisting',
+  { route: '/product/codex-credits#plan-codex-credits-500', plans: credits }, async (page, catalog, refresh) => {
+    const selected = page.locator('.plan-option.is-selected #plan-codex-credits-500')
+    await selected.waitFor()
+    const release = Promise.withResolvers()
+    await page.route('**/api/catalog*', async route => {
+      await release.promise
+      await route.fulfill({ status: 503, json: { error: '测试目录暂不可用' } })
+    }, { times: 1 })
+    await page.reload()
+    const state = page.locator('main .empty-orders')
+    const loading = await state.innerText()
+    release.resolve()
+    await page.locator('.storage-warning').waitFor()
+    assert.match(loading, /正在读取商品/)
+    assert.match(await state.innerText(), /商品暂时加载失败/)
+    assert.equal(await page.locator('.summary-cta, .mobile-purchase-bar').count(), 0)
+    await page.locator('.storage-warning button').click()
+    await selected.waitFor()
+    catalog.plans = []
+    await refresh()
+    await state.getByText('该商品已下架').waitFor()
+  })
+
+function creditSnapshot(version, status, held) {
+  const pending = status === 'pending'
+  return {
+    id: 'YMX-' + 'A'.repeat(32), plan: 'codex-credits-150', planName: '150 点', price: 61.25,
+    createdAt: Date.now(), mode: 'live', version, status, refundHold: held,
+    customerEmail: 'buyer@example.test', paymentStatus: pending ? 'unpaid' : 'paid',
+    fulfillment: {
+      financialHold: held, packMismatch: held, canSubmit: false, pollStop: true,
+      message: held ? '正在核对订单商品规格' : null, expiresAt: Date.now() + 480000,
+      paymentQr: pending && !held ? 'https://qr.alipay.com/bax01234567890' : null,
+    },
+  }
+}
+
+// A list can read the order version just before the supplier hold is written.
+for (const { name, heldVersion, plan } of [
+  { name: 'A delayed credit query and stale list cannot restore a frozen payment QR', heldVersion: 1, plan: {} },
+  { name: 'A same-version Plus query and list cannot restore a frozen payment QR', heldVersion: 0, plan: { plan: 'plus', planName: 'Plus', price: 128.5 } },
+]) {
+  const pending = (version, held) => ({ ...creditSnapshot(version, 'pending', held), ...plan })
+  check(name, { partner: false, route: '/orders', plans: [...tiers, ...credits] }, async (page, _catalog, refreshOrders) => {
+    const issued = pending(0, false)
+    const held = pending(heldVersion, true)
+    let orders = [issued]
+    await page.route('**/api/orders', route => route.fulfill({ json: { orders } }))
+    const delayed = Promise.withResolvers()
+    await page.route('**/fulfillment', async route => {
+      await delayed.promise
+      await route.fulfill({ json: { order: issued } })
+    })
+    await page.reload()
+    await page.locator('.order-row').click()
+    const qr = page.locator('.live-payment img')
+    await qr.waitFor()
+    const started = page.waitForRequest('**/fulfillment')
+    await page.locator('.flow-refresh-action').click()
+    await started
+    orders = [held]
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    const paused = page.locator('.order-service-paused')
+    await paused.waitFor()
+    // A second row proves that the delayed list was actually rendered.
+    orders = [issued, { ...issued, id: 'YMX-' + 'B'.repeat(32) }]
+    delayed.resolve()
+    await page.locator('.order-row').nth(1).waitFor({ state: 'attached' })
+    assert.ok(await paused.isVisible())
+    assert.equal(await qr.count(), 0)
+    // Release has a new version. Its payment code can arrive at that same version.
+    const released = pending(2, false)
+    orders = [{ ...released, fulfillment: { ...released.fulfillment, paymentQr: null } }]
+    await refreshOrders()
+    await paused.waitFor({ state: 'hidden' })
+    assert.equal(await qr.count(), 0)
+    orders = [released]
+    await refreshOrders()
+    await qr.waitFor()
+  })
+}
+
+check('A completed credit order can refresh a pack mismatch without reopening normal success or refunds',
+  { partner: false, route: '/orders', plans: credits }, async (page, _catalog, refreshOrders) => {
+    let order = creditSnapshot(7, 'success', true)
+    await page.route('**/api/orders', route => route.fulfill({ json: { orders: [order] } }))
+    await page.route('**/fulfillment', route => {
+      assert.equal(route.request().postDataJSON().action, 'query')
+      order = creditSnapshot(8, 'success', false)
+      return route.fulfill({ json: { order } })
+    })
+    await page.reload()
+    await page.locator('.order-row').click()
+    const paused = page.locator('.order-service-paused')
+    await paused.waitFor()
+    const refresh = page.locator('.flow-refresh-action')
+    await refresh.click()
+    await paused.waitFor({ state: 'hidden' })
+    assert.equal(await refresh.count(), 0)
+    order = creditSnapshot(9, 'success', true)
+    order.fulfillment.packMismatch = false
+    order.fulfillment.message = '平台退款金额正在核对'
+    await refreshOrders()
+    await paused.waitFor()
+    assert.equal(await refresh.count(), 0)
+  })
+
+check('Mobile credit checkout reattaches the bottom bar after replacing a stale pack',
+  { partner: false, route: '/product/codex-credits#plan-codex-credits-150', plans: credits }, async page => {
+    await page.setViewportSize({ width: 390, height: 750 })
+    await page.locator('.unavailable-plan').getByRole('button').filter({ hasText: '250 点' }).click()
+    await page.locator('.summary-cta').evaluate(button => button.scrollIntoView({ block: 'center' }))
+    await page.locator('.mobile-purchase-bar.is-covered[inert]').waitFor({ state: 'attached' })
+    assert.ok(await page.evaluate(() => parseFloat(document.body.style.getPropertyValue('--mobile-purchase-bar-height')) > 0))
+    await page.evaluate(() => scrollTo(0, 0))
+    await page.locator('.mobile-purchase-bar:not([inert])').waitFor()
+  })
+
+for (const partner of [false, true]) {
+  const shop = partner ? 'partner' : 'main'
+  check(`Unlisted credit packs cannot fall through to checkout in the ${shop} shop`,
+    { partner, route: '/product/codex-credits#plan-codex-credits-150', plans: credits }, async page => {
+      const stale = page.locator('.unavailable-plan')
+      await stale.waitFor()
+      assert.equal(await page.locator('.summary-cta, .mobile-purchase-bar').count(), 0)
+      await stale.getByRole('button').filter({ hasText: '250 点' }).click()
+      await page.locator('.plan-option.is-selected #plan-codex-credits-250').waitFor()
+      assert.equal(await page.locator('.plan-option').count(), 2)
+      await page.evaluate(() => { location.hash = 'plan-codex-credits-1000' })
+      await stale.waitFor()
+      assert.equal(await page.locator('.summary-cta, .mobile-purchase-bar').count(), 0)
+      const search = await openSearch(page)
+      for (const points of ['150', '1000']) {
+        await search.locator('.store-search input').fill(points)
+        assert.equal(await search.locator('a[href*="/product/codex-credits"]').count(), 0)
+      }
+    })
+  check(`The ${shop} shop uses server quotes for new credit packs and requires reselection after delisting`,
+    { partner, route: '/product/codex-credits', plans: [...credits,
+      offer('codex-credits-1000', '1000 点', 35150), offer('codex-credits-150', '150 点', 6125)] },
+    async (page, catalog, refresh) => {
+      await page.locator('.plan-option.is-selected #plan-codex-credits-250').waitFor()
+      assert.equal(await page.locator('.plan-option').count(), 4)
+      for (const [points, amount] of [[150, '¥61.25'], [1000, '¥351.50']]) {
+        await page.evaluate(size => { location.hash = 'plan-codex-credits-' + size }, points)
+        await page.locator('.plan-option.is-selected #plan-codex-credits-' + points).waitFor()
+        assert.equal((await page.locator('.summary-total .total-price').textContent()).replace(/\s/g, ''), amount)
+        assert.ok(await page.locator('.summary-cta').isEnabled())
+      }
+      catalog.plans = credits
+      await refresh()
+      await page.locator('.unavailable-plan').waitFor()
+      assert.equal(await page.locator('.summary-cta, .mobile-purchase-bar').count(), 0)
+    })
+}
+
 check('Removing the selected plan shows its last shop quote and requires an explicit replacement',
   { route: '/product/chatgpt#plan-plus' }, async (page, catalog, refresh) => {
     await page.setViewportSize({ width: 390, height: 844 })

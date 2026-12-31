@@ -141,23 +141,20 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const product = PRODUCTS.find(p => page === 'product/' + p.id) ?? PRODUCTS[0]
   const partnerShop = Boolean(store.partner)
   const isDetail = page === 'product/' + product.id
-  const partnerProduct = partnerShop && (page === 'product/chatgpt' || page === 'product/codex-credits')
-  const plans = productPlans(product.id).map(p => {
-    const offer = store.catalog.find(item => item.id === p.id && item.product_id === product.id && !item.delisted)
-    return { ...p, price: offer ? offer.price_cents / 100 : p.price, enabled: Boolean(offer?.enabled), listed: Boolean(offer) }
-  })
-  const scopedPlans = partnerProduct ? plans.filter(p => p.listed) : plans
+  const isCredits = product.id === 'codex-credits'
+  const supportsPlanLink = product.id === 'chatgpt' || isCredits
+  const plans = productPlans(product.id, store.catalog, selected)
+  const scopedPlans = isCredits || (partnerShop && supportsPlanLink) ? plans.filter(p => p.listed) : plans
   const productHidden = store.hiddenProductIds.includes(product.id) || !scopedPlans.length
-  // Respect explicit credit-pack links without changing the default for unlinked visits.
-  const creditLink = product.id === 'codex-credits' && planFragment.startsWith('#plan-')
-  const preferAvailable = product.id === 'chatgpt' || partnerProduct || creditLink
+  const preferAvailable = product.id === 'chatgpt' || (partnerShop && isCredits)
   const plan = resolvePurchasePlan(plans, selected, product.defaultPlan, preferAvailable, planFragment)
-  const unknownLink = planFragment.startsWith('#plan-') && !plans.some(p => '#plan-' + p.id === planFragment)
-  const unavailablePlan = isDetail && preferAvailable && store.catalogReady && !productHidden && (!plan.listed || unknownLink)
+  const unknownLink = (planFragment.startsWith('#plan-') || (isCredits && planFragment.startsWith('#codex-credits-'))) &&
+    !plans.some(p => p.id === planFragment.slice(1).replace(/^plan-/, ''))
+  const unavailablePlan = isDetail && supportsPlanLink && store.catalogReady && !productHidden && (!plan.listed || unknownLink)
   const showPurchase = isDetail && product.id !== 'codex-sms' && !productHidden && !unavailablePlan
   // Capture the first loaded choice before rendering the controls. Leaving the
   // product clears the choice for both in-app navigation and browser history.
-  const keepSelection = (isDetail && selected?.id === plan.id) || (preferAvailable && store.catalogReady && showPurchase && plan.listed)
+  const keepSelection = (isDetail && selected?.id === plan.id) || (supportsPlanLink && store.catalogReady && showPurchase && plan.listed)
   if (keepSelection && (selected?.id !== plan.id || selected.price !== plan.price)) {
     setSelected({ id: plan.id, price: plan.price })
   } else if (!keepSelection && selected) {
@@ -173,7 +170,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     }
     // A remount (e.g. after switching languages) replays explicit plan links.
     const linked = location.hash.slice(1).replace(/^plan-/, '')
-    if (preferAvailable && linked !== id && (unavailablePlan || plans.some(p => p.id === linked))) {
+    if (supportsPlanLink && linked !== id && (unavailablePlan || plans.some(p => p.id === linked))) {
       history.replaceState(history.state, '', '#plan-' + id)
       setPlanFragment(location.hash)
     }
@@ -238,7 +235,6 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const isGmail = product.id === 'gmail'
   const isEmailProduct = product.id === 'gemini' || product.id === 'duolingo' || isGmail
   const isXGift = product.id === 'x-premium'
-  const isCredits = product.id === 'codex-credits'
   const subscriptionFaq = faq.map(([question, answer]) => [question, question === '套餐价格是多少？' ? scopedPlans.map(p => `${p.name} ¥${p.price}／月`).join('，') + '。下单以所选商店的套餐价格和订单确认金额为准。' : answer])
   const activeOrder = orders.find(o => o.id === activeId)
   const presenceEnabled = store.ready && store.checkoutEnabled && !store.testingEnabled && !store.shopUnavailable && !store.hiddenProductIds.includes('chatgpt') && ((isDetail && product.id === 'chatgpt') || (checkoutOpen && productForPlan(emailOpen ? purchaseDraft.plan : activeOrder?.plan ?? purchaseDraft.plan).id === 'chatgpt'))
@@ -254,12 +250,12 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     observer.observe(bar)
     update()
     return () => { observer.disconnect(); document.body.style.removeProperty('--mobile-purchase-bar-height') }
-  }, [design, isDetail, productHidden, store.shopUnavailable])
+  }, [design, showPurchase, store.shopUnavailable])
   // Phones only: hide the fixed bar while the in-page order summary button is on screen, so there is one buy button at a time.
   // The sticky header is excluded from the visible area, otherwise a button tucked under it would count as on screen.
   const [summaryInView, setSummaryInView] = useState(false)
   useEffect(() => {
-    const cta = isDetail ? document.querySelector('.purchase-workspace .summary-cta') : null
+    const cta = showPurchase ? document.querySelector('.purchase-workspace .summary-cta') : null
     if (!cta) return
     const phone = window.matchMedia('(max-width:760px)')
     let observer: IntersectionObserver | undefined
@@ -274,7 +270,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     const frame = requestAnimationFrame(watch)
     phone.addEventListener('change', watch)
     return () => { cancelAnimationFrame(frame); phone.removeEventListener('change', watch); observer?.disconnect(); setSummaryInView(false) }
-  }, [design, isDetail, page, productHidden, store.shopUnavailable])
+  }, [design, showPurchase, page, store.shopUnavailable])
   useEffect(() => applyAppearance(dark, { persist: false }), [dark])
   useEffect(() => {
     const preference = matchMedia('(prefers-color-scheme: dark)')
@@ -312,7 +308,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       setCatalogOpen(false)
       // Plan-only history changes leave the product route unchanged.
       setPlanFragment(location.hash)
-      if (location.hash.startsWith('#plan-')) setSelected(undefined)
+      if (location.hash.startsWith('#plan-') || location.hash.startsWith('#codex-credits-')) setSelected(undefined)
       setPage(readPage())
     }
     window.addEventListener('hashchange', listener)
@@ -428,6 +424,8 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
             </div>
             <Button variant="ghost" onClick={() => navigate('store')}>{t('返回商店')}</Button>
           </section>
+        ) : isCredits && !store.catalogReady ? (
+          <section className="empty-orders page-width" role="status">{t(store.error ? '商品暂时加载失败，请点击上方重试。' : '正在读取商品')}</section>
         ) : isDetail && productHidden ? <section className="empty-orders page-width"><h1>{t('该商品已下架')}</h1><p>{t('商店暂不销售此商品，已有订单可在「我的订单」中继续处理。')}</p><Button onClick={() => navigate('store')}>{t('返回商店')}</Button></section> : isDetail ? <>
         <section className="detail-intro page-width reveal-in"><nav className="product-breadcrumb" aria-label="当前位置"><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('store') }}>全部商品</a><ChevronRight size={13} /><span aria-current="page">{product.name}</span></nav>{product.id === 'chatgpt' && <h1 className="sr-only">{product.name}</h1>}{showChatgptSales && salesCount !== undefined && <p className="chatgpt-sales-count">{locale === 'en' ? 'Total orders' : '累计成交'} <strong>{salesCount.toLocaleString(locale)}</strong>{locale === 'en' ? '' : ' 单'}</p>}</section>
         {product.id === 'chatgpt' && showChatGPTActivity && <CustomerHistory key={partnerSlug} partner={partnerSlug} />}

@@ -1,4 +1,5 @@
 import type { PlanId } from './demo-orders.ts'
+import { isCodexCreditsPlan } from '../../shared/codex-credits.ts'
 
 export type PlanSelection = { id: PlanId; price: number }
 type PurchaseOption = PlanSelection & { listed: boolean; enabled: boolean }
@@ -12,11 +13,15 @@ export function resolvePurchasePlan<T extends PurchaseOption>(
   if (current && selected) {
     return current.listed ? current : { ...current, price: selected.price, enabled: false }
   }
-  if (preferAvailable) {
+  const credits = isCodexCreditsPlan(defaultId)
+  if (preferAvailable || credits) {
     const requested = hash.slice(1).replace(/^plan-/, '')
     // A stale product link must not silently select a more expensive plan.
     const linked = plans.find(p => p.id === requested)
     if (linked) return linked.listed ? linked : { ...linked, enabled: false }
+    // Keep the original 250-point default even when a smaller pack is listed.
+    const primary = credits && plans.find(p => p.id === defaultId)
+    if (primary && (!preferAvailable || (primary.listed && primary.enabled))) return primary
     const initial = plans.find(p => p.listed && p.enabled)
       ?? plans.find(p => p.listed)
     if (initial) return initial

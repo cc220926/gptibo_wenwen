@@ -61,7 +61,17 @@ const customerOrder = async (env: Env, o: Order, contacts = new Map<string, Prom
   const owner = o.partner_id ?? 'platform'
   const settings = contacts.get(owner) ?? supportContactsSettings(env, owner)
   contacts.set(owner, settings)
-  const [support, fulfillment] = await Promise.all([settings, rechargeSummary(env, o)])
+  const [support, summary] = await Promise.all([settings, rechargeSummary(env, o)])
+  let fulfillment = summary
+  // A concurrent check (or a failed sync) can freeze the QR after the order
+  // was listed. Pair that hold with its version, without extra reads normally.
+  if (summary?.packMismatch) {
+    const latest = await getOrder(env, o.id)
+    if (latest.version !== o.version) {
+      o = latest
+      fulfillment = await rechargeSummary(env, o)
+    }
+  }
   if (fulfillment) Object.assign(fulfillment, { syncError })
   return { ...publicOrder(o), xgift: await xgiftSummary(env, o), manualFulfillment: isLegacyManualOrder(o, Boolean(fulfillment)) || Boolean(emailProduct(o.plan)), delivery: await emailDeliverySummary(env, o), supportContacts: support.contacts, refundHold: !!o.refund_hold || !!fulfillment?.financialHold, fulfillment, ...await serviceOrderSummary(env, o, reveal) }
 }
@@ -133,7 +143,7 @@ export async function commerce(request: Request, env: Env, ctx?: ConversionConte
         platformMarketingMetric(env).catch(() => null),
         partner ? null : platformBranding(env),
       ])
-      // Storefront prices are configured retail prices, independent of supplier latency.
+      // Storefront prices always come from the configured retail catalog.
       const customOffers = partner ? [] : await serviceCatalog(env) as (Plan & { stock_available: number; delivery_type: string; hidden: number; delisted: number; delivery_provider: string | null; muse_product_code: string | null; muse_max_cost_cents: number | null })[]
       const customOpen = await serviceCheckoutEnabled(env), museRoute = await serviceCheckoutEnabled(env, true)
       // Each supplier SKU opens on its own gate; Muse-branded SKUs also need the Muse payment route.
@@ -142,7 +152,7 @@ export async function commerce(request: Request, env: Env, ctx?: ConversionConte
       let offers = (catalog.plans as Plan[]).filter(plan => !isServicePlan(plan.id)).map(plan => ({ ...plan, enabled: plan.enabled && (
         isXGiftPlan(plan.id) ? xgiftCheckoutEnabled(env) : plan.id === 'gmail-account' ? gmail : isDeliverySupplierPlan(plan.id) ? delivery_supplier : emailProduct(plan.id) ? email : testing || (live && Boolean(mapped[plan.id]))
       ) ? 1 : 0 }))
-      if (partner && live) offers = await supplierCatalog(env, offers, partner.id)
+      if (live) offers = await supplierCatalog(env, offers, partner?.id)
       const hiddenProductIds: readonly string[] = [...new Set([...platformVisibility.hiddenProductIds, ...('hiddenProductIds' in catalog ? catalog.hiddenProductIds : [])])]
       const visible = [...offers, ...customOffers.filter(plan => !plan.hidden && !plan.delisted).map(({ muse_product_code: code, muse_max_cost_cents: _cost, ...plan }) => ({
         ...plan, supply_kind: supplyKind(code),

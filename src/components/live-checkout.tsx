@@ -240,6 +240,6 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
       {!info.canSubmit && !review && info.message && !['failed', 'success'].includes(order.status) && <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertDescription>{info.message}</AlertDescription></Alert>}
     </>}
     {requestError && <div className="live-request-error" role="alert"><p>{requestError}</p></div>}
-    {order.status !== 'success' && (order.status !== 'cancelled' || info.paymentExpired) && (refreshTarget ? createPortal(refresh, refreshTarget) : <div className="live-sync">{refresh}</div>)}
+    {(order.status !== 'success' || info.packMismatch) && (order.status !== 'cancelled' || info.paymentExpired) && (refreshTarget ? createPortal(refresh, refreshTarget) : <div className="live-sync">{refresh}</div>)}
   </div>
 }

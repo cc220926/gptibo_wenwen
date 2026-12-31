@@ -8,7 +8,7 @@ import { isGptAccountOffer, isMuseOffer, serviceProductRoute } from '../../share
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import { normalizeProductOrder } from '../../shared/product-order'
 import { GPT_ACCOUNT_PRICE_CENTS, SMS_PURCHASE_URL, storefrontSalesMode } from '../../shared/storefront-sales'
-import { publicProducts } from '../../shared/public-storefront'
+import { creditSizes, publicProducts } from '../../shared/public-storefront'
 import { XPremiumScene } from './x-premium'
 import { MembershipScene } from './membership-scene'
 import { EMAIL_PRODUCTS } from '../../shared/email-products'
@@ -61,8 +61,9 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   const categoryOptions = [...categories, ...[...new Set(serviceOffers.map(p => p.category ?? '其他商品'))].filter(name => !categories.some(c => c.name === name)).map(name => ({ id: serviceCategory(name), name, icon: Package }))]
   // Only offer filters that lead somewhere in this store; keep every filter while the catalog loads, and keep the active one.
   const productIds = normalizeProductOrder(productOrder)
+  const products = publicProducts({ plans: offers, hiddenProductIds })
   const scopedProducts = catalogOnly
-    ? new Set([...publicProducts({ plans: offers, hiddenProductIds }).map(p => p.id), ...UPCOMING_PRODUCTS.map(p => p.id)])
+    ? new Set([...products.map(p => p.id), ...UPCOMING_PRODUCTS.map(p => p.id)])
     : undefined
   const orderedIds = scopedProducts ? productIds.filter(id => scopedProducts.has(id)) : productIds
   const filled = filledCategoryGroups({ productIds: orderedIds, hiddenProductIds, services: serviceOffers.map(p => ({ productId: p.product_id, group: serviceCategory(p.category ?? '其他商品') })), mainStoreCards: Boolean(onGeminiContact), includeClaudeApi: showClaudeApiCard })
@@ -82,15 +83,16 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   const xAvailable = xOffers.some(p => p.enabled)
   const xOffer = [...xOffers].sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
   const sms = offers.some(offer => storefrontSalesMode(offer) === 'external') && matches(CARD_GROUP['codex-sms'], 'Codex 接码 Codex SMS 美国短信接码 US SMS verification')
-  const credits = matches(CARD_GROUP['codex-credits'], 'Codex 点数 credits 250 500')
-  const creditOffers = offers.filter(p => p.product_id === 'codex-credits')
+  const creditOffers = products.find(p => p.id === 'codex-credits')?.offers ?? []
+  const sizes = creditSizes(creditOffers)
+  const credits = matches(CARD_GROUP['codex-credits'], 'Codex 点数 credits ' + sizes)
   const creditPrice = [...creditOffers].sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)) || a.price_cents - b.price_cents)[0]
   const navigate = (event: MouseEvent<HTMLAnchorElement>, page: string) => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault(); onNavigate(page)
   }
   const cards: { id: string; compact?: boolean; node: ReactNode }[] = [
-    { id: 'codex-credits', node: credits && <article className="store-product"><div className="store-product-heading"><h3>Codex 点数</h3><span>{t(creditOffers.some(p => p.enabled) ? '账号直充' : '暂停售卖')}</span></div><p className="store-spec">{(creditOffers.map(p => Number(p.id.match(/^codex-credits-(\d+)$/)?.[1])).filter(Boolean).sort((a, b) => a - b).join(' / ') || '250 / 500') + ' 点 · ' + t('一次性点数包')}</p>{!searchView && <CodexCreditsScene />}<div className="store-product-bottom"><span className="store-starting-price">{creditPrice ? <>¥{formatCatalogPrice(creditPrice.price_cents / 100)}<small>{t(' 起')}</small></> : <small>{t('暂未开放')}</small>}</span><a className="store-action" href={storefrontHref('product/codex-credits')} onClick={e => navigate(e, 'product/codex-credits')}>{t('选择套餐')}</a></div></article> },
+    { id: 'codex-credits', node: credits && <article className="store-product"><div className="store-product-heading"><h3>Codex 点数</h3><span>{t(creditOffers.some(p => p.enabled) ? '账号直充' : '暂停售卖')}</span></div><p className="store-spec">{(sizes ? sizes + ' 点 · ' : '') + t('一次性点数包')}</p>{!searchView && <CodexCreditsScene />}<div className="store-product-bottom"><span className="store-starting-price">{creditPrice ? <>¥{formatCatalogPrice(creditPrice.price_cents / 100)}<small>{t(' 起')}</small></> : <small>{t('暂未开放')}</small>}</span><a className="store-action" href={storefrontHref('product/codex-credits')} onClick={e => navigate(e, 'product/codex-credits')}>{t('选择套餐')}</a></div></article> },
     { id: "chatgpt", node: chatgpt && <article className="store-product"><div className="store-product-heading"><h3>ChatGPT</h3>{subscriptionStatus && <span>{t(subscriptionStatus)}</span>}</div><p className="store-spec">{t('自有账号充值 · Plus / Pro')}</p>{searchView ? <ul className="search-plan-prices">{plans.map(plan => <li key={plan.id}>
       <strong>{plan.name}</strong><span>{plan.price === null ? t('价格待加载') : '¥' + formatCatalogPrice(plan.price)} {t(subscriptionSaleStatus(checkoutEnabled, plan.enabled) || '/ 月')}</span>
     </li>)}</ul> : <SubscriptionDeck plans={plans} checkoutEnabled={checkoutEnabled} />}<div className="store-product-bottom"><span className="store-starting-price">{startingPrice === null ? <small>{t(offers.length ? '价格暂不可用' : '价格加载中')}</small> : <>¥{formatCatalogPrice(startingPrice)}<small>{t(' 起')}</small></>}</span><a className="store-action" href={storefrontHref('product/chatgpt')} onClick={e => navigate(e, 'product/chatgpt')}>{t('选择套餐')}</a></div></article> },

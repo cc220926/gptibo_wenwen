@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { PlanId } from '../src/lib/demo-orders.ts'
+import { makeOrder, PLANS, type PlanId } from '../src/lib/demo-orders.ts'
+import { publicProducts, publicProductTitle } from '../shared/public-storefront.ts'
 import { resolvePurchasePlan, type PlanSelection } from '../src/lib/purchase-plan.ts'
 
 function offer(id: PlanId, price: number, enabled = true, listed = true) {
@@ -62,6 +63,45 @@ test('partner credit packs retain the selected size across pauses and removals',
 test('products with a configured default keep that default when it is paused', () => {
   const paused = { ...small, enabled: false }
   assert.deepEqual(resolvePurchasePlan([paused, large], undefined, small.id, false, ''), paused)
+})
+
+test('a missing main-store default does not silently raise the selected pack to 500 points', () => {
+  const missing = { ...small, enabled: false, listed: false }
+  assert.deepEqual(resolvePurchasePlan([missing, large], undefined, small.id, false, ''), missing)
+  assert.deepEqual(resolvePurchasePlan([missing, large], undefined, small.id, false, '#plan-' + large.id), large)
+})
+
+test('unpriced packs require a catalog quote and cannot create a demo order', () => {
+  assert.deepEqual(PLANS.filter(p => p.productId === 'codex-credits').map(p => p.id), [small.id, large.id])
+  for (const id of ['codex-credits-150', 'codex-credits-1000'] as const) {
+    assert.throws(() => makeOrder(id), /no longer available/)
+  }
+})
+
+test('Codex titles and storefront rows include only priced, listed packs in point order', () => {
+  const credit = (points: number, price_cents: number, delisted = 0) => ({
+    id: 'codex-credits-' + points, name: points + ' 点', product_id: 'codex-credits', enabled: 1, price_cents, delisted,
+  })
+  const current = [credit(500, 19900), credit(250, 9900)]
+  const [original] = publicProducts({ plans: [...current, credit(150, 0), credit(1000, 35100, 1)] })
+  assert.equal(publicProductTitle(original, 'Shop'), 'Codex 点数充值 · 250 / 500 点 · Shop')
+  const [expanded] = publicProducts({ plans: [...current, credit(1000, 35100), credit(150, 6100)] })
+  assert.deepEqual(expanded.offers.map(p => p.name), ['150 点', '250 点', '500 点', '1000 点'])
+  assert.equal(publicProductTitle(expanded, 'Shop'), 'Codex 点数充值 · 150 / 250 / 500 / 1000 点 · Shop')
+})
+
+test('main and partner shops preserve the Codex default and respect explicit pack links', () => {
+  const extra = [offer('codex-credits-150', 61), offer('codex-credits-1000', 351)]
+  const options = [extra[0], small, large, extra[1]]
+  for (const partner of [false, true]) {
+    assert.deepEqual(resolvePurchasePlan(options, undefined, small.id, partner, ''), small)
+    for (const pack of extra) {
+      const link = '#plan-' + pack.id
+      assert.deepEqual(resolvePurchasePlan(options, undefined, small.id, partner, link), pack)
+      const removed = { ...pack, enabled: false, listed: false }
+      assert.deepEqual(resolvePurchasePlan([small, removed], pack, small.id, partner, link), removed)
+    }
+  }
 })
 
 test('a link to a delisted plan cannot silently select an enabled replacement', () => {
