@@ -352,3 +352,26 @@ test('social attribution ignores invalid labels and distinguishes WeChat Channel
     assert.deepEqual(sent[0].body.social, expected)
   }
 })
+
+test('only a valid explicit social post overrides a known or same-site referrer on a new visit', () => {
+  for (const [host, original] of [
+    ['www.google.com', 'google'], ['www.bing.com', 'bing'], ['github.com', 'github'], ['shop.example.test', 'unknown'],
+  ]) {
+    const referrer = referringPage(host)
+    const url = 'https://shop.example.test/?utm_source='
+    for (const tag of ['threads', 'xhs', 'x', 'wechat', 'wechat_channels']) {
+      const { browser, create, sent } = fixture()
+      browser.document.referrer = referrer
+      browser.location.search = '?utm_source=' + tag + '&utm_content=post_01'
+      const tracker = create()
+      tracker.event(live, { kind: 'visit' })
+      tracker.flush()
+      assert.equal(sent[0].body.source, 'social', host)
+      assert.deepEqual(sent[0].body.social, { platform: tag, content: 'post_01' })
+    }
+    for (const query of ['threads', 'threads&utm_content=', 'threads&utm_content=user@example.test',
+      'x&utm_content=' + 'a'.repeat(65), 'social&utm_content=p1', 'unknown&utm_content=p1']) {
+      assert.equal(conversionSource(referrer, url + query), original)
+    }
+  }
+})

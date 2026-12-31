@@ -75,6 +75,9 @@ function socialPlatform(label: string) {
 export function conversionSource(referrer: string, page: string): ConversionSource {
   try {
     const current = new URL(page)
+    // Only an explicit, valid post overrides the referrer on a new visit.
+    const platform = socialPlatform(current.searchParams.get('utm_source')?.toLowerCase() ?? '')
+    if (platform && socialTag({ platform, content: current.searchParams.get('utm_content') })?.content) return 'social'
     const previous = referrer ? new URL(referrer) : undefined
     if (previous?.origin === current.origin) return 'unknown'
     const host = previous?.hostname ?? ''
