@@ -30,6 +30,15 @@ export function config(env: Env) {
   return { base: base.origin + '/v1', account: base.origin + ':' + env.RECHARGE_PARTNER_ID, partner: env.RECHARGE_PARTNER_ID, key: env.RECHARGE_KEY_ID, secret: env.RECHARGE_CLIENT_SECRET }
 }
 export function configured(env: Env) { try { config(env); return true } catch { return false } }
+// Only used to resolve an explicit collision with the regional 150 pack.
+// These subscription codes are documented for the two PH channels. They
+// are not defaults; other configured subscription SKUs remain supported.
+const knownSubscriptionCodes: Record<string, string[]> = {
+  plus: ['chatgpt_plus_cdk_1m', 'chatgpt_plus_pro20x_ph_1m'],
+  'pro-5x': ['chatgpt_pro_5x_cdk_1m', 'chatgpt_pro_5x_pro20x_ph_1m'],
+  'pro-20x': ['chatgpt_pro_20x_cdk_1m', 'chatgpt_pro_20x_pro20x_ph_1m'],
+  'pro-25x': ['chatgpt_pro_50x_cdk_1m', 'chatgpt_pro_50x_pro20x_ph_1m'],
+}
 export function productMap(env: Env): Record<string, string> {
   try {
     const map: Record<string, string> = JSON.parse(env.RECHARGE_PRODUCT_MAP ?? '{}')
@@ -42,8 +51,11 @@ export function productMap(env: Env): Record<string, string> {
     for (const [plan, code] of Object.entries(combined)) {
       const valid = typeof code === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(code)
       if (!isCodexCreditsPlan(plan)) {
-        if (!valid || Object.hasOwn(credits, plan) || !['plus', 'pro-5x', 'pro-20x', 'pro-25x'].includes(plan)) throw new Error()
-        if (fixedCreditCode(code)) delete combined[plan]
+        if (!valid || Object.hasOwn(credits, plan) || !Object.hasOwn(knownSubscriptionCodes, plan)) throw new Error()
+        // Check both sources before an override hides conflicting evidence.
+        const shared = code === map['codex-credits-150'] || code === credits['codex-credits-150']
+        if (shared) delete combined['codex-credits-150']
+        if (fixedCreditCode(code) || (shared && !knownSubscriptionCodes[plan].includes(code))) delete combined[plan]
         continue
       }
       const fixed = CODEX_CREDITS[plan].productCode
@@ -54,9 +66,7 @@ export function productMap(env: Env): Record<string, string> {
       }
     }
     const small = combined['codex-credits-150']
-    if (small && (fixedCreditCode(small) || Object.entries(combined).some(([id, code]) => id !== 'codex-credits-150' && code === small))) {
-      delete combined['codex-credits-150']
-    }
+    if (small && fixedCreditCode(small)) delete combined['codex-credits-150']
     return combined
   } catch { throw new ApiError('充值商品映射配置无效。', 503) }
 }
@@ -239,7 +249,7 @@ export async function paymentQr(env: Env, link: string | null, remote: PaymentOr
 }
 export type CreditMetadata = { product_type?: string; credits_quantity?: number }
 export type Product = CreditMetadata & { product_code: string; supply_price: string; max_sale_price?: string; currency: string; max_quantity: number; available: boolean; delivery_modes: string[]; quote_required?: boolean }
-export type RemoteOrder = CreditMetadata & { order_id: string; merchant_order_no: string; product_code: string; quantity: number; currency: string; collection_mode: string; payment_scope: string; delivery_mode: string; payment_channel?: string; sale_amount: string; supply_amount: string; merchant_margin: string; refunded_amount?: string; price_adjustment_amount?: string; payment_status: string; retry_allowed?: boolean; fulfillment_next_action?: 'wait' | 'resubmit' | 'none' | null; fulfillment_resolution?: string | null; fulfillment_status?: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | null; qr_payload: string | null; expires_at: string }
+export type RemoteOrder = CreditMetadata & { order_id: string; merchant_order_no: string; product_code: string; quantity: number; currency: string; collection_mode: string; payment_scope: string; delivery_mode: string; payment_channel?: string; sale_amount: string; supply_amount: string; merchant_margin: string; refunded_amount?: string; price_adjustment_amount?: string; payment_status: string; retry_allowed?: boolean; fulfillment_paused?: boolean; fulfillment_next_action?: 'wait' | 'resubmit' | 'none' | null; fulfillment_resolution?: string | null; fulfillment_status?: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | null; qr_payload: string | null; expires_at: string }
 export type Redemption = { redemption_id: string; latest_redemption_id?: string | null; latest_attempt_no?: number | null; fulfillment_resolution?: string | null; payment_status?: string; order_id: string; status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; failure_code: string | null; paused?: boolean; message?: unknown; error_category?: string | null; result_code?: string | null; fallback_recharge_available: boolean; account_email_masked: string | null; finished_at: string | null; progress_stage?: string | null; progress_version?: number; progress_updated_at?: string | null; attempt_no?: number; retry_allowed?: boolean; next_action?: 'wait' | 'resubmit' | 'none'; recovery_action?: 'retry' | 'refund' | null }
 export type RemoteRefund = { refund_id: string; order_id: string; merchant_refund_no: string; type?: 'full' | 'partial' | 'price_adjustment'; amount: string; status: 'requested' | 'approved' | 'processing' | 'succeeded' | 'failed' | 'rejected' | 'cancelled' }
 export function moneyCents(value: unknown) {

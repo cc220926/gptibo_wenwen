@@ -77,7 +77,6 @@ test('Codex invalid new mappings are isolated without interrupting subscriptions
   for (const invalid of [
     { 'codex-credits-150': 'chatgpt_codex_250_cdk' },
     { 'codex-credits-150': 'chatgpt_codex_1000_cdk' },
-    { 'codex-credits-150': 'demo_plus' },
     { 'codex-credits-150': null },
     { 'codex-credits-150': 'bad code' },
     { 'codex-credits-1000': 'chatgpt_codex_500_cdk' },
@@ -120,10 +119,49 @@ test('Codex fixed pack codes cannot be sold as subscriptions even when the pack 
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM orders').get()!.n, 0)
 })
 
+test('Codex 150 cannot displace an independently known subscription SKU', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  for (const [plan, code] of [
+    ['plus', 'chatgpt_plus_cdk_1m'], ['pro-5x', 'chatgpt_pro_5x_cdk_1m'],
+    ['pro-20x', 'chatgpt_pro_20x_cdk_1m'], ['pro-25x', 'chatgpt_pro_50x_cdk_1m'],
+    ['plus', 'chatgpt_plus_pro20x_ph_1m'], ['pro-5x', 'chatgpt_pro_5x_pro20x_ph_1m'],
+    ['pro-20x', 'chatgpt_pro_20x_pro20x_ph_1m'], ['pro-25x', 'chatgpt_pro_50x_pro20x_ph_1m'],
+  ]) {
+    s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ [plan]: code })
+    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ 'codex-credits-150': code })
+    assert.deepEqual(productMap(s.env), { [plan]: code })
+  }
+  const plus = 'chatgpt_plus_cdk_1m'
+  s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ plus, 'codex-credits-150': plus })
+  delete s.env.RECHARGE_CODEX_PRODUCT_MAP
+  s.products[0].product_code = plus
+  assert.equal((await s.create(buyer)).plan, 'plus')
+})
+
+test('Codex 150 and a subscription sharing an unknown SKU cannot charge either buyer without metadata', async t => {
+  const s = setup(t), buyer = await s.buyer()
+  configureCredits(s, creditFixtures[0])
+  const code = 'fixture_region_small'
+  const unaffected = { plus: 'demo_plus', 'codex-credits-250': 'chatgpt_codex_250_cdk', 'codex-credits-500': 'chatgpt_codex_500_cdk' }
+  s.products[0] = { product_code: code, supply_price: '42.00', max_sale_price: '9999.00', currency: 'CNY', max_quantity: 1, available: true, delivery_modes: ['auto_recharge'] }
+  s.products.push({ ...s.products[0], product_code: 'demo_plus' })
+  for (const [general, dedicated] of [[code, undefined], [undefined, code], [code, code], [code, 'other'], ['other', code]]) {
+    s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ ...unaffected, 'pro-5x': code, 'codex-credits-150': general })
+    s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ 'codex-credits-150': dedicated })
+    for (const [plan, expectedPrice] of [['pro-5x', 69900], ['codex-credits-150', 6012]]) {
+      const result = await s.call('/api/orders', { plan, expectedPrice, email: 'buyer@example.test', key: crypto.randomUUID() }, buyer)
+      assert.equal(result.status, 409)
+    }
+    assert.deepEqual(productMap(s.env), unaffected)
+  }
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
+  assert.equal(s.calls.length, 0)
+  assert.equal((await s.create(buyer)).plan, 'plus')
+})
+
 test('an explicitly identified credit product cannot fulfill a subscription through an unfamiliar code', async t => {
   const s = setup(t), buyer = await s.buyer()
   s.env.RECHARGE_PRODUCT_MAP = JSON.stringify({ plus: 'demo_plus', 'pro-5x': 'fixture_region_small' })
-  s.env.RECHARGE_CODEX_PRODUCT_MAP = JSON.stringify({ 'codex-credits-150': 'fixture_region_small' })
   s.products.push({ ...s.products[0], product_code: 'fixture_region_small' })
   for (const fields of [{ product_type: 'credit' }, { product_type: undefined, credits_quantity: 150 }]) {
     Object.assign(s.products[1], fields)

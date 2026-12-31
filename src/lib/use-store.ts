@@ -15,7 +15,17 @@ import { readStoreResources } from './store-reads'
 import { initializeClient, type VerificationProof } from './order-client'
 import { orderRequests } from './order-attempt'
 
-export type ServerOrder = DemoOrder & { serviceDelivery?: ServiceTask; supportsWarranty?: boolean; paymentSummary?: { amountCents: number; feeCents: number; feeBps: number; refundedFeeCents: number } | null; xgift?: { username: string; state: string; receipt: string | null; failureCode: string | null; message: string } | null; delivery?: DeliverySummary; purchaseNote?: string; manualFulfillment?: boolean; isTest?: boolean; version: number; mode: 'demo' | 'live'; paymentStatus: string; planName: string; partnerName?: string; settlementStatus?: 'pending' | 'paid' | null; partnerSource?: { id: string; slug: string; name: string; email: string; wechat: string; qq: string } | null; supportContacts?: SupportContacts; updatedAt: number; fulfillment?: { canRetainCredential?: boolean; savedCredential?: { attemptId: string; savedAt: number; retainUntil: number; expired: boolean; canReuse: boolean } | null; precheckRequired?: boolean; syncError?: boolean; financialHold?: boolean; confirmedRefundCents?: number; priceAdjustmentCents?: number; pollStop?: boolean; paymentCodeStopped?: boolean; issueReason?: string | null; paymentUrl: string | null; paymentQr?: string | null; paymentKind?: 'qr' | 'link' | null; expiresAt: number | null; paymentExpired?: boolean; rechargeStatus: string | null; failureCode?: string | null; errorCategory?: string | null; resultCode?: string | null; progressStage?: string | null; progressVersion?: number; progressUpdatedAt?: number | null; attemptNo?: number | null; retryKey: string | null; retryMode: 'session' | 'access_token' | null; canSubmit: boolean; message: string | null; accountEmailMasked: string | null; finishedAt: number | null } }
+export type ServerOrder = DemoOrder & { serviceDelivery?: ServiceTask; supportsWarranty?: boolean; paymentSummary?: { amountCents: number; feeCents: number; feeBps: number; refundedFeeCents: number } | null; xgift?: { username: string; state: string; receipt: string | null; failureCode: string | null; message: string } | null; delivery?: DeliverySummary; purchaseNote?: string; manualFulfillment?: boolean; isTest?: boolean; version: number; mode: 'demo' | 'live'; paymentStatus: string; planName: string; partnerName?: string; settlementStatus?: 'pending' | 'paid' | null; partnerSource?: { id: string; slug: string; name: string; email: string; wechat: string; qq: string } | null; supportContacts?: SupportContacts; updatedAt: number; fulfillment?: { canRetainCredential?: boolean; savedCredential?: { attemptId: string; savedAt: number; retainUntil: number; expired: boolean; canReuse: boolean } | null; precheckRequired?: boolean; syncError?: boolean; financialHold?: boolean; packMismatch?: boolean; confirmedRefundCents?: number; priceAdjustmentCents?: number; pollStop?: boolean; paymentCodeStopped?: boolean; issueReason?: string | null; paymentUrl: string | null; paymentQr?: string | null; paymentKind?: 'qr' | 'link' | null; expiresAt: number | null; paymentExpired?: boolean; rechargeStatus: string | null; failureCode?: string | null; errorCategory?: string | null; resultCode?: string | null; progressStage?: string | null; progressVersion?: number; progressUpdatedAt?: number | null; attemptNo?: number | null; retryKey: string | null; retryMode: 'session' | 'access_token' | null; canSubmit: boolean; message: string | null; accountEmailMasked: string | null; finishedAt: number | null } }
+// A delayed order list can race a more recent fulfillment response. Keep the
+// server's membership and ordering, but never restore an older payment QR.
+function reconcileOrders(previous: ServerOrder[], incoming: ServerOrder[]) {
+  const known = new Map(previous.map(order => [order.id, order]))
+  return incoming.map(order => {
+    const old = known.get(order.id)
+    return old && old.version > order.version ? old : order
+  })
+}
+
 const shopSlug = storefrontShopSlug(location.pathname)
 export function useStore(page: string) {
   const [orders, setOrders] = useState<ServerOrder[]>([])
@@ -53,7 +63,7 @@ export function useStore(page: string) {
         initialize: initializeClient,
         orders: () => api<{ orders: ServerOrder[]; recoveryEmail: string | null }>('/api/orders'),
         catalog: () => readPublicCatalog(() => api<{ platformBranding?: StoreBranding | null; completedOrdersByProduct?: Record<string, number>; plans: CatalogPlan[]; paymentMethods?: PaymentMethodOption[]; productOrder?: StorefrontProductId[]; hiddenProductIds?: StorefrontProductId[]; marketingMetric?: MarketingMetric | null; supportContacts: SupportContacts; announcement?: AnnouncementSettings | null; checkoutEnabled?: boolean; testingEnabled?: boolean; partner?: { name: string; slug: string; brandName?: string; logo?: string; pageTitle?: string; headline?: string; description?: string } }>('/api/catalog' + (shopSlug ? '?partner=' + encodeURIComponent(shopSlug) : '')), shopSlug),
-        onOrders: value => { if (generation.current === current) { setOrders(value.orders); setRecoveryEmail(value.recoveryEmail) } },
+        onOrders: value => { if (generation.current === current) { setOrders(previous => reconcileOrders(previous, value.orders)); setRecoveryEmail(value.recoveryEmail) } },
         onCatalog: value => { if (generation.current === current) { setCatalog(value.plans); setCompletedOrdersByProduct(value.completedOrdersByProduct ?? {}); setPaymentMethods(value.paymentMethods ?? []); setProductOrder(value.productOrder ?? []); setHiddenProductIds(value.hiddenProductIds ?? []); setMarketingMetric(value.marketingMetric ?? null); setSupportContacts(value.supportContacts); setAnnouncement(value.announcement ?? null); setCheckoutEnabled(value.checkoutEnabled === true); setTestingEnabled(value.testingEnabled === true); setPartner(value.partner); setPlatformBranding(value.platformBranding ?? null); setCatalogReady(true); setShopUnavailable(false) } },
         onReady: () => { if (generation.current === current) setReady(true) },
       })
@@ -80,7 +90,7 @@ export function useStore(page: string) {
     mutation.current = true; generation.current++; setBusy(true); setPendingAction(operation); setError('')
     try {
       const { order } = await run()
-      setOrders(previous => [order, ...previous.filter(item => item.id !== order.id)].sort((a, b) => b.createdAt - a.createdAt).slice(0, 100))
+      acceptOrder(order)
       return order
     } catch (e) { setError(errorMessage(e)); return undefined }
     finally { mutation.current = false; setBusy(false); setPendingAction(undefined) }

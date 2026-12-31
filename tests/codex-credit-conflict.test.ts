@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { approveRefund, setup, type Context } from './recharge-fixture.ts'
 import { reconcileRechargeRefunds } from '../worker/refunds.ts'
+import { reconcileRecharge } from '../worker/recharge/service.ts'
+import { getOrder } from '../worker/order-state.ts'
 
 async function creditOrder(t: Context, points: 150 | 1000, preparePayment = true) {
   const s = setup(t), buyer = await s.buyer()
@@ -57,11 +59,39 @@ for (const points of [150, 1000] as const) {
     assert.equal(posts('/v1/orders'), 1)
   })
 
+  test(`Codex ${points}: Cron recovers a paid creation conflict after local expiry without notification or replay`, async t => {
+    const { s, id, expectedPrice, query, posts } = await creditOrder(t, points, false)
+    let size = 500
+    s.override(path => path === '/v1/orders' || path === '/v1/orders/ord_test' ? Response.json({ data: {
+      ...s.remoteOrder(), merchant_order_no: id, sale_amount: (expectedPrice / 100).toFixed(2),
+      merchant_margin: '0.00', payment_status: 'paid', credits_quantity: size,
+    } }) : undefined)
+    assert.equal((await (await query()).json()).order.fulfillment.financialHold, true)
+    const later = Date.now() + 16 * 60_000
+    t.mock.method(Date, 'now', () => later)
+    await reconcileRecharge(s.env)
+    assert.equal((await getOrder(s.env, id)).status, 'cancelled')
+    size = points
+    await reconcileRecharge(s.env)
+    assert.equal((await getOrder(s.env, id)).status, 'session')
+    assert.equal(posts('/v1/orders'), 1)
+    assert.equal(posts(), 0)
+  })
+
   test(`Codex ${points}: a conflicting order hides the issued QR until a matching read`, async t => {
     const { read, conflict, recover, posts } = await creditOrder(t, points)
-    assert.ok((await read()).fulfillment.paymentQr)
-    assert.equal((await conflict()).fulfillment.paymentQr, null)
-    assert.ok((await recover()).fulfillment.paymentQr)
+    const issued = await read()
+    assert.ok(issued.fulfillment.paymentQr)
+    const held = await conflict()
+    assert.equal(held.fulfillment.paymentQr, null)
+    assert.equal(held.fulfillment.packMismatch, true)
+    assert.ok(held.version > issued.version)
+    assert.equal((await conflict()).version, held.version)
+    const corrected = await recover()
+    assert.ok(corrected.version > held.version)
+    assert.ok(!corrected.fulfillment.packMismatch)
+    assert.ok(corrected.fulfillment.paymentQr)
+    assert.equal((await recover()).version, corrected.version)
     assert.equal(posts('/v1/orders'), 1)
   })
 
@@ -89,7 +119,82 @@ for (const points of [150, 1000] as const) {
     assert.equal((await recover()).status, 'success')
     assert.equal(posts(), 1)
   })
+
+  test(`Codex ${points}: correcting the order applies a verified terminal task without polling a stopped resource`, async t => {
+    const { s, id, pay, submit, query, posts } = await creditOrder(t, points)
+    await pay()
+    assert.ok((await submit()).ok)
+    s.setTask('succeeded')
+    let size = 500
+    const task = '/v1/redemptions/ful_test'
+    s.override(path => {
+      if (path === task) return Response.json({ data: { ...s.redemption(), poll_stop: true } })
+      if (path === '/v1/orders/ord_test') return Response.json({ data: { ...s.remoteOrder(), credits_quantity: size } })
+    })
+    const held = (await (await query()).json()).order
+    assert.equal(held.fulfillment.financialHold, true)
+    assert.equal(held.status, 'processing')
+    assert.equal(posts(task), 1)
+    size = points
+    const later = Date.now() + 301_000
+    t.mock.method(Date, 'now', () => later)
+    await reconcileRecharge(s.env)
+    assert.equal((await getOrder(s.env, id)).status, 'success')
+    assert.equal(posts(task), 1)
+    assert.equal(posts(), 1)
+  })
 }
+
+test('Codex: a stopped success waits for a clear order read even after pack correction', async t => {
+  const { s, id, pay, submit, query, posts } = await creditOrder(t, 150)
+  await pay()
+  assert.ok((await submit()).ok)
+  s.setTask('succeeded')
+  const task = '/v1/redemptions/ful_test'
+  let fields: Record<string, unknown> = { credits_quantity: 500 }
+  s.override(path => {
+    if (path === task) return Response.json({ data: { ...s.redemption(), poll_stop: true } })
+    if (path === '/v1/orders/ord_test') return Response.json({ data: { ...s.remoteOrder(), credits_quantity: 150, ...fields } })
+  })
+  assert.equal((await (await query()).json()).order.fulfillment.packMismatch, true)
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const reconcile = async (snapshot: Record<string, unknown>) => {
+    fields = snapshot
+    now += 301_000
+    await reconcileRecharge(s.env)
+    return (await getOrder(s.env, id)).status
+  }
+  assert.equal(await reconcile({ fulfillment_paused: true }), 'processing')
+  assert.equal(await reconcile({ fulfillment_next_action: 'wait' }), 'processing')
+  assert.equal(await reconcile({ fulfillment_status: 'running' }), 'processing')
+  assert.equal(await reconcile({ fulfillment_resolution: 'manual' }), 'processing')
+  assert.equal(await reconcile({ fulfillment_next_action: 'none' }), 'success')
+  assert.equal(posts(task), 1)
+  assert.equal(posts(), 1)
+})
+
+test('Codex: a completed order exposes a pack check for manual refresh after a stop, without another redemption', async t => {
+  const { s, pay, submit, query, report, recover, posts } = await creditOrder(t, 1000)
+  await pay()
+  assert.ok((await submit()).ok)
+  s.setTask('succeeded')
+  const completed = (await (await query()).json()).order
+  assert.equal(completed.status, 'success')
+  const held = await report({ credits_quantity: 500, poll_stop: true })
+  assert.equal(held.status, 'success')
+  assert.equal(held.fulfillment.packMismatch, true)
+  assert.equal(held.fulfillment.canSubmit, false)
+  assert.ok(held.version > completed.version)
+  const later = Date.now() + 301_000
+  t.mock.method(Date, 'now', () => later)
+  const restored = await recover()
+  assert.equal(restored.status, 'success')
+  assert.ok(!restored.fulfillment.packMismatch)
+  assert.equal(restored.fulfillment.financialHold, false)
+  assert.ok(restored.version > held.version)
+  assert.equal(posts(), 1)
+})
 
 test('Codex: an unrelated response cannot freeze payment, but a simultaneous price and size mismatch on the same order must', async t => {
   const { s, pay, query, read, report, submit, posts, recover } = await creditOrder(t, 1000)
@@ -134,15 +239,21 @@ test('Codex: an order read outage alone preserves the last verified QR and paid 
   assert.equal(posts(), 1)
 })
 
-test('Codex: a corrected pack must not clear a pending refund or dispatch it twice', async t => {
-  const { s, id, buyer, expectedPrice, pay, conflict, recover, submit, posts, read } = await creditOrder(t, 1000)
+async function pendingRefund(t: Context) {
+  const order = await creditOrder(t, 1000)
+  const { s, id, buyer, expectedPrice, pay, conflict, posts } = order
   await pay()
   const admin = await s.login()
   const refund = await approveRefund(s, id, buyer, admin, expectedPrice)
   const path = '/v1/orders/ord_test/refunds'
   await s.call('/api/admin/refunds/' + refund, { action: 'execute-refund', version: 1, note: '测试原路退款' }, admin)
   assert.equal(posts(path), 1)
-  await conflict()
+  assert.equal((await conflict()).fulfillment.financialHold, true)
+  return { ...order, path }
+}
+
+test('Codex: a corrected pack must not clear a pending refund or dispatch it twice', async t => {
+  const { s, recover, submit, posts, read, expectedPrice, path } = await pendingRefund(t)
   assert.equal((await recover()).fulfillment.canSubmit, false)
   assert.equal((await submit()).ok, false)
   assert.equal(posts(), 0)
@@ -150,5 +261,28 @@ test('Codex: a corrected pack must not clear a pending refund or dispatch it twi
   s.setPayment('refunded')
   assert.equal((await reconcileRechargeRefunds(s.env)).completed, 1)
   assert.equal((await read()).refundedCents, expectedPrice)
+  assert.equal(posts(path), 1)
+})
+
+test('Codex: an in-flight refund can settle without optional pack metadata only after its full amount matches', async t => {
+  const { s, expectedPrice, read, submit, posts, path } = await pendingRefund(t)
+  s.setRefund('succeeded')
+  s.setPayment('refunded')
+  s.override(url => url === '/v1/orders/ord_test' ? Response.json({ data: {
+    ...s.remoteOrder(), payment_status: 'partially_refunded', refunded_amount: ((expectedPrice - 1) / 100).toFixed(2),
+  } }) : undefined)
+  assert.equal((await reconcileRechargeRefunds(s.env)).completed, 0)
+  assert.equal((await read()).refundedCents, 0)
+  assert.equal((await submit()).ok, false)
+  // A confirmed amount cannot override an explicitly contradictory pack.
+  s.override(url => url === '/v1/orders/ord_test' ? Response.json({ data: { ...s.remoteOrder(), credits_quantity: 500 } }) : undefined)
+  assert.equal((await reconcileRechargeRefunds(s.env)).completed, 0)
+  assert.equal((await read()).refundedCents, 0)
+  s.override(undefined)
+  assert.equal((await reconcileRechargeRefunds(s.env)).completed, 1)
+  assert.equal((await reconcileRechargeRefunds(s.env)).completed, 0)
+  assert.equal((await read()).refundedCents, expectedPrice)
+  assert.equal((await submit()).ok, false)
+  assert.equal(posts(), 0)
   assert.equal(posts(path), 1)
 })

@@ -904,6 +904,78 @@ check('A delayed or failed credit catalog never reports a product delisting',
     await state.getByText('该商品已下架').waitFor()
   })
 
+function creditSnapshot(version, status, held) {
+  const pending = status === 'pending'
+  return {
+    id: 'YMX-' + 'A'.repeat(32), plan: 'codex-credits-150', planName: '150 点', price: 61.25,
+    createdAt: Date.now(), mode: 'live', version, status, refundHold: held,
+    customerEmail: 'buyer@example.test', paymentStatus: pending ? 'unpaid' : 'paid',
+    fulfillment: {
+      financialHold: held, packMismatch: held, canSubmit: false, pollStop: true,
+      message: held ? '正在核对订单商品规格' : null, expiresAt: Date.now() + 480000,
+      paymentQr: pending && !held ? 'https://qr.alipay.com/bax01234567890' : null,
+    },
+  }
+}
+
+check('A delayed credit query and stale list cannot restore a frozen payment QR',
+  { partner: false, route: '/orders', plans: credits }, async (page, _catalog, refreshOrders) => {
+    const issued = creditSnapshot(0, 'pending', false)
+    const held = creditSnapshot(1, 'pending', true)
+    let orders = [issued]
+    await page.route('**/api/orders', route => route.fulfill({ json: { orders } }))
+    const delayed = Promise.withResolvers()
+    await page.route('**/fulfillment', async route => {
+      await delayed.promise
+      await route.fulfill({ json: { order: issued } })
+    })
+    await page.reload()
+    await page.locator('.order-row').click()
+    const qr = page.locator('.live-payment img')
+    await qr.waitFor()
+    const started = page.waitForRequest('**/fulfillment')
+    await page.locator('.flow-refresh-action').click()
+    await started
+    orders = [held]
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    const paused = page.locator('.order-service-paused')
+    await paused.waitFor()
+    // A second row proves that the delayed list was actually rendered.
+    orders = [issued, { ...issued, id: 'YMX-' + 'B'.repeat(32) }]
+    delayed.resolve()
+    await page.locator('.order-row').nth(1).waitFor({ state: 'attached' })
+    assert.ok(await paused.isVisible())
+    assert.equal(await qr.count(), 0)
+    orders = [creditSnapshot(2, 'pending', false)]
+    await refreshOrders()
+    await qr.waitFor()
+  })
+
+check('A completed credit order can refresh a pack mismatch without reopening normal success or refunds',
+  { partner: false, route: '/orders', plans: credits }, async (page, _catalog, refreshOrders) => {
+    let order = creditSnapshot(7, 'success', true)
+    await page.route('**/api/orders', route => route.fulfill({ json: { orders: [order] } }))
+    await page.route('**/fulfillment', route => {
+      assert.equal(route.request().postDataJSON().action, 'query')
+      order = creditSnapshot(8, 'success', false)
+      return route.fulfill({ json: { order } })
+    })
+    await page.reload()
+    await page.locator('.order-row').click()
+    const paused = page.locator('.order-service-paused')
+    await paused.waitFor()
+    const refresh = page.locator('.flow-refresh-action')
+    await refresh.click()
+    await paused.waitFor({ state: 'hidden' })
+    assert.equal(await refresh.count(), 0)
+    order = creditSnapshot(9, 'success', true)
+    order.fulfillment.packMismatch = false
+    order.fulfillment.message = '平台退款金额正在核对'
+    await refreshOrders()
+    await paused.waitFor()
+    assert.equal(await refresh.count(), 0)
+  })
+
 check('Mobile credit checkout reattaches the bottom bar after replacing a stale pack',
   { partner: false, route: '/product/codex-credits#plan-codex-credits-150', plans: credits }, async page => {
     await page.setViewportSize({ width: 390, height: 750 })
