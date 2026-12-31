@@ -37,9 +37,12 @@ export async function supplierProducts(env: Env) {
   return data
 }
 function eligible(product: Product | undefined, price: number, plan: string): product is Product {
-  // Older offers can omit these fields. Only the two new packs require an exact match.
-  if ((plan === 'codex-credits-150' || plan === 'codex-credits-1000')
-    && (product?.product_type !== 'credit' || product.credits_quantity !== CODEX_CREDITS[plan].points)) return false
+  if (plan === 'codex-credits-150' || plan === 'codex-credits-1000') {
+    // The supplier omits both credit fields for this fixed 1000-point SKU.
+    const codeOnly = plan === 'codex-credits-1000' && product?.product_code === CODEX_CREDITS[plan].productCode
+      && product.product_type === undefined && product.credits_quantity === undefined
+    if (!codeOnly && (product?.product_type !== 'credit' || product.credits_quantity !== CODEX_CREDITS[plan].points)) return false
+  }
   // Dynamic quotes require the separate account-preflight checkout workflow.
   // max_sale_price is a historical compatibility field, not a retail ceiling.
   return !!product && product.available === true && product.quote_required !== true && product.currency === 'CNY' && product.max_quantity >= 1 && Array.isArray(product.delivery_modes) && product.delivery_modes.includes('auto_recharge') && amountCents(product.supply_price) > 0 && price >= amountCents(product.supply_price)

@@ -152,3 +152,26 @@ test('listing 1000 checks fresh availability even with a warm partner catalog', 
   assert.equal((await catalog()).status, 200)
   assert.equal(s.calls.length, calls + 2)
 })
+
+test('1000 can list and recharge at 400 when the fixed SKU omits both credit fields', async t => {
+  const s = await fixture(t)
+  s.products[0] = {
+    product_code: 'chatgpt_codex_1000_cdk', supply_price: '312.95', max_sale_price: '9999999.99',
+    currency: 'CNY', max_quantity: 1, available: true, delivery_modes: ['auto_recharge', 'cdk'],
+  }
+  assert.equal((await s.save(40000)).status, 200)
+  assert.equal((await s.save(40000, true, 0)).status, 200)
+  const response = await s.call('/api/orders', { plan, expectedPrice: 40000, email: 'buyer@example.test', key: crypto.randomUUID() }, s.buyer)
+  assert.equal(response.status, 201)
+  const { order: { id } } = await response.json()
+  await s.query(id, s.buyer)
+  const sent = JSON.parse(s.calls.find(c => c.path === '/v1/orders')!.body)
+  assert.equal(sent.product_code, 'chatgpt_codex_1000_cdk')
+  assert.equal(sent.quantity, 1)
+  assert.equal(sent.sale_amount, '400.00')
+  s.setPayment('paid')
+  assert.equal((await (await s.query(id, s.buyer)).json()).order.status, 'session')
+  assert.equal((await s.submit(id, s.buyer)).status, 200)
+  s.setTask('succeeded')
+  assert.equal((await (await s.query(id, s.buyer)).json()).order.status, 'success')
+})
