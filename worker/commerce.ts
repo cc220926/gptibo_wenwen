@@ -401,7 +401,7 @@ async function admin(request: Request, env: Env, url: URL): Promise<Response> {
       if ((plan?.version ?? -1) !== data.version) throw new ApiError('套餐已更新，请刷新后重试。', 409)
       if (data.enabled) {
         if (!supplierCheckoutEnabled(env) || !productMap(env)[id]) throw new ApiError('1000 点充值渠道未配置，请先保存为下架。', 409)
-        const [offer] = await supplierCatalog(env, [{ id, price_cents: price, enabled: 1 }])
+        const [offer] = await supplierCatalog(env, [{ id, price_cents: price, enabled: 1 }], undefined, true)
         if (!offer.enabled) throw new ApiError(offer.saleIssue ?? '1000 点暂不可售。', 409)
       }
       if (!plan) {
@@ -424,13 +424,17 @@ async function admin(request: Request, env: Env, url: URL): Promise<Response> {
     if (!plan) throw new ApiError('套餐不存在。', 404)
     if (plan.version !== data.version) throw new ApiError('套餐已更新，请刷新后重试。', 409)
     const eventId = crypto.randomUUID()
-    // Audit insert and update share a transaction and the same version guard.
+    // Check the cost in the same transaction as both writes, even if it changed during the supplier lookup.
+    const lowering = plan.id === 'codex-credits-1000' && Number(data.priceCents) < plan.price_cents
+    const costGuard = lowering ? ' AND NOT EXISTS(SELECT 1 FROM partner_default_prices WHERE plan=catalog_plans.id AND cost_cents>?)' : ''
+    const guard = lowering ? [plan.id, plan.version, Number(data.priceCents)] : [plan.id, plan.version]
     await db.batch([
-      db.prepare('INSERT INTO admin_audit(id,action,target_id,note,created_at) SELECT ?,?,?,?,? FROM catalog_plans WHERE id=? AND version=?').bind(eventId, 'plan-update', plan.id, `${env.ADMIN_USERNAME}: ${plan.price_cents}→${data.priceCents}; enabled ${plan.enabled}→${Number(data.enabled)}; ${note}`, Date.now(), plan.id, plan.version),
-      db.prepare('UPDATE catalog_plans SET price_cents=?,enabled=?,purchase_note=COALESCE(?,purchase_note),delivery_instructions=COALESCE(?,delivery_instructions),partner_enabled=COALESCE(?,partner_enabled),version=version+1,updated_at=? WHERE id=? AND version=?').bind(Number(data.priceCents), Number(data.enabled), typeof data.purchaseNote === 'string' ? data.purchaseNote.trim() : null, typeof data.deliveryInstructions === 'string' ? data.deliveryInstructions.trim() : null, typeof data.partnerEnabled === 'boolean' ? Number(data.partnerEnabled) : null, Date.now(), plan.id, plan.version),
+      db.prepare('INSERT INTO admin_audit(id,action,target_id,note,created_at) SELECT ?,?,?,?,? FROM catalog_plans WHERE id=? AND version=?' + costGuard).bind(eventId, 'plan-update', plan.id, `${env.ADMIN_USERNAME}: ${plan.price_cents}→${data.priceCents}; enabled ${plan.enabled}→${Number(data.enabled)}; ${note}`, Date.now(), ...guard),
+      db.prepare('UPDATE catalog_plans SET price_cents=?,enabled=?,purchase_note=COALESCE(?,purchase_note),delivery_instructions=COALESCE(?,delivery_instructions),partner_enabled=COALESCE(?,partner_enabled),version=version+1,updated_at=? WHERE id=? AND version=?' + costGuard).bind(Number(data.priceCents), Number(data.enabled), typeof data.purchaseNote === 'string' ? data.purchaseNote.trim() : null, typeof data.deliveryInstructions === 'string' ? data.deliveryInstructions.trim() : null, typeof data.partnerEnabled === 'boolean' ? Number(data.partnerEnabled) : null, Date.now(), ...guard),
       backfillPartnerPrices(env, eventId, plan.id),
     ])
-    if (!await db.prepare('SELECT id FROM admin_audit WHERE id=?').bind(eventId).first()) throw new ApiError('套餐已更新，请刷新后重试。', 409)
+    if (!await db.prepare('SELECT id FROM admin_audit WHERE id=?').bind(eventId).first()) throw new ApiError(
+      lowering ? '请刷新套餐并确认 1000 点统一供货价不高于新售价，必要时先调整统一供货价。' : '套餐已更新，请刷新后重试。', 409)
     return json({ ok: true })
   }
   if (path === '/api/admin/interest' && method === 'GET') {

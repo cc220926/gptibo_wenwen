@@ -57,12 +57,12 @@ function cachedCatalogProducts(env: Env) {
   catalogProducts.set(env, entry)
   return entry.result
 }
-export async function supplierCatalog<T extends { id: string; price_cents: number; enabled: number }>(env: Env, plans: T[], partnerId?: string): Promise<(T & { saleIssue?: string })[]> {
+export async function supplierCatalog<T extends { id: string; price_cents: number; enabled: number }>(env: Env, plans: T[], partnerId?: string, fresh = false): Promise<(T & { saleIssue?: string })[]> {
   const map = productMap(env)
   if (!plans.some(plan => plan.enabled && map[plan.id])) return plans
   const costs = partnerId ? (await env.INTEREST_DB.prepare('SELECT plan,cost_cents FROM partner_prices WHERE partner_id=?').bind(partnerId).all<{ plan: string; cost_cents: number }>()).results : []
   let products: Product[] | null
-  try { products = await cachedCatalogProducts(env) } catch { products = null }
+  try { products = await (fresh ? supplierProducts(env) : cachedCatalogProducts(env)) } catch { products = null }
   return plans.map(plan => {
     if (!map[plan.id] || !plan.enabled) return plan
     let saleIssue: string | undefined

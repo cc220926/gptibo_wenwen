@@ -26,6 +26,7 @@ test('1000 点仅总站可首次定价，未定价不可上架，保存后使用
     if (url.origin !== origin) return route.abort()
     if (req.method() !== 'GET') writes.push(path)
     if (path === endpoint && req.method() === 'POST') {
+      assert.equal(Object.hasOwn(req.postDataJSON(), 'supportsWarranty'), false)
       const { priceCents, enabled, version } = req.postDataJSON()
       changes.push({ priceCents, enabled, version })
       plans[2] = { ...offer(1000), price_cents: priceCents, enabled: Number(enabled), version: version + 1 }
@@ -82,12 +83,17 @@ test('1000 点仅总站可首次定价，未定价不可上架，保存后使用
   assert.deepEqual((await saving).postDataJSON().prices.map(p => p.plan), plans.map(p => p.id))
 
   await admin()
+  await page.getByRole('row').filter({ hasText: '250 点' }).getByRole('button', { name: '编辑' }).click()
+  await page.getByText('支持售后质保', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
   const edit = row.getByRole('button', { name: '编辑' })
   const price = page.locator('#admin-plan-price')
   const toggle = page.getByRole('checkbox', { name: '允许创建新订单' })
   const submit = page.getByRole('button', { name: '保存修改' })
   await edit.click()
   assert.equal(await price.inputValue(), '')
+  assert.doesNotMatch(await page.getByRole('dialog').innerText(), /质保/)
   assert.equal(await toggle.isChecked(), false)
   await page.locator('#admin-plan-note').fill('首次定价')
   for (const value of ['', '0', '-1', '1.234', '100001']) {
@@ -106,6 +112,7 @@ test('1000 点仅总站可首次定价，未定价不可上架，保存后使用
   for (const [version, enabled] of [[0, true], [1, false]]) {
     await edit.click()
     assert.equal(await price.inputValue(), '412.34')
+    assert.doesNotMatch(await page.getByRole('dialog').innerText(), /质保/)
     await toggle.click()
     await page.locator('#admin-plan-note').fill(enabled ? '上架' : '下架')
     await submit.click()

@@ -109,3 +109,46 @@ test('first price, partner prices and audit roll back together on failure', asyn
   s.db.exec('DROP TRIGGER fail_price')
   assert.equal((await s.save(price)).status, 200)
 })
+
+test('1000 cannot undercut the unified cost or block a subsequent 250 cost edit', async t => {
+  const s = await fixture(t)
+  const endpoint = '/api/admin/partners/default-prices'
+  assert.equal((await s.save(42900)).status, 200)
+  const before = s.row()
+  for (const enabled of [false, true]) {
+    const conflict = await s.save(39900, enabled, 0)
+    assert.equal(conflict.status, 409)
+    assert.match((await conflict.json()).error, /统一供货价/)
+    assert.deepEqual(s.row(), before)
+  }
+  assert.equal(s.db.prepare('SELECT count(*) n FROM admin_audit WHERE target_id=?').get(plan)!.n, 1)
+  const adjust = async (id: string, cost: number) => {
+    const { plans, version } = await (await s.call(endpoint, undefined, s.admin)).json()
+    const prices = plans.map((p: { id: string; cost_cents: number; catalog_version: number }) => ({
+      plan: p.id, costCents: p.id === id ? cost : p.cost_cents, catalogVersion: p.catalog_version,
+    }))
+    assert.equal((await s.call(endpoint, { version, prices }, s.admin)).status, 200)
+  }
+  await adjust('codex-credits-250', 8200)
+  await adjust(plan, 39900)
+  assert.equal((await s.save(39900, true, 0)).status, 200)
+  assert.equal(s.db.prepare('SELECT price_cents FROM partner_prices WHERE plan=?').get(plan)!.price_cents, 42900)
+})
+
+test('listing 1000 checks fresh availability even with a warm partner catalog', async t => {
+  const s = await fixture(t)
+  assert.equal((await s.save(price, true)).status, 200)
+  const catalog = () => s.call('/api/catalog?partner=partner-test')
+  assert.equal((await catalog()).status, 200)
+  const calls = s.calls.length
+  assert.equal((await s.save(price, false, 0)).status, 200)
+  assert.equal(s.calls.length, calls)
+  s.products[0] = { ...s.products[0], available: false }
+  assert.equal((await s.save(price, true, 1)).status, 409)
+  assert.equal(s.row()!.enabled, 0)
+  assert.equal(s.calls.length, calls + 1)
+  s.products[0] = { ...s.products[0], available: true }
+  assert.equal((await s.save(price, true, 1)).status, 200)
+  assert.equal((await catalog()).status, 200)
+  assert.equal(s.calls.length, calls + 2)
+})
