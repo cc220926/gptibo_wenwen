@@ -1,5 +1,5 @@
 import { conversionSources, type ConversionEvent, type ConversionKind, type ConversionSource } from '../../shared/conversion.ts'
-import { githubSource } from '../../shared/github-source.ts'
+import { campaignSource } from '../../shared/github-source.ts'
 import { storefrontSalesMode } from '../../shared/storefront-sales.ts'
 
 type ConversionBrowser = {
@@ -60,7 +60,12 @@ export function conversionSource(referrer: string, page: string): ConversionSour
     const previous = referrer ? new URL(referrer) : undefined
     if (previous?.origin === current.origin) return 'unknown'
     const host = previous?.hostname ?? ''
-    if (githubSource(host, current.searchParams)) return 'github'
+    const campaign = campaignSource(host, current.searchParams)
+    if (campaign) return campaign.startsWith('blog-') ? 'blog' : 'github'
+    // Invalid guide tags must not bypass the stricter campaign allowlist via the generic blog alias.
+    if (current.searchParams.get('utm_campaign') === 'codex_guide_zh' && current.searchParams.get('utm_source') === 'blog') {
+      return knownSource(host) ?? (previous ? 'other' : 'unknown')
+    }
     return knownSource(host) ?? knownSource(current.searchParams.get('utm_source') ?? '') ?? (previous ? 'other' : 'unknown')
   } catch {
     return 'unknown'

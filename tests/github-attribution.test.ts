@@ -8,10 +8,11 @@ import { searchSource } from '../worker/search-traffic.ts'
 const shop = 'https://shop.example.invalid'
 const tagged = '?utm_source=github&utm_medium=referral&utm_campaign=codex_guide_zh&utm_content='
 const id = () => crypto.randomUUID()
+const referrer = (host: string) => new URL('https://' + host).origin
 
 test('GitHub entry labels are bounded, no-referrer works and unrelated traffic keeps its own source', () => {
   const source = (query: string, host = '') => {
-    const referer = host ? new URL('https://' + host).origin : ''
+    const referer = host ? referrer(host) : ''
     return searchSource(new Request(shop + '/pricing' + query, { headers: { referer } }))
   }
   assert.equal(source(tagged + 'calculator'), 'github-calculator')
@@ -59,7 +60,7 @@ test('GitHub visits honor opt-outs, skip monitoring and staff and do not recount
     assert.equal(response.headers.get('set-cookie'), null)
   }
   assert.equal(s.metrics.length, 0)
-  const response = await s.document(url, { referer: 'https://github.com/' })
+  const response = await s.document(url, { referer: referrer('github.com') })
   assert.match(response.headers.get('set-cookie')!, /^__Host-ymx_search=[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=1800; Secure$/)
   const other = await s.document('/pricing?utm_source=chatgpt')
   assert.match(other.headers.get('set-cookie')!, /SameSite=Strict/)
@@ -73,7 +74,16 @@ test('GitHub visits honor opt-outs, skip monitoring and staff and do not recount
   assert.ok((await s.document(url, { cookie })).headers.has('set-cookie'))
 })
 
-test('GitHub calculator → history → product → order → paid → partial refund stays linked to both reports', async t => {
+for (const [path, content, funnel, channel = 'github'] of [
+  ['/pricing', 'calculator-price&utm_term=blog-budget', 'unknown'],
+  ['/pricing', 'blog-budget', 'unknown'],
+  ['/pricing', 'blog-budget', 'unknown', 'blog'],
+  ['/price-history', 'calculator', 'unknown'],
+  ['/price-history', 'calculator-history', 'unknown'],
+  ['/pricing', 'readme-shop-price', 'unknown'],
+  ['/product/chatgpt', 'calculator-result-plus', 'github'],
+  ['/product/chatgpt', 'guide-start', 'github'],
+]) test(`${channel} ${content} → ${path} → order → paid → partial refund stays linked to both reports`, async t => {
   const s = await setup(t)
   Object.assign(s.env, {
     RECHARGE_CHECKOUT_ENABLED: 'true', RECHARGE_PARTNER_ID: 'fixture-account', RECHARGE_KEY_ID: 'fixture-key',
@@ -90,7 +100,7 @@ test('GitHub calculator → history → product → order → paid → partial r
     if (url.pathname === '/v1/payment-methods') return Response.json({ data: [{ code: 'alipay' }] })
     throw new Error('Unexpected supplier request')
   })
-  const page = await s.document('/price-history' + tagged + 'calculator&ignored=private-value')
+  const page = await s.document(path + tagged.replace('github', channel) + content + '&ignored=private-value')
   assert.equal(page.status, 200)
   let cookie = page.headers.get('set-cookie')!.split(';')[0]
   const product = await s.document('/product/chatgpt', { cookie })
@@ -100,7 +110,7 @@ test('GitHub calculator → history → product → order → paid → partial r
   const events = [{ id: id(), kind: 'product', ...offer }, { id: id(), kind: 'buy', ...offer, attempt },
     ...['open', 'form', 'verify_skipped', 'submit'].map(kind => ({ id: id(), kind, attempt, round: 1 }))]
   assert.equal((await s.request('/api/visitors', { visitorId: id(), path: '/product/chatgpt' }, cookie)).status, 200)
-  assert.equal((await s.request('/api/conversions', { visit, source: 'unknown', events }, cookie)).status, 204)
+  assert.equal((await s.request('/api/conversions', { visit, source: funnel, events }, cookie)).status, 204)
   const client = await s.request('/api/orders/client', {})
   cookie += '; ' + client.headers.get('set-cookie')!.split(';')[0]
   const orderRequest = {
@@ -113,7 +123,7 @@ test('GitHub calculator → history → product → order → paid → partial r
   const order = (await created.json()).order
   assert.equal((await s.fetch('/api/orders', orderRequest)).status, 200)
   const search = async () => (await (await s.request('/api/admin/search-report?days=7', undefined, s.admin)).json()).rows
-  const base = { source:'github-calculator', visits:1, products:1, orders:1 }
+  const base = { source:(channel === 'github' ? 'github-' : '') + content.replace('&utm_term=', ':'), visits:1, products:1, orders:1 }
   assert.deepEqual(await search(), [{ ...base, paid:0, buyers:0, gross:0, refunds:0 }])
   s.db.prepare("UPDATE orders SET payment_status='paid',status='session' WHERE id=?").run(order.id)
   s.db.prepare(`INSERT INTO order_events(id,order_id,actor,action,to_status,order_version,created_at)
@@ -122,8 +132,79 @@ test('GitHub calculator → history → product → order → paid → partial r
   assert.deepEqual(await search(), [paid])
   s.db.prepare('UPDATE orders SET refunded_cents=2500 WHERE id=?').run(order.id)
   assert.deepEqual(await search(), [{ ...paid, refunds:2500 }])
-  const report = await (await s.request('/api/admin/conversions?period=7&source=github', undefined, s.admin)).json()
+  const report = await (await s.request('/api/admin/conversions?period=7&source=' + channel, undefined, s.admin)).json()
   assert.equal(report.current.paidOrders, 1)
   assert.equal(report.current.paid, 1)
+  s.db.prepare('UPDATE orders SET is_test=1 WHERE id=?').run(order.id)
+  assert.deepEqual(await search(), [{ ...base, orders:0, paid:0, buyers:0, gross:0, refunds:0 }])
   assert.doesNotMatch(JSON.stringify([s.metrics, report, await search()]), /private-value|buyer@example|utm_|ymx_search/)
+})
+
+test('only the approved GitHub guide slots cross the attribution boundary', () => {
+  const classify = (slot: string, referer = '') =>
+    searchSource(new Request(shop + '/pricing' + tagged + slot, { headers: { referer } }))
+  for (const name of [
+    'readme-top-price', 'readme-top-history', 'readme-shop-price', 'readme-shop-history',
+    'calculator-price', 'calculator-history', 'calculator-result-plus', 'calculator-result-pro-5x',
+    'calculator-result-pro-20x', 'calculator-result-pro-25x', 'calculator-result-codex-credits-250',
+    'calculator-result-codex-credits-500', 'guide-compare', 'guide-start', 'guide-limits',
+    'guide-credits', 'guide-upgrade', 'guide-pro', 'guide-balance', 'guide-safety',
+  ]) {
+    assert.equal(classify(name), 'github-' + name)
+    assert.equal(classify(name, referrer('github.com')), 'github-' + name)
+    assert.equal(classify(name, referrer('www.google.com')), 'google')
+    assert.equal(classify(name, shop), undefined)
+  }
+  for (const name of ['calculator-result-12345', 'readme-top-private', 'guide-unknown', 'constructor', '__proto__']) {
+    assert.equal(classify(name), 'github')
+  }
+})
+
+test('changing the link position on the same page starts a separate anonymous attribution', async t => {
+  const s = await setup(t)
+  const top = '/pricing' + tagged + 'readme-top-price'
+  const later = '/pricing' + tagged + 'readme-shop-price'
+  const cookie = (await s.document(top)).headers.get('set-cookie')!.split(';')[0]
+  assert.equal((await s.document(top, { cookie })).headers.has('set-cookie'), false)
+  assert.equal((await s.document(later, { cookie, 'sec-gpc': '1' })).headers.has('set-cookie'), false)
+  assert.equal((await s.document(later, { cookie: s.admin })).headers.has('set-cookie'), false)
+  assert.ok((await s.document(later, { cookie })).headers.has('set-cookie'))
+  const rows = s.db.prepare('SELECT source FROM search_visits ORDER BY source').all()
+  assert.deepEqual(rows.map(x => x.source), ['github-readme-shop-price', 'github-readme-top-price'])
+})
+
+test('blog links and assisted calculator entries are bounded, including no-referrer landings', () => {
+  const classify = (slot: string, from = 'github', referer = '') => {
+    const url = shop + '/pricing' + tagged.replace('github', from) + slot
+    return searchSource(new Request(url, { headers: { referer } }))
+  }
+  for (const from of ['blog', 'github']) {
+    for (const slug of ['path','budget','duration','limits','usage','billing','tutorial']) {
+      const slot = 'blog-' + slug
+      const expected = from === 'blog' ? slot : 'github-' + slot
+      assert.equal(classify(slot, from), expected)
+      assert.equal(classify(slot, from, referrer('blog.gptpay1688.com')), expected)
+      assert.equal(classify(slot, from, referrer('www.google.com')), 'google')
+      assert.equal(classify(slot, from, referrer('blog.gptpay1688.com.fake.invalid')), undefined)
+    }
+  }
+  for (const term of ['readme-top','readme-example','readme-tools','pages-home','offline','guide-compare','blog-usage']) {
+    assert.equal(classify('calculator-result-pro-5x&utm_term=' + term), 'github-calculator-result-pro-5x:' + term)
+    assert.equal(classify('guide-pro&utm_term=' + term), 'github-guide-pro')
+  }
+  for (const term of ['__proto__','constructor','unknown','user@example.com']) {
+    assert.equal(classify('calculator-price&utm_term=' + term), 'github-calculator-price')
+    assert.equal(classify('blog-' + term, 'blog'), undefined)
+  }
+})
+
+test('blog entries deduplicate reloads and respect privacy signals', async t => {
+  const s = await setup(t)
+  const url = '/pricing' + tagged.replace('github','blog') + 'blog-duration'
+  assert.equal((await s.document(url, { dnt: '1' })).headers.has('set-cookie'), false)
+  assert.equal((await s.document(url, { cookie: s.admin })).headers.has('set-cookie'), false)
+  const marker = (await s.document(url)).headers.get('set-cookie')!
+  assert.match(marker, /SameSite=Lax/)
+  assert.equal((await s.document(url, { cookie: marker.split(';')[0] })).headers.has('set-cookie'), false)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM search_visits').get()!.n, 1)
 })

@@ -62,6 +62,7 @@ test('public brand and history pages are discoverable and show only enabled publ
   await save(1,10012); await save(2,10012); await save(3,12000); await save(4,13000,0); await save(2,9988)
   assert.equal(s.db.prepare('SELECT count(*) n FROM public_price_history').get()!.n,2)
   const history = await (await get('/price-history')).text()
+  assert.ok(history.includes('href="/product/chatgpt#plan-plus"'))
   assert.match(history,/¥120[^]*¥100\.12/)
   assert.doesNotMatch(history,/¥130|¥99\.88/)
   assert.match(await (await get('/about')).text(),/AboutPage/)

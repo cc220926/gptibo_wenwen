@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useResource } from '@/lib/use-resource'
 import { Feedback } from '@/components/workspace-loading'
+import { blogDomain, blogEntries, calculatorAssists, calculatorEntries, guideEntries, readmeEntries } from '../../shared/github-source.ts'
 import './search-report.css'
 
 type Row = { source: string; visits: number; products: number; orders: number; paid: number; buyers: number; gross: number; refunds: number }
@@ -15,15 +16,9 @@ const money = (cents: number) => (cents / 100).toLocaleString('zh-CN', { style: 
 const date = (time: number) => new Date(time).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
 const labels: Record<string, string> = {
   google: 'Google', 'bing.com': 'Bing', 'chatgpt.com': 'ChatGPT', 'chat.openai.com': 'ChatGPT 旧域名',
-  'chatgpt-utm': 'ChatGPT 推广参数', 'blog.gptpay1688.com': '教程博客', 'perplexity.ai': 'Perplexity',
+  'chatgpt-utm': 'ChatGPT 推广参数', 'perplexity.ai': 'Perplexity',
   'claude.ai': 'Claude', 'gemini.google.com': 'Gemini', 'copilot.microsoft.com': 'Copilot',
 }
-
-const githubEntries = [
-  { source: 'github-readme', label: 'README' },
-  { source: 'github-calculator', label: '计算器' },
-  { source: 'github', label: '其他' },
-]
 
 function aggregate(rows: Row[], source: string): Row {
   const sum = (key: Exclude<keyof Row, 'source'>) => rows.reduce((n, row) => n + row[key], 0)
@@ -41,37 +36,66 @@ function Metrics({ row }: { row: Row }) {
   </>
 }
 
-function SourceTable({ rows }: { rows: Row[] }) {
-  // The API's bare github source is traffic without a recognized entry, never a subtotal.
-  const entries = githubEntries.map(({ source, label }) => ({
-    label, row: rows.find(row => row.source === source) ?? aggregate([], source),
-  }))
-  const github = aggregate(entries.map(entry => entry.row), 'github-total')
-  const [expanded, setExpanded] = useState(github.visits > 0)
-  const sources = rows.filter(row => !githubEntries.some(entry => entry.source === row.source))
-  sources.push(github)
-  sources.sort((a, b) => b.paid - a.paid || b.visits - a.visits)
+type Entry = { row: Row; label: string; children?: Entry[] }
 
+function group(source: string, label: string, children: Entry[]): Entry {
+  return { label, row: aggregate(children.map(entry => entry.row), source), children }
+}
+
+function sourceGroups(rows: Row[]) {
+  // Consume each API row once. The bare github and legacy buckets are raw
+  // traffic, never subtotals. The page summary still uses only the API rows.
+  const remaining = new Map(rows.map(row => [row.source, row]))
+  function take(source: string, label: string): Entry {
+    const row = remaining.get(source) ?? aggregate([], source)
+    remaining.delete(source)
+    return { row, label }
+  }
+  const slots = (entries: Record<string, string>, prefix = 'github-') =>
+    Object.entries(entries).map(([key, label]) => take(prefix + key, label))
+  const legacy = (source: string, label: string) => remaining.has(source) ? [take(source, label)] : []
+  const calculator = slots(calculatorEntries).map(slot => {
+    const assists = slots(calculatorAssists, slot.row.source + ':').filter(entry => entry.row.visits)
+    if (!assists.length) return slot
+    if (slot.row.visits) assists.unshift({ ...slot, label: '未标记前序入口' })
+    return group(slot.row.source + '-total', slot.label, assists)
+  })
+  const github = group('github-total', 'GitHub 合计', [
+    group('readme-total', 'README', [...slots(readmeEntries), ...legacy('github-readme', '旧版 README')]),
+    group('calculator-total', '计算器', [...calculator, ...legacy('github-calculator', '旧版计算器')]),
+    group('guide-total', '订阅指南', slots(guideEntries)),
+    group('via-blog-total', '经博客', slots(blogEntries)),
+    take('github', '其他'),
+  ])
+  const blog = group('blog-total', '教程博客合计', [...slots(blogEntries, ''), take(blogDomain, '未细分博客')])
+  const sources: Entry[] = Array.from(remaining.values(), row => ({ row, label: labels[row.source] ?? row.source }))
+  sources.push(github, blog)
+  return sources.sort((a, b) => b.row.paid - a.row.paid || b.row.visits - a.row.visits)
+}
+
+function EntryRows({ entry, depth = 0 }: { entry: Entry; depth?: number }) {
+  const { row, label, children } = entry
+  const [expanded, setExpanded] = useState(row.source === 'github-total' && row.visits > 0)
+  return <>
+    <tr className={depth ? 'search-entry' : undefined}>
+      <th scope="row" style={{ paddingLeft: 14 + depth * 14 }}>
+        {children ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <ChevronDown size={15} aria-hidden="true" />{label}
+        </button> : label}
+      </th>
+      <Metrics row={row} />
+    </tr>
+    {expanded && children?.map(child => <EntryRows key={child.row.source} entry={child} depth={depth + 1} />)}
+  </>
+}
+
+function SourceTable({ rows }: { rows: Row[] }) {
   return <div className="admin-table-scroll" role="region" aria-label="按来源查看访问与成交" tabIndex={0}>
     <table className="admin-table">
       <thead><tr>{['来源', '访问', '浏览商品', '下单', '支付', '收款', '退款', '净收款', '支付转化率'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-      {sources.map(row => row === github
-        ? <tbody key={row.source} className="search-github">
-            <tr>
-              <th scope="row">
-                <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                  <ChevronDown size={15} aria-hidden="true" />GitHub 合计
-                </button>
-              </th>
-              <Metrics row={row} />
-            </tr>
-            {expanded && entries.map(entry => <tr key={entry.row.source} className="search-entry">
-              <th scope="row">{entry.label}</th><Metrics row={entry.row} />
-            </tr>)}
-          </tbody>
-        : <tbody key={row.source}>
-            <tr><th scope="row">{labels[row.source] ?? row.source}</th><Metrics row={row} /></tr>
-          </tbody>)}
+      {sourceGroups(rows).map(entry => <tbody key={entry.row.source}>
+        <EntryRows entry={entry} />
+      </tbody>)}
     </table>
   </div>
 }
@@ -99,7 +123,7 @@ export function SearchReport({ days, revision }: { days: number; revision: numbe
         {data.pages.map(p => <div className="search-page" key={p.landing}><code>{p.landing}</code>
           <meter aria-label={p.landing} value={p.visits} max={data.pages[0].visits} /><strong>{p.visits}</strong></div>)}
       </>}
-      <p>GitHub 合计已包含三个入口。「其他」表示能识别为 GitHub，但无法区分 README 和计算器的访问。</p>
+      <p>展开来源可查各入口的成交。经 GitHub 到博客再进店的访问只计入 GitHub。计算器可继续展开查看有标记的前序入口。旧版链接沿用原分类。</p>
       <p>识别到新来源时开始一次访问，30 分钟内创建的直营实单归入该访问。支付转化率按有付款的访问占比计算，退款从净收款扣除。来源可能缺失或被伪造，访问量不代表 AI 引用次数。</p>
       <h3>IndexNow 自动推送</h3>
       {!data.feeds.length && <p>等待首次扫描。</p>}

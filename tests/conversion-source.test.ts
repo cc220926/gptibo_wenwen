@@ -71,7 +71,7 @@ test('main store merges GitHub landings on standalone documents without changing
   const source = conversionSource(origin + '/pricing', origin + '/product/chatgpt')
   assert.equal(source, 'unknown')
   for (const landing of ['/pricing', '/price-history', '/about', '/help/', '/help/codex-reset']) {
-    for (const search of ['github', 'github-readme', 'github-calculator']) {
+    for (const search of ['github', 'github-readme', 'github-calculator', 'github-calculator-price', 'github-readme-top-history', 'github-guide-credits', 'github-blog-budget', 'github-calculator-result-plus:guide-start']) {
       const visit = await track(seed(search, now, landing), { source, now })
       assert.equal(sourceOf(visit), 'github', landing + ' ' + search)
       await track('', { visit, source: 'other', now })
@@ -105,7 +105,7 @@ test('only recognized, recent, same-store search sources can fill a missing firs
   const { db, agent, sourceOf, seed, track } = await setup(t)
   const now = Date.now()
   for (const [search, expected] of [
-    ['baidu.com', 'baidu'], ['blog.gptpay1688.com', 'blog'], ['chatgpt.com', 'chatgpt'],
+    ['baidu.com', 'baidu'], ['blog.gptpay1688.com', 'blog'], ['blog-duration', 'blog'], ['chatgpt.com', 'chatgpt'],
     ['chat.openai.com', 'chatgpt'], ['chatgpt-utm', 'chatgpt'], ['perplexity.ai', 'other_ai'],
     ['duckduckgo.com', 'other'], ['unrecognized', 'unknown'],
   ]) assert.equal(sourceOf(await track(seed(search, now), { now })), expected)

@@ -145,7 +145,11 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
       <p>${escape(product.description)}</p>${smsLink(product)}
     </section>`
     const tier = offers.some(offer => officialTier(offer.id))
-    const rows = offers.map(offer => `<tr><td>${escape(offer.name)}</td>${tier ? `<td>${escape(officialTier(offer.id) ?? '—')}</td>` : ''}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td></tr>`).join('')
+    const linkPlan = product.path === '/product/chatgpt' || product.path === '/product/codex-credits'
+    const rows = offers.map(offer => {
+      const name = linkPlan ? `<a href="${escape(product.path)}#plan-${escape(offer.id)}">${escape(offer.name)} ↗</a>` : escape(offer.name)
+      return `<tr><td>${name}</td>${tier ? `<td>${escape(officialTier(offer.id) ?? '—')}</td>` : ''}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td></tr>`
+    }).join('')
     return `<section class="pricing-product" aria-labelledby="pricing-${escape(product.id)}">
       <h2 id="pricing-${escape(product.id)}">${escape(product.name)}<a href="${escape(product.path)}">查看详情与购买 ›</a></h2>
       <p>${escape(product.description)}</p>

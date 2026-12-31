@@ -148,7 +148,9 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   })
   const scopedPlans = partnerProduct ? plans.filter(p => p.listed) : plans
   const productHidden = store.hiddenProductIds.includes(product.id) || !scopedPlans.length
-  const preferAvailable = product.id === 'chatgpt' || partnerProduct
+  // Respect explicit credit-pack links without changing the default for unlinked visits.
+  const creditLink = product.id === 'codex-credits' && planFragment.startsWith('#plan-')
+  const preferAvailable = product.id === 'chatgpt' || partnerProduct || creditLink
   const plan = resolvePurchasePlan(plans, selected, product.defaultPlan, preferAvailable, planFragment)
   const unknownLink = planFragment.startsWith('#plan-') && !plans.some(p => '#plan-' + p.id === planFragment)
   const unavailablePlan = isDetail && preferAvailable && store.catalogReady && !productHidden && (!plan.listed || unknownLink)

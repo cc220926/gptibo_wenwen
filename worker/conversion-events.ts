@@ -1,3 +1,4 @@
+import { blogDomain, blogEntries, calculatorAssists, calculatorEntries, guideEntries, readmeEntries } from '../shared/github-source.ts'
 import { conversionKinds, conversionSources, type ConversionEvent } from '../shared/conversion.ts'
 import { ApiError, body, hash, readCookie, type Env } from './platform.ts'
 import { archiveDailyConversions } from './conversion-report.ts'
@@ -38,6 +39,15 @@ function device(request: Request) {
   return request.headers.get('sec-ch-ua-mobile') === '?1' || /mobile|iphone|ipod/i.test(ua) ? 'mobile' : 'desktop'
 }
 
+// Only a known label persisted by the landing handler may supply a missing
+// first-touch category. Bind the lists only for requests that need that lookup.
+const blogSources = JSON.stringify([blogDomain, ...Object.keys(blogEntries)])
+const githubSources = JSON.stringify(['github', 'github-readme', 'github-calculator',
+  ...Object.keys({ ...readmeEntries, ...guideEntries, ...blogEntries }).map(key => 'github-' + key),
+  ...Object.keys(calculatorEntries).flatMap(key => ['github-' + key,
+    ...Object.keys(calculatorAssists).map(term => 'github-' + key + ':' + term)]),
+])
+
 export async function recordConversions(request: Request, env: Env, now = Date.now()) {
   if (request.method !== 'POST') throw new ApiError('请使用 POST 提交。',405)
   const empty = () => new Response(null,{status:204,headers:{'Cache-Control':'no-store'}})
@@ -64,8 +74,8 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
         WHEN source='bing.com' THEN 'bing'
         WHEN source='google' THEN 'google'
         WHEN source='baidu.com' THEN 'baidu'
-        WHEN source='blog.gptpay1688.com' THEN 'blog'
-        WHEN source IN ('github','github-readme','github-calculator') THEN 'github'
+        WHEN source IN (SELECT value FROM json_each(?)) THEN 'blog'
+        WHEN source IN (SELECT value FROM json_each(?)) THEN 'github'
         WHEN source IN ('chatgpt.com','chat.openai.com','chatgpt-utm') THEN 'chatgpt'
         WHEN source IN ('perplexity.ai','claude.ai','gemini.google.com','copilot.microsoft.com',
           'deepseek.com','doubao.com','kimi.com') THEN 'other_ai'
@@ -77,7 +87,8 @@ export async function recordConversions(request: Request, env: Env, now = Date.n
       SELECT 1 FROM visitor_days WHERE shop_id=? AND day>=date(?,'-28 days') AND day<? AND visitor_hash=?
     ) THEN 'returning' ELSE 'new' END
     WHERE NOT EXISTS (SELECT 1 FROM conversion_visits WHERE shop=? AND visit=?)`)
-    .bind(shop,visit,now,device(request),searchId ? null : String(source),searchId ?? null,
+    .bind(shop,visit,now,device(request),searchId ? null : String(source),
+      searchId ? blogSources : '[]',searchId ? githubSources : '[]',searchId ?? null,
       now - searchLifetimeSeconds * 1000,now,browser,shop,day,day,browser,shop,visit)
   // Use only known catalogue identifiers and integer amounts. JSON expansion
   // keeps a full batch below the D1 parameter limit.

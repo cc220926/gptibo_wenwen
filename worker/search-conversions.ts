@@ -1,3 +1,4 @@
+import { isGuideReferral } from '../shared/github-source.ts'
 import { cookie, randomToken, readCookie, type Env } from './platform.ts'
 
 type Context = { waitUntil(p: Promise<unknown>): void }
@@ -9,8 +10,8 @@ export async function attributeLanding(request: Request, response: Response, sou
   const now = Date.now()
   const previous = readCookie(request, 'search')
   // Reloading a tagged public URL should not restart the attribution window.
-  // Only a returning GitHub landing can incur a lookup. A different entry starts a new visit.
-  if (previous && source.startsWith('github')) {
+  // Only a returning guide landing can incur a lookup. A different entry starts a new visit.
+  if (previous && isGuideReferral(source)) {
     const existing = await env.INTEREST_DB.prepare(
       'SELECT 1 FROM search_visits WHERE id=? AND source=? AND landing=? AND started>? AND started<=?'
     ).bind(previous, source, path, now - searchLifetimeSeconds * 1000, now).first()
@@ -23,7 +24,7 @@ export async function attributeLanding(request: Request, response: Response, sou
   // Chrome can repeat the original cross-site navigation on reload. Let only
   // this anonymous, non-authorizing marker accompany those top-level GETs.
   const marker = cookie(request, 'search', id, searchLifetimeSeconds)
-  response.headers.append('Set-Cookie', source.startsWith('github') ? marker.replace('SameSite=Strict', 'SameSite=Lax') : marker)
+  response.headers.append('Set-Cookie', isGuideReferral(source) ? marker.replace('SameSite=Strict', 'SameSite=Lax') : marker)
 }
 
 export async function markProduct(request: Request, env: Env) {

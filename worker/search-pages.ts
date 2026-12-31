@@ -58,7 +58,7 @@ async function historyTables(products: PublicProduct[], db: Database) {
     for (const plan of plans) {
       const rows = result.results.filter(r => r.plan === plan.id)
       if (!rows.length) continue
-      sections.push(`<section class="pricing-product"><h2>${esc(plan.product.name)} · ${esc(plan.name)}<a href="${esc(plan.product.path)}">查看商品 ›</a></h2>
+      sections.push(`<section class="pricing-product"><h2>${esc(plan.product.name)} · ${esc(plan.name)}<a href="${esc(plan.product.path)}#plan-${esc(plan.id)}">查看该规格 ›</a></h2>
         <div class="pricing-table-wrap"><table class="pricing-table"><thead><tr><th scope="col">记录时间（北京时间）</th><th scope="col">标价</th></tr></thead><tbody>
         ${rows.map(row => `<tr><td>${date.format(row.observed)}</td><td class="pricing-price">¥${publicPrice(row.cents)}</td></tr>`).join('')}
         </tbody></table></div></section>`)

@@ -627,6 +627,7 @@ test('product offers are withheld from structured data while checkout is closed'
 test('pricing page is a standalone server-rendered price list from the live catalog', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   s.db.prepare("UPDATE catalog_plans SET price_cents=12345 WHERE id='plus'").run()
+  s.db.prepare("UPDATE catalog_plans SET enabled=1 WHERE product_id IN ('chatgpt','codex-credits')").run()
   const response = await s.get('/pricing')
   assert.equal(response.status, 200)
   assert.match(response.headers.get('X-Robots-Tag')!, /^index/)
@@ -635,7 +636,11 @@ test('pricing page is a standalone server-rendered price list from the live cata
   assert.match(html, /人民币标价来自本站商品目录.*最终金额和可用支付方式以结算页为准/)
   assert.match(html, /<link rel="canonical" href="https:\/\/shop\.example\.invalid\/pricing">/)
   assert.match(html, /<link rel="stylesheet" href="\/pricing-v1\.css">/)
-  assert.match(html, /<td>Plus<\/td><td>官方 Plus（\$20\/月）<\/td><td class="pricing-price">¥123\.45<\/td>/)
+  for (const id of ['plus', 'pro-5x', 'pro-20x', 'pro-25x', 'codex-credits-250', 'codex-credits-500']) {
+    const path = id.startsWith('codex-') ? 'codex-credits' : 'chatgpt'
+    assert.ok(html.includes(`href="/product/${path}#plan-${id}"`), id)
+  }
+  assert.match(html, /<td><a href="\/product\/chatgpt#plan-plus">Plus ↗<\/a><\/td><td>官方 Plus（\$20\/月）<\/td><td class="pricing-price">¥123\.45<\/td>/)
   assert.match(html, /官方 Pro 200/)
   assert.match(html, /href="\/product\/chatgpt">查看详情与购买/)
   const jumpLinks = [...html.matchAll(/href="#(pricing-[a-z0-9_-]+)"/g)].map(([, id]) => id)

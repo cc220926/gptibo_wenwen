@@ -73,6 +73,28 @@ function check(name, { locale = 'zh-CN', partner = true, plans = tiers, announce
   })
 }
 
+for (const { id, product_id } of [...tiers, ...credits]) {
+  const route = `/product/${product_id}?utm_source=github&utm_content=calculator-result-${id}#plan-${id}`
+  check('Calculator links select the requested platform plan ' + id,
+    { partner: false, route, plans: [...tiers, ...credits] }, async page => {
+      const selected = product_id === 'chatgpt' ? `#opts input:checked[value="${id}"]` : `.plan-option.is-selected #plan-${id}`
+      await page.locator(selected).waitFor({ state: 'attached' })
+      assert.equal(await page.locator('[role=dialog]:visible').count(), 0)
+      if (id === 'codex-credits-500') {
+        await page.locator('.plan-option').filter({ has: page.locator('#plan-codex-credits-250') }).click()
+        assert.equal(new URL(page.url()).hash, '#plan-codex-credits-250')
+        await page.reload()
+        await page.locator('.plan-option.is-selected #plan-codex-credits-250').waitFor()
+      }
+    })
+}
+
+check('A removed platform credit link never falls back to the other pack',
+  { partner: false, plans: [credits[0]], route: '/product/codex-credits#plan-codex-credits-500' }, async page => {
+    await page.locator('.unavailable-plan').waitFor()
+    assert.equal(await page.locator('.summary-cta:visible, .mobile-purchase-bar:visible').count(), 0)
+  })
+
 for (const scenario of [
   {
     route: '/product/chatgpt#plan-plus', plans: tiers, selected: '#opts input:checked[value="plus"]',

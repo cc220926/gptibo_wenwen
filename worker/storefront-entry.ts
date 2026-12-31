@@ -1,3 +1,4 @@
+import { isGuideReferral } from '../shared/github-source.ts'
 import { skipStorefrontMetrics } from './conversion-events.ts'
 import { searchSource, trackSearch, type SearchMetrics } from './search-traffic.ts'
 import commerceWorker from './index.ts'
@@ -47,9 +48,9 @@ export function withPublicStorefront(worker: typeof commerceWorker) {
               !publicResponse.headers.get('X-Robots-Tag')?.includes('noindex') && /^\/(?:pricing|about|price-history|product\/[a-z0-9_-]+|help\/[a-z0-9-]*)?$/.test(path)) {
             try {
               const source = searchSource(request)
-              const skipGitHub = source?.startsWith('github') &&
+              const skipReferral = source && isGuideReferral(source) &&
                 (request.headers.get('sec-fetch-dest') !== 'document' || skipStorefrontMetrics(request, env))
-              if (source && !skipGitHub) {
+              if (source && !skipReferral) {
                 trackSearch(request, env.SEARCH_METRICS, 'shop', source)
                 await attributeLanding(request, publicResponse, source, env, context)
               }
