@@ -122,20 +122,8 @@ export const indexNowKey = (value?: string) => value && /^[A-Za-z0-9-]{8,128}$/.
 // Compare like-for-like quantities using enabled offers in this catalog snapshot.
 function priceComparison(product: PublicProduct, offers: PublicProduct['offers']) {
   if (product.path === '/product/codex-credits') {
-    const prices = new Map(offers.map(offer => [creditPackPoints(offer.id), offer.price_cents]))
-    const comparisons: string[] = []
-    for (const [points, cents] of prices) {
-      const large = prices.get(2 * points)
-      if (!points || large === undefined) continue
-      const total = 2 * cents
-      const difference = large - total
-      const comparison = difference === 0 ? `与两份 ${points} 点同价`
-        : `比两份 ${points} 点${difference > 0 ? '贵' : '便宜'} ¥${publicPrice(Math.abs(difference))}`
-      comparisons.push(`两份 ${points} 点合计 ¥${publicPrice(total)}。一份 ${2 * points} 点${comparison}。`)
-    }
     return `<h3>Codex 点数包怎么比价？</h3>
-      <p>每 100 点的价格按整包标价折算，四舍五入到分。先估算还缺多少点，再比较能补足缺口的总价。</p>
-      ${comparisons.map(text => `<p>${text}</p>`).join('')}
+      <p>先按预计用量选择合适的规格，再看整包总价。每 100 点的成本按整包标价折算，四舍五入到分，不是单独售价。可购买的规格和数量以商品页为准。</p>
       <p><a href="/help/codex-credits">怎样根据最近的用量估算点数</a> · <a href="/help/codex-top-up-or-upgrade">补点还是升级订阅</a></p>`
   }
   if (product.path !== '/product/chatgpt') return ''

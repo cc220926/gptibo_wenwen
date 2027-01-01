@@ -762,7 +762,7 @@ test('revised buying guides preserve canonical URLs and report their own review 
   const s = await fixture(); t.after(() => s.db.close())
   const guides = [
     { slug: 'plus-vs-pro', product: 'chatgpt', detail: 'Pro 200（本站 Pro 10×）', updated: '2027-01-01' },
-    { slug: 'codex-credits', product: 'codex-credits', detail: '250、500 和 1000 点对比', updated: '2027-01-01' },
+    { slug: 'codex-credits', product: 'codex-credits', detail: '按重置前的点数缺口选规格', updated: '2027-01-01' },
   ]
   const sitemap = await (await s.get('/sitemap.xml')).text()
   for (const { slug, product, detail, updated } of guides) {
@@ -805,7 +805,7 @@ test('buying and billing checklists render as accessible tables and keep the cur
   const partner = await s.agent('Guides')
   s.db.prepare("UPDATE partners SET slug='ABC123' WHERE id=?").run(partner.id)
   const checklists = [
-    ['codex-credits', 'codex-reset', '501 至 1000 点'],
+    ['codex-credits', 'codex-reset', '缺口超过当前最大规格'],
     ['codex-top-up-or-upgrade', 'codex-credits', '周额度恢复日期'],
     ['plus-rmb-price', 'duplicate-subscription', '银行最终入账'],
     ['plus-to-pro', 'renewal-before-expiry', '旧套餐抵扣'],
@@ -1002,7 +1002,13 @@ test('Codex titles, share metadata and unit prices follow the available packs', 
     assert.ok(row?.split('</tr>')[0].includes('¥' + unit + '</td>'), String(points))
   }
   assert.doesNotMatch(pricing, /#plan-codex-credits-150|¥40[.]08/)
-  assert.match(pricing, /两份 500 点合计 ¥398。一份 1000 点比两份 500 点贵 ¥2/)
+  assert.doesNotMatch(pricing, /两份 (250|500) 点|比两份|拆单/)
+  assert.match(pricing, /每 100 点.*不是单独售价/)
+  const guide = await read('/help/codex-credits')
+  assert.match(guide, /<title>Codex 点数包怎么选？按用量估算需要补多少点/)
+  assert.doesNotMatch(guide, /两份 (250|500) 点|四份 250 点|500 点加 250 点/)
+  assert.match(guide, /缺口就是 700 点/)
+  assert.match(guide, /当前在售/)
   assert.match(pricing, /href="\/help\/codex-top-up-or-upgrade"/)
 
   s.db.exec("UPDATE catalog_plans SET enabled=(id='codex-credits-150') WHERE product_id='codex-credits'")
@@ -1011,6 +1017,9 @@ test('Codex titles, share metadata and unit prices follow the available packs', 
   assert.match(await read('/product/codex-credits'), /<title>Codex 点数充值价格 · 150 点 · /)
   const changed = await read('/pricing')
   assert.match(changed, /¥40[.]08<\/td>/)
+  const changedGuide = await read('/help/codex-credits')
+  assert.doesNotMatch(changedGuide.match(/<title>.*?<\/title>|<h1[^>]*>.*?<\/h1>|<meta property="og:title"[^>]+>/g)!.join(' '), /250|500|1000/)
+  assert.ok(changedGuide.includes('按用量估算需要补多少点'))
   assert.doesNotMatch(changed, /两份 500 点|两份 250 点|#plan-codex-credits-1000/)
   assert.match(changed, /href="\/help\/codex-credits"/)
 })
@@ -1022,7 +1031,8 @@ test('prices and comparisons use current enabled offers, including fractional pr
     WHEN 'plus' THEN 12345 WHEN 'pro-20x' THEN 120000 END
     WHERE id IN ('codex-credits-250','codex-credits-500','plus','pro-20x')`)
   const pricing = await (await s.get('/pricing')).text()
-  assert.match(pricing, /两份 250 点合计 ¥198。一份 500 点比两份 250 点便宜 ¥0\.50/)
+  assert.match(pricing, /#plan-codex-credits-500[^<]*<\/a><\/td><td class="pricing-price">¥197\.50<\/td><td class="pricing-price">¥39\.50<\/td>/)
+  assert.doesNotMatch(pricing, /比两份|合计 ¥198/)
   assert.match(pricing, /比 Plus 多 ¥1076\.55/)
   assert.match(await (await s.get('/product/chatgpt')).text(), /<li>Plus · ¥123\.45<\/li>/)
 })
