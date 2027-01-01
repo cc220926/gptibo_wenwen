@@ -33,6 +33,14 @@ PUBLIC_HOSTS = {
 BINARY_ASSETS = {'public/email-logo.png', 'public/email-shop.png', 'src/assets/hero.png'}
 # Reviewed artwork bytes; changed files must be reviewed again.
 REVIEWED_BINARY_ASSETS = {
+    'public/images/guides/codex-capacity.webp': '7094a8659bfd83c11b00d59c04563f6b926680079483866cf59839600eec7b30',
+    'public/images/guides/codex-checklist-copy.png': '08fd82f0b3024210d71ab504102b0098936287b57d232cb8f9f87e08a9444aa3',
+    'public/images/guides/codex-checklist.png': '9892c1a9e3e662a2e1608c49c79387c54389e9ce896f199f99ba1fdf52f25db2',
+    'public/images/guides/codex-login.png': '476cac0916f8fee83179a99ae3ed6b531db793d03367ea464b22763ed07bc30b',
+    'public/images/guides/codex-phone.webp': '09dd0c9f3354f3899f5818c46a53f8d72f5032f52def1ac0ec6afee874ccac58',
+    'public/images/guides/codex-reconnect.webp': '57d445eff74def04c917398cd0ae807ade6d3d02da3b0a6a5bd4af6bb03e367a',
+    'public/images/guides/codex-shipping.png': 'ed95378e2c551bbe5b961532b2770d37ccd4d0fe28c1d36d3f93db11aee1c8ec',
+    'public/images/guides/codex-version.png': '0de2d8dd8d1fdb5b4c596e1162228efd1e22c9cdf61b9331bcf6e49f4e779956',
     'public/images/guides/billing.webp': 'bb8046c4b90b05a4eb9c252695fe5dd3fb96872e5b90d550ff6ea0b060ada60e',
     'public/images/guides/bind.webp': '32dd902836465d3d868b7765b4d98ae3b9bdad2ea3cc3b954ed4960a1111f2f4',
     'public/images/guides/menu.webp': '3952d364facb11879eaf3dd4eb90659db72437cde17de6b63e3703ee8cead356',
@@ -161,6 +169,40 @@ def scan(root, files):
                     and text == f"export const appleIdPurchaseUrl = 'https://{parsed_url.netloc}/products/apple%20id'"
                 )
                 # Allow only the exact official documentation URLs cited in help articles.
+                codex_reference = name == 'shared/codex-guides.ts' and parsed_url.scheme == 'https' and re.split(r"['\\]", text[match.start() + len('https://'):], maxsplit=1)[0] in {
+                    'code.claude.com/docs/en/overview',
+                    'developers.openai.com/api/docs/guides/error-codes',
+                    'developers.openai.com/learn/docs-mcp',
+                    'developers.openai.com/mcp',
+                    'help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan',
+                    'help.openai.com/en/articles/8983040-what-does-phone-verification-look-like',
+                    'learn.chatgpt.com/docs/agent-approvals-security',
+                    'learn.chatgpt.com/docs/agent-configuration/agents-md',
+                    'learn.chatgpt.com/docs/agent-configuration/subagents',
+                    'learn.chatgpt.com/docs/auth',
+                    'learn.chatgpt.com/docs/automations',
+                    'learn.chatgpt.com/docs/build-skills',
+                    'learn.chatgpt.com/docs/cli',
+                    'learn.chatgpt.com/docs/code-review',
+                    'learn.chatgpt.com/docs/config-file/config-basic',
+                    'learn.chatgpt.com/docs/developer-commands?surface=cli',
+                    'learn.chatgpt.com/docs/developer-commands?surface=ide',
+                    'learn.chatgpt.com/docs/developer-settings?surface=ide',
+                    'learn.chatgpt.com/docs/environments/git-worktrees',
+                    'learn.chatgpt.com/docs/extend/mcp',
+                    'learn.chatgpt.com/docs/ide',
+                    'learn.chatgpt.com/docs/long-running-work',
+                    'learn.chatgpt.com/docs/non-interactive-mode',
+                    'learn.chatgpt.com/docs/permission-modes',
+                    'learn.chatgpt.com/docs/pricing',
+                    'learn.chatgpt.com/docs/prompting',
+                    'learn.chatgpt.com/docs/quickstart',
+                    'learn.chatgpt.com/docs/reference/troubleshooting',
+                    'learn.chatgpt.com/docs/remote-connections',
+                    'learn.chatgpt.com/docs/windows/windows-app',
+                    'learn.chatgpt.com/guides/best-practices',
+                    'status.openai.com/',
+                }
                 help_reference = (
                     name in {'shared/public-help.ts', 'shared/chatgpt-guides.ts'} and parsed_url.scheme == 'https'
                     and not parsed_url.query and not parsed_url.fragment
@@ -196,7 +238,7 @@ def scan(root, files):
                         ('support.apple.com', '/zh-cn/118428'),
                     }
                 )
-                if not (allowed_host(host) or documented_storefront or codex_redemption or sms_storefront or apple_storefront or help_reference):
+                if not (allowed_host(host) or documented_storefront or codex_redemption or sms_storefront or apple_storefront or codex_reference or help_reference):
                     findings.append((name, line, 'unexpected external host'))
     return sorted(set(findings))
 

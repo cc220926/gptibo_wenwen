@@ -25,3 +25,21 @@ html:has(.guide-viewer[open]) { overflow:hidden; }
   .guide-viewer button { font-size:.8125rem; }
 }
 @media print { .guide-shot span, .guide-viewer { display:none; } }
+
+.guide-steps[data-flow] ol { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:26px; }
+.guide-steps[data-flow] li { position:relative; border-radius:9px; padding:12px; background:var(--help-surface); }
+.guide-steps[data-flow] li:not(:last-child)::after { content:"→"; position:absolute; right:-20px; color:var(--help-muted); }
+.guide-example { margin:0 0 28px; background:#102723; border-radius:14px; overflow:hidden; color:#edfffa; }
+.guide-example figcaption { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; padding:12px 16px; color:#c4ede2; font:600 .875rem/1.6 system-ui; border-bottom:1px solid #31514b; }
+.guide-example [role=status] { margin-left:auto; }
+.guide-example button { cursor:pointer; border:1px solid #618a80; background:#21433b; color:white; padding:5px 12px; font:inherit; border-radius:8px; }
+.guide-example button:hover { background:#345d54; }
+.guide-example pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; padding:16px 18px 20px; font: .91rem/1.85 ui-monospace,monospace; }
+.guide-example code { font:inherit; }
+.guide-index summary { cursor:pointer; padding:10px 0; font-weight:600; }
+@media(max-width:720px) {
+  .guide-steps[data-flow] ol { grid-template-columns:1fr; gap:18px; }
+  .guide-steps[data-flow] li { padding:7px 10px; }
+  .guide-steps[data-flow] li:not(:last-child)::after { right:auto; left:16px; bottom:-18px; content:"↓"; line-height:18px; }
+  .guide-example figcaption strong { flex-basis:100%; overflow-wrap:anywhere; }
+}

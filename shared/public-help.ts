@@ -1,3 +1,4 @@
+import { codexGuides } from './codex-guides.ts'
 import { chatgptGuides } from './chatgpt-guides.ts'
 
 export const publicHelpCategories = [
@@ -9,12 +10,17 @@ export const publicHelpCategories = [
   { id: 'billing', title: '官方订阅与扣款' },
   { id: 'login', title: '登录与两步验证' },
   { id: 'usage', title: 'ChatGPT 使用技巧与报错' },
+  { id: 'codex-start', title: 'Codex 安装与入门' },
+  { id: 'codex-work', title: 'Codex 日常开发' },
+  { id: 'codex-setup', title: 'Codex 配置与协作' },
+  { id: 'codex-fix', title: 'Codex 登录与排错' },
 ] as const
 
 type PublicHelpCategory = typeof publicHelpCategories[number]['id']
 export type HelpParagraph = string | (string | { code: string })[]
-export type HelpScreenshot = { image: string; width: number; height: number; alt: string; caption: string }
+export type HelpScreenshot = { image: string; format?: 'png'; width: number; height: number; alt: string; caption: string }
 export type PublicArticle = {
+  example?: { title: string; code: string }
   steps?: { title: string; items: string[] }
   slug: string
   category: PublicHelpCategory
@@ -419,4 +425,5 @@ export const publicArticles: readonly PublicArticle[] = [
     ],
   },
   ...chatgptGuides,
+  ...codexGuides,
 ]

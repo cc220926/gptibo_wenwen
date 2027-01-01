@@ -20,6 +20,8 @@ export type SeoEnv = Env & {
 }
 function structuredDataForHelpArticle(origin: string, brand: string, article: PublicArticle): StructuredData {
   const url = origin + '/help/' + article.slug
+  const images = article.sections.flatMap(section => section.paragraphs.filter(isScreenshot).map(shot =>
+    origin + '/images/guides/' + shot.image + '.' + (shot.format ?? 'webp')))
   const category = publicHelpCategories.find(group => group.id === article.category)!
   return {
     jsonLd: ld(
@@ -30,6 +32,11 @@ function structuredDataForHelpArticle(origin: string, brand: string, article: Pu
         { '@type': 'ListItem', position: 2, name: category.title, item: origin + '/help/#help-' + category.id },
         { '@type': 'ListItem', position: 3, name: article.title, item: url },
       ] },
+      ...(article.example ? [{
+        '@type': 'TechArticle', url, headline: article.title, description: article.answer, inLanguage: 'zh-CN',
+        dateModified: article.updated, articleSection: category.title, publisher: { '@id': origin + '/#organization' },
+        image: images.length ? images : undefined,
+      }] : []),
     ),
     ogTags: og('article', url, brand ? article.title + ' · ' + brand : article.title, article.answer, brand),
   }
@@ -418,7 +425,7 @@ function paragraphText(paragraph: HelpParagraph) {
 }
 function helpParagraph(paragraph: HelpParagraph | HelpScreenshot) {
   if (isScreenshot(paragraph)) {
-    const path = '/images/guides/' + escape(paragraph.image) + '.webp'
+    const path = '/images/guides/' + escape(paragraph.image) + '.' + (paragraph.format ?? 'webp')
     return `<figure class="guide-shot">
       <a href="${path}" aria-label="放大查看${escape(paragraph.alt)}">
         <img src="${path}" alt="${escape(paragraph.alt)}" width="${paragraph.width}" height="${paragraph.height}" loading="lazy" decoding="async">
@@ -443,6 +450,14 @@ const priceGuideLinks: Record<string, string> = {
   'codex-credits': '查看不同规格的 Codex 点数价格',
   'codex-top-up-or-upgrade': '对照点数包价格和订阅差价',
 }
+function codexIndex(base: string) {
+  const groups = publicHelpCategories.filter(group => group.id.startsWith('codex-'))
+  return `<section class="guide-index"><h2>Codex 图文教程目录</h2>${groups.map(group => {
+    const articles = publicArticles.filter(item => item.category === group.id && item.slug !== 'codex-start')
+    return `<details><summary>${escape(group.title)} · ${articles.length} 篇</summary><ul>${articles.map(item =>
+      `<li><a href="${base}/help/${item.slug}">${escape(item.title)}</a></li>`).join('')}</ul></details>`
+  }).join('')}</section>`
+}
 function helpArticle(article: PublicArticle, base: string, productHref?: string, guide?: BlogGuide) {
   const priceLink = !base && priceGuideLinks[article.slug]
   const category = publicHelpCategories.find(group => group.id === article.category)!
@@ -453,8 +468,8 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
   const previous = categoryArticles[position - 1]
   const next = categoryArticles[position + 1]
   const nextHelp = article.nextHelp && publicArticles.find(item => item.slug === article.nextHelp)
-  const { steps } = article
-  const characterCount = article.answer.length + (steps?.items.join('').length ?? 0) + article.sections.reduce((total, section) =>
+  const { steps, example } = article
+  const characterCount = article.answer.length + (example?.code.length ?? 0) + (steps?.items.join('').length ?? 0) + article.sections.reduce((total, section) =>
     total + section.paragraphs.reduce((sum, p) => sum + (isScreenshot(p) ? p.caption.length : paragraphText(p).length), 0)
     + (section.checklist?.rows.flat().join('').length ?? 0), 0)
   const readingMinutes = Math.ceil(characterCount / 350)
@@ -472,8 +487,13 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
         <p class="help-article-reading-time">约 ${readingMinutes} 分钟读完</p>
         <p class="help-article-answer">${escape(article.answer)}</p>
       </header>
-      ${steps ? `<aside class="guide-steps" aria-label="${escape(steps.title)}"><strong>${escape(steps.title)}</strong><ol>${steps.items.map(item => `<li>${escape(item)}</li>`).join('')}</ol></aside>` : ''}
+      ${steps ? `<aside class="guide-steps" ${example ? 'data-flow="true" ' : ''}aria-label="${escape(steps.title)}"><strong>${escape(steps.title)}</strong><ol>${steps.items.map(item => `<li>${escape(item)}</li>`).join('')}</ol></aside>` : ''}
+      ${example ? `<figure class="guide-example">
+        <figcaption><strong>${escape(example.title)}</strong><span role="status"></span><button type="button" hidden>复制示例</button></figcaption>
+        <pre><code>${escape(example.code)}</code></pre>
+      </figure>` : ''}
       <div class="help-article-body">${sections}
+        ${article.slug === 'codex-start' ? codexIndex(base) : example ? `<p><a href="${base}/help/codex-start">查看 Codex 图文教程目录</a></p>` : ''}
         ${nextHelp ? `<p><a href="${base}/help/${nextHelp.slug}">${escape(nextHelp.title)}</a></p>` : ''}
         ${priceLink ? `<p><a href="/pricing">${escape(priceLink)}</a></p>` : ''}
         ${article.sources?.length ? `<section aria-labelledby="help-article-sources"><h2 id="help-article-sources">官方参考</h2><ul>${article.sources.map(source => `<li><a href="${escape(source.href)}">${escape(source.title)}</a></li>`).join('')}</ul></section>` : ''}
@@ -505,7 +525,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
 
 const mainHelpHeading = 'ChatGPT 代充帮助中心'
 export const mainHelpTitle = mainHelpHeading + '：付款、Session、到账与售后'
-export const mainHelpDescription = 'ChatGPT Plus 和 Pro 代充怎么选？Codex 点数买多少合适？查看付款、Session、到账、开票和售后说明，以及两步验证、登录排查、取消续费和退款的图文教程。'
+export const mainHelpDescription = 'ChatGPT Plus 和 Pro 代充怎么选？Codex 点数买多少合适？查看付款、Session、到账、开票和售后说明，以及两步验证、登录排查、取消续费和退款的图文教程。另有 Codex 安装、配置与排错指南。'
 function helpCenter(query: string, base: string, blogHome?: string) {
   const normalize = (text: string) => text.normalize('NFKC').toLowerCase()
   const terms = normalize(query).split(/[\s,，、。？！?!：:]+/).filter(Boolean)
@@ -533,7 +553,7 @@ function helpCenter(query: string, base: string, blogHome?: string) {
         <button type="submit">搜索</button>
       </form>
     </div>
-    <nav class="help-quick-links" aria-label="常用问题">${base ? '' : `<a href="${pricingPath}">价格表</a>`}<a href="${base}/help/order-recovery">找回订单</a><a href="${base}/help/session-expired">Session 过期</a><a href="${base}/help/completed-still-free">已完成但未显示会员</a><a href="${base}/help/chatgpt-2fa">两步验证</a><a href="${base}/help/chatgpt-cancel-subscription">取消续费</a></nav>
+    <nav class="help-quick-links" aria-label="常用问题">${base ? '' : `<a href="${pricingPath}">价格表</a>`}<a href="${base}/help/order-recovery">找回订单</a><a href="${base}/help/session-expired">Session 过期</a><a href="${base}/help/completed-still-free">已完成但未显示会员</a><a href="${base}/help/chatgpt-2fa">两步验证</a><a href="${base}/help/chatgpt-cancel-subscription">取消续费</a><a href="${base}/help/codex-start">Codex 教程</a></nav>
     <p class="help-results" data-help-results role="status"${terms.length ? '' : ' hidden'}>${terms.length ? result : ''}</p>
     <div class="help-topics" id="help-topics">${groups}</div>
     <p class="help-order-action">已经下单？ <a href="${base}/orders">回到我的订单</a></p>
@@ -648,8 +668,9 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
       }
     const hasImages = article?.sections.some(section => section.paragraphs.some(isScreenshot))
     const viewer = hasImages ? '<script src="/guide-viewer.js" defer></script>' : ''
+    const copy = article?.example ? '<script src="/guide-copy.js" defer></script>' : ''
     const stylesheet = hasImages || article?.steps ? '/guide-illustrations.css' : undefined
-    return htmlResponse(request, document(brand ? title + ' · ' + brand : title, description, origin + canonicalPath, body + viewer, brand, index, Boolean(article), base, structured, stylesheet), 200, index)
+    return htmlResponse(request, document(brand ? title + ' · ' + brand : title, description, origin + canonicalPath, body + viewer + copy, brand, index, Boolean(article), base, structured, stylesheet), 200, index)
   }
   if (normalized === pricingPath && path !== pricingPath) return secureResponse(request, new Response(null, { status: 308, headers: { Location: pricingPath + url.search, 'Cache-Control': 'no-store' } }))
   if (path === pricingPath) {

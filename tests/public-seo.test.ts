@@ -205,7 +205,7 @@ test('every help article has category navigation, reading time and existing orde
     assert.equal(html.includes('rel="next"'), Boolean(next), article.slug)
     if (previous) assert.ok(html.includes(`rel="prev" href="/help/${previous.slug}"`), article.slug)
     if (next) assert.ok(html.includes(`rel="next" href="/help/${next.slug}"`), article.slug)
-    assert.deepEqual([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]), ['/storefront-appearance.js', ...(html.includes('class="guide-shot"') ? ['/guide-viewer.js'] : [])], article.slug)
+    assert.deepEqual([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]), ['/storefront-appearance.js', ...(html.includes('class="guide-shot"') ? ['/guide-viewer.js'] : []), ...(html.includes('class="guide-example"') ? ['/guide-copy.js'] : [])], article.slug)
     assert.doesNotMatch(html, /payforchat\.com/, article.slug)
   }
 })
@@ -1039,4 +1039,36 @@ test('illustrated guides render local screenshots, keyboard-accessible links and
   assert.deepEqual([cards, shots, media.size], [8, 8, 6])
   const result = await (await s.get('/help/?q=' + encodeURIComponent('ChatGPT两步验证'))).text()
   assert.match(result, /<li data-help-article data-search="[^"]*"><a href="\/help\/chatgpt-2fa"/)
+})
+
+test('Codex tutorials expose searchable examples, topic links, local illustrations and article metadata', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const guides = publicArticles.filter(item => item.category.startsWith('codex-'))
+  const hub = await (await s.get('/help/codex-start')).text()
+  const images = new Set<string>()
+  assert.equal(guides.length, 29)
+  for (const key of ['slug', 'title', 'answer'] as const) {
+    assert.equal(new Set(guides.map(item => item[key])).size, guides.length)
+  }
+  for (const guide of guides) {
+    const path = '/help/' + guide.slug
+    if (guide.slug !== 'codex-start') assert.ok(hub.includes('href="' + path + '"'), path)
+    const html = await (await s.get(path)).text()
+    assert.ok(guide.example?.code && guide.sources?.length && guide.steps?.items.length === 3)
+    assert.ok(publicArticles.some(item => item.slug === guide.nextHelp), path)
+    assert.match(html, /class="guide-example"/)
+    assert.match(html, /<script src="\/guide-copy.js" defer>/)
+    const data = jsonLd(html).find(item => item['@type'] === 'TechArticle')
+    assert.equal(data.url, origin + path)
+    assert.equal(data.headline, guide.title)
+    assert.equal(data.description, guide.answer)
+    for (const shot of data.image ?? []) {
+      assert.ok(shot.startsWith(origin + '/images/guides/codex-'))
+      const src = new URL(shot).pathname
+      assert.ok(html.includes('src="' + src + '"'))
+      assert.ok(readFileSync('public' + src).length > 0)
+      images.add(src)
+    }
+  }
+  assert.equal(images.size, 8)
 })
