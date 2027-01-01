@@ -1051,6 +1051,63 @@ check('Mobile shop keeps all four plan shortcuts without the secondary links',
     assert.match(await selectedPrice.innerText(), /¥1,234\s*\/月/)
   })
 
+check('Workers partner edits branding on mobile and sees it on the original shop link', {}, async page => {
+  const { customerFixture } = await import('../tests/customer-fixture.ts')
+  const { encode } = await import('fast-png')
+  const s = await customerFixture()
+  try {
+    const agent = await s.agent('原店名')
+    const slug = agent.id.slice(0, 6)
+    await page.route(origin + '/api/**', async route => {
+      const req = route.request()
+      const url = new URL(req.url())
+      if (!url.pathname.startsWith('/api/partner/') && url.pathname !== '/api/catalog') return route.fallback()
+      const response = await s.request(url.pathname + url.search, req.postData() ? req.postDataJSON() : undefined, agent.cookie)
+      return route.fulfill({ status: response.status, json: await response.json() })
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    const openSettings = async () => {
+      await page.goto(origin + '/partner')
+      await page.getByRole('tab', { name: '店铺形象' }).click()
+      await page.locator('#shop-brand-name').waitFor()
+    }
+    await openSettings()
+    const description = '欢迎来到远山商店\n按需选择服务'
+    await page.locator('#shop-brand-name').fill('远山商店')
+    await page.locator('#shop-pageTitle').fill('远山 · 服务目录')
+    await page.locator('#shop-description').fill(description)
+    await page.getByLabel('选择店铺 Logo').setInputFiles({
+      name: 'shop.png', mimeType: 'image/png',
+      buffer: Buffer.from(encode({ width: 4, height: 4, data: new Uint8Array(64).fill(255) })),
+    })
+    await page.locator('.branding-preview .shop-brand-logo:visible').waitFor()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const save = async () => {
+      await page.getByRole('button', { name: '保存店铺形象' }).click()
+      await page.getByText('店铺形象已更新').waitFor()
+    }
+    await save()
+    await page.goto(origin + '/s/' + slug)
+    await page.locator('.site-header .shop-brand-logo:visible').waitFor()
+    assert.equal(await page.locator('.site-header .shop-brand-name').innerText(), '远山商店')
+    assert.equal(await page.title(), '远山 · 服务目录')
+    assert.equal(await page.locator('meta[name=description]').getAttribute('content'), description)
+    assert.equal(await page.locator('.store-head [data-description]:visible').innerText(), description)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await openSettings()
+    assert.equal(await page.locator('#shop-description').inputValue(), description)
+    await page.getByRole('button', { name: '移除' }).click()
+    for (const field of ['brand-name', 'pageTitle', 'description']) await page.locator('#shop-' + field).fill('')
+    await save()
+    await page.goto(origin + '/s/' + slug)
+    await page.locator('.site-header .shop-brand-name').filter({ hasText: '原店名' }).waitFor()
+    assert.equal(await page.title(), '原店名')
+    assert.equal(await page.locator('.shop-brand-logo').count(), 0)
+  } finally {
+    s.db.close()
+  }
+})
+
 check('Partner header retains support and order access without the secondary links',
   { supportContacts: { email: 'partner@example.test' } }, async page => {
     await page.setViewportSize({ width: 390, height: 844 })
