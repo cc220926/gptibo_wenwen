@@ -130,3 +130,12 @@
     @apply font-sans;
     }
 }
+
+[data-catalog-unavailable] { max-width: 44rem; margin: auto; padding: 3rem 1.25rem; line-height: 1.8; }
+[data-catalog-unavailable] h1 { margin-block: 1rem; font-size: 1.6rem; font-weight: 600; }
+[data-catalog-unavailable] [role=alert] { margin-block: 1rem; }
+[data-catalog-unavailable] button { padding: .35rem 1rem; border: 1px solid currentColor; border-radius: .6rem; }
+[data-catalog-unavailable] a, .purchase-reading a { color: #176460; text-decoration: underline; text-underline-offset: .2em; }
+.purchase-reading { margin-block: 1.5rem; line-height: 1.8; font-size: .94rem; }
+.purchase-reading h2 { font-weight: 600; font-size: 1.1rem; }
+.purchase-reading p { margin-top: .5rem; }

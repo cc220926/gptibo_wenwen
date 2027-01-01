@@ -30,10 +30,18 @@ type Props = { order: ServerOrder; open: boolean; onUpdated?: () => void; onOrde
 export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders, error, refreshTarget, refreshDisabled, transport = api, initialSession = '' }: Props) {
   const [session, setSession] = useState(initialSession)
   const [confirmed, setConfirmed] = useState(false)
-  const [retainCredential, setRetainCredential] = useState(true)
+  const [retainCredential, setRetainCredential] = useState(false)
+  const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null)
+  const [removed, setRemoved] = useState(false)
+  const [removeError, setRemoveError] = useState('')
+  if (!open && (retainCredential || confirmRemoval || removed)) {
+    setRetainCredential(false)
+    setConfirmRemoval(null)
+    setRemoved(false)
+  }
   const [showReplacement, setShowReplacement] = useState(false)
   const [touched, setTouched] = useState(false)
-  const [busy, setBusy] = useState<'' | 'query' | 'check' | 'submit' | 'retry-saved'>('')
+  const [busy, setBusy] = useState<'' | 'query' | 'check' | 'submit' | 'retry-saved' | 'forget-saved'>('')
   const [precheck, setPrecheck] = useState<SessionPrecheck | null>(null)
   const checkAbort = useRef<AbortController | null>(null)
   const draftScope = useRef(0)
@@ -114,6 +122,31 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
     return () => { stop(); controller.abort() }
   }, [watching, order.id])
 
+  async function forgetSaved() {
+    if (!open || !confirmRemoval || submitting.current || busy || confirmRemoval !== info.savedCredential?.attemptId) return
+    submitting.current = true
+    setBusy('forget-saved')
+    setRemoveError('')
+    try {
+      await lane.current.run(async () => {
+        const result = await transport<{ order: ServerOrder }>(`/api/orders/${order.id}/fulfillment`, {
+          action: 'forget-saved', attemptId: confirmRemoval,
+        })
+        callbacks.current.onOrderUpdated?.(result.order)
+        setRemoved(!result.order.fulfillment?.savedCredential)
+        setRetainCredential(false)
+        setConfirmRemoval(null)
+        savedAttemptKey.current = null
+      })
+    } catch (e) {
+      setRemoveError(errorMessage(e))
+    } finally {
+      submitting.current = false
+      setBusy('')
+      callbacks.current.onUpdated?.()
+    }
+  }
+
   async function run(action: 'query' | 'submit' | 'retry-saved' = 'query') {
     if (!open || submitting.current || busy) return
     if (action === 'query' ? refreshDisabled : !canSubmit) return
@@ -155,9 +188,9 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
               return
             } finally { if (checkAbort.current === controller) checkAbort.current = null }
           }
-          setBusy('submit'); setSession(''); setConfirmed(false)
+          setBusy('submit'); setSession(''); setConfirmed(false); setRetainCredential(false); setRemoved(false); setConfirmRemoval(null)
           const submittedAt = performance.now()
-          const result = await transport<{ order: ServerOrder }>(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key: attemptKey.current, customerConfirmedEmail: true, credential, precheckReceipt, retainCredential: saveOnSubmit })
+          const result = await transport<{ order: ServerOrder }>(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key: attemptKey.current, customerConfirmedEmail: true, credential, precheckReceipt, retainCredential: saveOnSubmit, retentionConsent: saveOnSubmit ? 'opt-in-v1' : undefined })
           // Dispatch immediately; only the visual handoff has a brief minimum dwell.
           if (precheckReceipt && !matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise(resolve => setTimeout(resolve, Math.max(0, 450 - (performance.now() - submittedAt))))
           callbacks.current.onOrderUpdated?.(result.order)
@@ -228,7 +261,7 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
         {(!saved?.canReuse || showReplacement) && <LiveSessionForm
           session={session} confirmed={confirmed} touched={touched} busy={busy} precheckRequired={info.precheckRequired} precheck={precheck} retryMode={info.retryMode} retryKey={info.retryKey} failed={failed}
           retention={retentionAvailable ? { checked: retainCredential, onChange: setRetainCredential } : undefined}
-          onSessionChange={value => { setSession(value); setConfirmed(false); setTouched(false); setPrecheck(null) }}
+          onSessionChange={value => { setRetainCredential(false); setSession(value); setConfirmed(false); setTouched(false); setPrecheck(null) }}
           onConfirmChange={setConfirmed} onTouch={() => setTouched(true)} onSubmit={() => void run('submit')} />}
       </>}
 
@@ -239,6 +272,18 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
       {order.status === 'failed' && !info.canSubmit && <div className="result-body"><div className="result-icon warning"><TriangleAlert size={30} /></div><h3>{failureTitle}</h3><p>{info.message ?? '请联系客服核对。'}</p></div>}
       {!info.canSubmit && !review && info.message && !['failed', 'success'].includes(order.status) && <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertDescription>{info.message}</AlertDescription></Alert>}
     </>}
+    {info.savedCredential && <section className="live-saved-credential" aria-label="管理已存资料">
+      <p>本站为本订单加密保存了重试资料，到期日为 {new Date(info.savedCredential.retainUntil).toLocaleDateString('zh-CN')}。<a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p>
+      {confirmRemoval === info.savedCredential.attemptId ? <>
+        {removeError && <p role="alert">{removeError}</p>}
+        <p>确认删除本站保存的重试副本？删除后无法恢复，不能再用该副本重试。订单、付款和正在处理的任务不变，删除不会撤回已发给履约方的请求。</p>
+        <div className="live-saved-actions">
+          <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => setConfirmRemoval(null)}>取消</Button>
+          <Button type="button" disabled={Boolean(busy)} onClick={() => void forgetSaved()}>{busy === 'forget-saved' ? '正在删除…' : '确认删除'}</Button>
+        </div>
+      </> : <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => { setRemoveError(''); setConfirmRemoval(info.savedCredential!.attemptId) }}>删除已存资料</Button>}
+    </section>}
+    {removed && !info.savedCredential && <p role="status">本站保存的重试副本已删除，订单仍可查询。</p>}
     {requestError && <div className="live-request-error" role="alert"><p>{requestError}</p></div>}
     {order.status !== 'success' && (order.status !== 'cancelled' || info.paymentExpired) && (refreshTarget ? createPortal(refresh, refreshTarget) : <div className="live-sync">{refresh}</div>)}
   </div>

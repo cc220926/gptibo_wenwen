@@ -180,7 +180,7 @@ export function PurchaseFlow({ quoteWarning, watercolor, contacts, conversionAtt
           </details>
         )}
         <footer className="flow-footer" data-email-step={emailMode}>
-          {emailMode ? <p><ShieldCheck size={14} />{xgift ? '仅用于订单通知与找回' : '用于商品交付、订单找回与服务联系，不订阅营销邮件。'}</p> : <>
+          {emailMode ? <p><ShieldCheck size={14} />{xgift ? '仅用于订单通知与找回' : '用于商品交付、订单找回与服务联系，不订阅营销邮件。'} <a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p> : <>
             <OrderSupportButton key={order?.id} contacts={order?.supportContacts} name={order?.partnerName ?? 'GPTibo'} disabled={busy || salesBusy || !order} guided={open && !showingSales && Boolean(supportReason) && supportReason !== dismissedSupportReason} onGuideDismiss={() => setDismissedSupportReason(supportReason)} />
             <div className="flow-footer-actions">
               <div ref={setRefreshTarget} className="flow-refresh-slot" />

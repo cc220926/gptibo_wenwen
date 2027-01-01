@@ -205,3 +205,38 @@ test('a request arriving after a revision read starts cannot reuse that read', a
   await pending
   assert.match(await (await later).text(), /142[.]31/)
 })
+
+test('main shop buying links do not spend catalog budget and both products link back to decisions', async t => {
+  const s = await setup()
+  t.after(() => s.db.close())
+  for (const [slug, product] of [['codex-reset', 'codex-credits'], ['codex-subscription', 'codex-credits'], ['recharge-or-account', 'gpt-plus'], ['codex-top-up-or-upgrade', 'chatgpt']]) {
+    const html = await (await s.get('/help/' + slug)).text()
+    assert.ok(html.includes('href="/product/' + product + '?from=help"'), slug)
+  }
+  assert.deepEqual(s.stats(), { reads: 0, limits: 0 })
+  for (const [product, slug] of [['chatgpt', 'renewal-before-expiry'], ['codex-credits', 'codex-reset']]) {
+    const html = await (await s.get('/product/' + product)).text()
+    assert.ok(html.includes('href="/help/' + slug + '"'), product)
+  }
+})
+
+test('privacy notice and help remain available without catalog reads', async t => {
+  const s = await setup(false)
+  t.after(() => s.db.close())
+  for (const path of ['/privacy', '/help/save-session', '/help/account-credentials']) {
+    const response = await s.get(path)
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    assert.match(html, /默认不保存重试副本/)
+    assert.match(html, /最长 30 天/)
+    assert.match(html, /履约服务商/)
+    if (path !== '/privacy') assert.match(html, /href="\/privacy"/)
+    else {
+      assert.match(html, /删除已存资料/)
+      assert.match(html, /本站及履约服务商.*完整 Session/)
+      assert.match(html, /持有者可能访问你的账号/)
+      assert.doesNotMatch(html, /建议使用官方订阅渠道|请勿购买相关服务/)
+    }
+  }
+  assert.deepEqual(s.stats(), { reads: 0, limits: 0 })
+})

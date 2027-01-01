@@ -148,3 +148,6 @@
 /* Transitions.dev text-state exit/entry, paired with measured 300ms height. */
 .live-checkout-stage[data-leaving=true] { animation:state-enter var(--text-swap-dur) ease-in-out reverse both; pointer-events:none; }
 @media(prefers-reduced-motion:reduce) { .live-checkout-stage[data-leaving=true] { animation:none; } }
+
+.live-session-form .session-privacy { font-size: 13px; line-height: 1.65; margin: 0; }
+.live-checkout a[href="/privacy"], .flow-footer a[href="/privacy"], .purchase-notice-body a[href="/privacy"] { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }

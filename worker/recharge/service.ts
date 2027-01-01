@@ -633,6 +633,19 @@ export async function rechargeAction(requestMessage: Request, env: Env, order: O
   const row = await findRechargeOrder(env, order.id)
   if (order.mode !== 'live' || !row) throw new ApiError('此订单没有充值通道。', 409)
   if (!(await env.INTEREST_LIMITER.limit({ key: 'recharge:' + order.owner_hash })).success) throw new ApiError('操作较频繁，请稍后重试。', 429)
+  if (data.action === 'forget-saved') {
+    if (typeof data.attemptId !== 'string' || !/^[a-f0-9-]{36}$/.test(data.attemptId)) throw new ApiError('请选择要删除的已存资料。')
+    // A stale browser must not erase a replacement. Serialize against active
+    // fulfillment without touching the order, its schedule or its remote state.
+    await env.INTEREST_DB.prepare(`DELETE FROM recharge_saved_credentials
+      WHERE order_id=? AND attempt_id=? AND NOT EXISTS (
+        SELECT 1 FROM recharge_orders WHERE order_id=? AND lease_until>?
+      )`).bind(order.id, data.attemptId, order.id, Date.now()).run()
+    const remaining = await retainedMetadata(env, order.id)
+    if (remaining) throw new ApiError(remaining.attempt_id === data.attemptId
+      ? '订单正在同步，请稍后再删除。' : '已保存的资料已变更，请刷新订单后重新确认。', 409)
+    return
+  }
   if (data.action === 'query' || data.action === 'poll') {
     if (!await refundNeedsOrderRead(env, row, order)) await locked(env, row, fresh => syncUnlocked(env, fresh, data.action === 'query' ? 'manual' : 'auto'))
     return
@@ -676,8 +689,8 @@ export async function rechargeAction(requestMessage: Request, env: Env, order: O
     let extracted: ReturnType<typeof rechargeCredentialToken>
     try { extracted = rechargeCredentialToken(normalized.session ?? normalized.access_token!, normalized.mode as 'session' | 'access_token') }
     catch { throw new ApiError('登录资料不完整或令牌过长，请重新获取完整内容。') }
-    // Old open pages may still opt in; disabling retention must not block a paid submission.
-    const retain = credentialRetentionEnabled(env) && (reuse || data.retainCredential === true)
+    // Legacy pages preselected storage. Accept the order but ignore that old default.
+    const retain = credentialRetentionEnabled(env) && (reuse || (data.retainCredential === true && data.retentionConsent === 'opt-in-v1'))
     if (new TextEncoder().encode(raw).byteLength > 256 * 1024) throw new ApiError('提交内容过长，请仅提交本次充值所需的账号资料。', 413)
     const digest = await hash(raw)
     const replay = attempt?.id === data.key
