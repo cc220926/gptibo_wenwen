@@ -1,3 +1,4 @@
+import { purchaseGuideMarkup } from '../shared/purchase-guides.ts'
 import { escapeHtml as escape, jsonLdTags as ld, openGraphTags as og, storefrontHeadMarkup, type StructuredData } from '../shared/public-seo-tags.ts'
 import { serializePublicBootstrap } from '../shared/public-bootstrap.ts'
 import { commerce } from './commerce.ts'
@@ -483,6 +484,7 @@ function productStartupShell(brand: string, product: PublicProduct, checkoutEnab
     <h1 class="storefront-startup-title" id="storefront-startup-title">${escape(copy.title ?? product.name)}</h1>
     <p class="storefront-startup-summary">${escape(copy.summary ?? product.description)}</p>
     ${options}
+    ${purchaseGuideMarkup(product.path)}
     <p class="storefront-startup-guide"><a href="${copy.guide}">${copy.guideTitle}</a></p>
     <p class="storefront-startup-status" role="status">正在加载商品详情…</p>
     ${startupRecovery}
@@ -531,7 +533,15 @@ function codexIndex(base: string) {
       `<li><a href="${base}/help/${item.slug}">${escape(item.title)}</a></li>`).join('')}</ul></details>`
   }).join('')}</section>`
 }
-function helpArticle(article: PublicArticle, base: string, productHref?: string, guide?: BlogGuide) {
+const buyingLinks = new Map([
+  ['recharge-or-account', ['/product/gpt-plus', '查看 ChatGPT Plus 成品号的交付说明']],
+  ['codex-subscription', ['/product/codex-credits', '比较 Codex 点数包']],
+  ['codex-reset', ['/product/codex-credits', '查看 Codex 补点规格']],
+  ['codex-top-up-or-upgrade', ['/product/chatgpt', '比较 ChatGPT 订阅套餐']],
+  ['duplicate-subscription', ['/product/chatgpt', '核对 ChatGPT 续费条件']],
+])
+
+function helpArticle(article: PublicArticle, base: string, productHref?: string, guide?: BlogGuide, buyingLink?: string[]) {
   const priceLink = !base && priceGuideLinks[article.slug]
   const category = publicHelpCategories.find(group => group.id === article.category)!
   const updated = article.updated ?? publicHelpUpdated
@@ -568,6 +578,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
       <div class="help-article-body">${sections}
         ${article.slug === 'codex-start' ? codexIndex(base) : example ? `<p><a href="${base}/help/codex-start">查看 Codex 图文教程目录</a></p>` : ''}
         ${nextHelp ? `<p><a href="${base}/help/${nextHelp.slug}">${escape(nextHelp.title)}</a></p>` : ''}
+        ${buyingLink ? `<p><a href="${buyingLink[0]}?from=help">${buyingLink[1]}</a></p>` : ''}
         ${priceLink ? `<p><a href="/pricing">${escape(priceLink)}</a></p>` : ''}
         ${article.sources?.length ? `<section aria-labelledby="help-article-sources"><h2 id="help-article-sources">官方参考</h2><ul>${article.sources.map(source => `<li><a href="${escape(source.href)}">${escape(source.title)}</a></li>`).join('')}</ul></section>` : ''}
       </div>
@@ -697,7 +708,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     const query = article ? '' : (url.searchParams.get('q') ?? '').trim().slice(0, 120)
     const index = !scope && !query
     const related = article?.related
-    let brand = '', productHref: string | undefined
+    let brand = '', productHref: string | undefined, buyingLink: string[] | undefined
     if (scope) {
       const readEnv = { ...env, INTEREST_DB: readOnlyDatabase(env.INTEREST_DB) }
       try {
@@ -735,11 +746,14 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
       // The main-store help page remains available without loading a catalog.
       // A warm snapshot can predate a delisting in another isolate. Let the
       // destination recheck visibility, including for links already in a browser.
-      if (related && (!cached || publicProducts(cached).some(product => product.path === related))) {
+      const visible = (path: string) => !cached || publicProducts(cached).some(product => product.path === path)
+      const extra = article && buyingLinks.get(article.slug)
+      if (extra && visible(extra[0])) buyingLink = extra
+      if (related && visible(related)) {
         productHref = related + '?from=help'
       }
     }
-    const body = article ? helpArticle(article, base, productHref, blog?.guides.get(article.slug)) : helpCenter(query, base, blog?.home)
+    const body = article ? helpArticle(article, base, productHref, blog?.guides.get(article.slug), buyingLink) : helpCenter(query, base, blog?.home)
     // The main-store help index carries a descriptive, search-facing title; partner copies keep the short one.
     const title = article?.title ?? (scope ? '帮助中心' : mainHelpTitle)
     const description = article?.answer ?? (scope ? '商品选择、付款后操作、订单找回及售后说明。' : mainHelpDescription)
@@ -783,7 +797,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     }))
   }
   if (normalized.startsWith('/product/') && !product) {
-    if (url.searchParams.get('from') === 'help' && publicArticles.some(item => item.related === normalized)) {
+    if (url.searchParams.get('from') === 'help' && publicArticles.some(item => item.related === normalized || buyingLinks.get(item.slug)?.[0] === normalized)) {
       return secureResponse(request, new Response(null, {
         status: 302,
         headers: { Location: '/', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
@@ -927,7 +941,7 @@ export async function publicStorefrontFallback(request: Request, env: SeoEnv) {
   const summary = home
     ? '本站是独立第三方服务商。帮助中心提供购买流程、订单查询、交付和售后说明。商品规格与价格以目录恢复后的页面为准。'
     : '当前无法确认商品是否在售或获取报价，请稍后重试。'
-  const body = `<main class="storefront-startup" data-storefront-startup><h1>${escape(title)}</h1><p>${summary}</p>
+  const body = `<main class="storefront-startup" data-storefront-startup><h1>${escape(title)}</h1><p class="storefront-startup-summary">${summary}</p>
     <nav aria-label="商店帮助"><a href="/help/">购买与售后指南</a> · <a href="/help/order-recovery">找回订单</a> · <a href="/orders">我的订单</a></nav></main>`
   let shell: string | undefined
   if (request.method === 'GET') {

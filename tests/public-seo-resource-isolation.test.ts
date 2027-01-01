@@ -205,3 +205,17 @@ test('a request arriving after a revision read starts cannot reuse that read', a
   await pending
   assert.match(await (await later).text(), /142[.]31/)
 })
+
+test('main shop buying links do not spend catalog budget and both products link back to decisions', async t => {
+  const s = await setup()
+  t.after(() => s.db.close())
+  for (const [slug, product] of [['codex-reset', 'codex-credits'], ['codex-subscription', 'codex-credits'], ['recharge-or-account', 'gpt-plus'], ['codex-top-up-or-upgrade', 'chatgpt']]) {
+    const html = await (await s.get('/help/' + slug)).text()
+    assert.ok(html.includes('href="/product/' + product + '?from=help"'), slug)
+  }
+  assert.deepEqual(s.stats(), { reads: 0, limits: 0 })
+  for (const [product, slug] of [['chatgpt', 'renewal-before-expiry'], ['codex-credits', 'codex-reset']]) {
+    const html = await (await s.get('/product/' + product)).text()
+    assert.ok(html.includes('href="/help/' + slug + '"'), product)
+  }
+})

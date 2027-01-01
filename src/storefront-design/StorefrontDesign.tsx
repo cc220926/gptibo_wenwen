@@ -1,3 +1,4 @@
+import { purchaseGuideMarkup } from '../../shared/purchase-guides'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { GPT_ACCOUNT_PRICE_CENTS, SMS_PURCHASE_URL } from '../../shared/storefront-sales'
@@ -119,6 +120,7 @@ function setupSubscription(template: DocumentFragment) {
 
 function setupHarborShop(template: DocumentFragment, partner: boolean) {
   setupSubscription(template)
+  if (!partner) template.getElementById('steps')!.insertAdjacentHTML('beforeend', purchaseGuideMarkup('/product/chatgpt'))
   const tiles = template.querySelector('.tiles')!
   tiles.innerHTML = renderHarborHomeFold() + renderHarborCodex() + simpleCatalog
   const chiclets = template.querySelector('.chiclets')!

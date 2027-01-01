@@ -1,3 +1,4 @@
+import { purchaseGuides } from '../shared/purchase-guides'
 import './styles/watercolor.css'
 import { observePurchaseButton } from './storefront-design/purchase-visibility'
 import type { VerificationProof } from '@/lib/order-client'
@@ -72,6 +73,29 @@ const creditSteps = [
   ['03', '提交 Session 直充', '在原订单提交要充值账号的 Session，核对邮箱后等待到账。'],
 ]
 
+function ReadingGuide({ path }: { path: string }) {
+  const guide = purchaseGuides.get(path)
+  if (!guide) return null
+  return <section className="purchase-reading"><h2>{guide.title}</h2><p>{guide.text}</p>
+    <p>{guide.links.map(([href, label], i) => <span key={href}>{i > 0 && ' · '}<a href={href}>{label}</a></span>)}</p>
+  </section>
+}
+
+// Keep only public editorial text and navigation. The initial offers may already be stale.
+function CatalogUnavailable({ view, retry }: { view: HTMLElement; retry: () => void }) {
+  const home = location.pathname === '/'
+  const links = view.querySelectorAll<HTMLAnchorElement>('#more-products a, .storefront-startup-guide a')
+  return <main className="storefront-startup" data-catalog-unavailable="">
+    <a href="/">返回首页</a> · <a href="/orders">我的订单</a>
+    <h1>{view.querySelector('h1')?.textContent}</h1>
+    <p>{(home || purchaseGuides.has(location.pathname)) && view.querySelector('.storefront-startup-summary')?.textContent}</p>
+    <div role="alert">暂时无法核实价格和库存，暂停下单。 <button type="button" onClick={retry}>重试</button></div>
+    <nav aria-label="商品与指南">{Array.from(links, link => <p key={link.href}><a href={link.href}>{link.textContent}</a></p>)}</nav>
+    <ReadingGuide path={location.pathname} />
+    <a href="/help/order-recovery">找回订单</a> · <a href="/help/">购买指南</a> · <a href="/help/after-sales">售后与退款说明</a>
+  </main>
+}
+
 function App() {
   const [page, setPage] = useState(readPage)
   const store = useStore(page)
@@ -83,7 +107,8 @@ function App() {
       view,
     }
   })
-  const waiting = Boolean(startup && page === startup.page && !store.catalogReady && !store.error)
+  const publicPage = location.pathname === '/' || location.pathname.startsWith('/product/')
+  const waiting = Boolean(startup && page === startup.page && !store.catalogReady && (!store.error || publicPage))
   const attachStartup = useCallback((host: HTMLDivElement | null) => {
     if (host && startup) host.append(startup.view)
   }, [startup])
@@ -94,8 +119,9 @@ function App() {
     window.addEventListener('hashchange', sync)
     return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync) }
   }, [waiting])
+  if (waiting && startup && store.error) return <CatalogUnavailable view={startup.view} retry={() => void store.refresh(true)} />
   if (waiting) return <div ref={attachStartup} />
-  // Drop the read-only DOM once the interactive storefront takes over, including on errors or navigation.
+  // Drop the read-only DOM once the interactive storefront takes over, or the visitor navigates away.
   if (startup) setStartup(null)
   return <Storefront page={page} setPage={setPage} store={store} />
 }
@@ -504,6 +530,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
             <ol>{creditSteps.map(([n, title, text]) => <li key={n}><h3>{title}</h3><p>{text}</p></li>)}</ol>
           </section>
         </section> : isCredits ? <section className="delivery-guide page-width" id="how-it-works" aria-label="点数直充流程">{creditSteps.map(([n, title, text]) => <article key={n}><small>{n} / 点数直充</small><h3>{title}</h3><p>{text}</p></article>)}</section> : isXGift ? <section className="delivery-guide page-width" id="how-it-works" aria-label="充值流程">{[['01', '填写用户名', '输入 @ 用户名，验证账号。'], ['02', '确认账号并付款', '确认账号，通过支付宝付款。'], ['03', '等待到账', '自动处理，进度随时可查。']].map(([n, title, text]) => <article key={n}><small>{n} / 账号充值</small><h3>{title}</h3><p>{text}</p></article>)}</section> : isEmailProduct ? <section className="delivery-guide page-width" id="how-it-works" aria-label="邮件交付流程">{[['01', isGmail ? '选择账号并付款' : '选择会员并付款', '填写能够正常接收邮件的邮箱，核对购买说明后完成支付。'], ['02', isGmail ? '付款后自动发货' : '等待工作人员发货', product.method + '，发货状态会同步到原订单。'], ['03', isGmail ? '查收资料，登录账号' : '查看邮件，完成领取', isGmail ? '在购买当天按邮件说明首次登录，遇到问题及时通过原订单联系支持。' : '按邮件中的说明领取或兑换，遇到问题可通过原订单联系支持。']].map(([n, title, text]) => <article key={n}><small>{n} / 邮件交付</small><h3>{title}</h3><p>{text}</p></article>)}</section> : <RechargeGuide offers={store.catalog} />}
+        {platformBrand && isCredits && locale === 'zh-CN' && <div className="page-width"><ReadingGuide path="/product/codex-credits" /></div>}
         <section data-scroll-reveal className="faq-section page-width" id="help"><div className="faq-heading"><span className="section-kicker">你可能想知道</span><h2>{greenShop ? '常见问题' : <>一些问题，<br />提前说清楚。</>}</h2><button className="text-button" onClick={openSupport}>还有疑问？联系支持 <ArrowRight size={15} /></button></div><Accordion className="faq-list">{(isCredits ? [['如何领取点数？', '本站采用账号直充，不发放兑换码。付款后在原订单提交要充值账号的完整 ChatGPT Session JSON，核对目标邮箱后充值到账。这是一次性点数包，不是月度订阅。'], ['需要提供账号密码吗？', '不需要账号密码，只需在原订单提交 Session。请勿把 Session 发给客服或其他人。'], ['付款后一直没到账怎么办？', '先确认已在原订单提交 Session，再刷新订单查看充值结果。等待或超时不要重复付款；仍未到账可通过原订单联系支持。']] : isXGift ? [['需要提供密码吗？', '只需接收账号的 X 用户名，不需要密码或 Cookie。'], ['我的账号可以用吗？', '下单前会验证账号，以检测结果为准。'], ['付款后怎么查看结果？', '在原订单查看进度，处理完成后前往 X 核对到账；有疑问可联系支持。']] : isEmailProduct ? [['如何发货？', isGmail ? '付款确认后，账号资料与使用说明自动发送到下单邮箱，可在原订单查看发货进度。' : '付款后由工作人员处理，发货内容与领取说明发送到下单邮箱。发货进度可在原订单查看。'], ['需要提交账号密码吗？', isGmail ? '不需要提供账号密码或 Session。收到邮件后按资料登录，勿将账号或验证密钥转发给他人。' : '下单不需要提供账号密码或 Session。收到邮件后，按领取链接或兑换说明操作。'], ['没有收到邮件怎么办？', '请先确认订单是否已发货，再检查收件箱和垃圾邮件；仍未找到可通过原订单联系支持。']] : subscriptionFaq).map(([q, a], i) => <AccordionItem key={q} value={`faq-${i}`}><AccordionTrigger>{q}</AccordionTrigger><AccordionContent>{a}</AccordionContent></AccordionItem>)}</Accordion></section>
       </> : page === 'orders' ? <OrdersWorkspace
         orders={orders} filtered={filtered} ready={store.ready} testingEnabled={store.testingEnabled} recoveryEmail={store.recoveryEmail}
