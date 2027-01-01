@@ -89,7 +89,7 @@ npm run preview:worker
 
 `.dev.vars` 保存本地配置，不应提交。`wrangler.jsonc` 用于本地环境；正式部署使用独立的 `wrangler.production.jsonc`。
 
-两种后端的功能范围不同。Workers 代理工作台提供单店商品定价、上下架、排序、公告和联系方式；多店、自定义域名、工单及订单通知设置目前仅在 Go 后端提供。前端根据后台能力显示入口。Workers 使用邮箱验证码、TOTP 与限流，并可配置自托管 ALTCHA 或 Turnstile 下单验证。
+两种后端的功能范围不同。Workers 代理工作台提供单店商品定价、上下架、排序、店铺形象、公告和联系方式；多店、自定义域名、工单及订单通知设置目前仅在 Go 后端提供。前端根据后台能力显示入口。Workers 使用邮箱验证码、TOTP 与限流，并可配置自托管 ALTCHA 或 Turnstile 下单验证。
 
 Workers 平台管理员可在「商品与套餐 → 主站商品上下架」批量选择商品并填写修改说明后保存。下架会隐藏主站目录中的商品卡与所有套餐，直达商品页显示已下架，服务器拒绝创建新订单；已有订单和代理商店的独立上下架不受影响。正式升级前先应用 `migrations/0051_platform_product_visibility.sql`，该迁移默认保持全部商品原有展示状态。
 
@@ -190,6 +190,14 @@ ChatGPT 商品页和下单窗口可显示“近 1 分钟有 X 位其他访客在
 #### Cloudflare Turnstile
 
 为正式购买域名创建 Managed 模式控件，在正式 Worker 配置 `TURNSTILE_ENABLED=true`、公开的 `TURNSTILE_SITE_KEY` 和精确域名列表 `TURNSTILE_HOSTNAMES`。把私钥通过 `npx wrangler secret put TURNSTILE_SECRET_KEY -c wrangler.production.jsonc` 写入 Worker Secret。新增购买域名时同步更新控件域名和服务器白名单。服务器使用 Siteverify 校验验证结果、请求域名、`order_create` 用途和五分钟有效期。测试密钥只用于本地开发。
+
+### 代理店铺形象（Workers）
+
+升级时先应用 `migrations/0083_partner_branding.sql`，再部署 Worker 和前端。已有商店无需重新设置。
+
+代理登录后，进入「我的商店 → 店铺形象」，可修改店铺名称（32 字）、网页标题（80 字）、首页简介（200 字），上传或移除 Logo。支持 5 MB 以内的 PNG 和 JPG。确认预览后点击「保存店铺形象」，原推广链接继续有效。
+
+店名留空时沿用管理员设置的代理名称，网页标题留空时使用店名。首页简介同时用于网页描述。各店独立保存，管理员预览只读。修改展示名称不会更改代理账号或历史订单。
 
 ### 主站商店设置
 

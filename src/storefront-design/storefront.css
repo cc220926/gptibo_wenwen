@@ -18,6 +18,7 @@
 .store-head h2 { margin: 0; font-size: 48px; line-height: 1.08; font-weight: 600; letter-spacing: -.003em; }
 .store-intro { min-width: 0; overflow-wrap: anywhere; }
 .store-intro [data-default-headline] > span { color: var(--ink-2); }
+.partner-surface .store-intro p { white-space: pre-line; }
 .store-intro p { margin: 8px 0 0; font-size: 17px; color: var(--ink-2); }
 .store-head-side { font-size: 14px; line-height: 1.43; text-align: right; color: var(--ink); white-space: nowrap; }
 .store-head-side b { display: block; font-weight: 600; }

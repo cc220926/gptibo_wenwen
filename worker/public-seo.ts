@@ -641,11 +641,15 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
       try {
         const partner = await resolvePartner(readEnv, scope.slug)
         if (!partner) return notFound(request, base)
-        brand = partner.name
         if (related) {
           const [catalog, platform] = await Promise.all([partnerCatalog(readEnv, partner), platformProductVisibility(readEnv)])
+          brand = catalog.partner.name
           const product = catalog.plans.find(plan => '/product/' + plan.product_id === related)
           if (product && !platform.hiddenProductIds.some(id => id === product.product_id)) productHref = base + related
+        } else {
+          const settings = await readEnv.INTEREST_DB.prepare('SELECT name FROM partner_branding WHERE partner_id=?')
+            .bind(partner.id).first<{ name: string }>()
+          brand = settings?.name || partner.name
         }
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return notFound(request, base)

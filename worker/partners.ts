@@ -10,6 +10,7 @@ import { emailValue, mailConfigured, partnerLimit, requirePartner, sendPartnerIn
 import { referralCodePattern } from '../shared/partner-link.ts'
 import { provisionPartner } from './partner-provision.ts'
 import { supportContactsRoute, supportContactsSettings } from './support-contacts.ts'
+import { partnerBranding, partnerBrandingRoute } from './partner-branding.ts'
 import { announcementRoute, announcementSettings } from './announcements.ts'
 import { defaultSupplyRoute } from './partner-default-prices.ts'
 import { visitorSummary } from './visitors.ts'
@@ -31,9 +32,11 @@ export async function resolvePartner(env: Env, slug: unknown) {
 export async function partnerCatalog(env: Env, p: Partner) {
   const allowedProducts = partnerProductIds(env)
   const rows = (await env.INTEREST_DB.prepare('SELECT c.id,c.product_id,c.name,c.purchase_note,pp.price_cents,CASE WHEN c.partner_enabled=1 THEN c.enabled ELSE 0 END enabled,c.renewal_only,pp.version FROM catalog_plans c JOIN partner_prices pp ON pp.plan=c.id WHERE pp.partner_id=? ORDER BY c.rowid').bind(p.id).all<{ product_id: string }>()).results
-  const { productIds, hiddenProductIds = [] } = await productOrderSettings(env, p.id)
+  const [{ productIds, hiddenProductIds = [] }, { name, logo, pageTitle, description }] = await Promise.all([
+    productOrderSettings(env, p.id), partnerBranding(env, p.id),
+  ])
   const hidden = [...new Set([...hiddenProductIds, ...partnerExcludedProducts(env)])]
-  return { plans: rows.filter(row => allowedProducts.some(id => id === row.product_id) && !hidden.some(id => id === row.product_id)), productOrder: productIds, hiddenProductIds: hidden, partner: { name: p.name, slug: p.slug }, mode: 'demo' }
+  return { plans: rows.filter(row => allowedProducts.some(id => id === row.product_id) && !hidden.some(id => id === row.product_id)), productOrder: productIds, hiddenProductIds: hidden, partner: { name: name || p.name, slug: p.slug, logo, pageTitle, description }, mode: 'demo' }
 }
 const eligible = eligibleSql()
 const profit = profitSql()
@@ -117,6 +120,7 @@ export async function partnerRoutes(request: Request, env: Env, url: URL) {
   if (path === '/api/partner/payout-account') return savePayoutAccount(request, env, p)
   if (path === '/api/partner/visitors' && request.method === 'GET') return json(await visitorSummary(env, url, p.id))
   if (path === '/api/partner/support-contacts') return supportContactsRoute(request, env, p)
+  if (path === '/api/partner/branding' || path === '/api/partner/branding/logo') return partnerBrandingRoute(request, env, p, path.endsWith('/logo'))
   if (path === '/api/partner/announcement') return announcementRoute(request, env, p)
   if (path === '/api/partner/product-order') return productOrderRoute(request, env, p)
   if (path === '/api/partner/dashboard' && request.method === 'GET') return json(await partnerDashboard(env, p))
@@ -199,13 +203,17 @@ export async function adminPartnerRoutes(request: Request, env: Env, url: URL) {
   }
   const orderDetail = path.match(/^\/api\/admin\/partners\/([a-f0-9-]{36})\/orders\/(YMX-[A-F0-9]{32}|[a-f0-9-]{36})$/)
   if (orderDetail && method === 'GET') return orders(env, orderDetail[1], url, orderDetail[2])
-  const match = path.match(/^\/api\/admin\/partners\/([a-f0-9-]{36})(?:\/(prices\/([a-z0-9-]+)|orders|order-summary|preview|invitation|support-contacts|announcement|product-order))?$/)
+  const match = path.match(/^\/api\/admin\/partners\/([a-f0-9-]{36})(?:\/(prices\/([a-z0-9-]+)|orders|order-summary|preview|invitation|support-contacts|branding|announcement|product-order))?$/)
   if (match) {
     const p = await db.prepare('SELECT * FROM partners WHERE id=?').bind(match[1]).first<Partner>()
     if (!p) throw new ApiError('代理不存在。', 404)
     if (match[2] === 'product-order') {
       if (method !== 'GET') throw new ApiError('请由代理在工作台调整商品排序。', 405)
       return json(await productOrderSettings(env, p.id))
+    }
+    if (match[2] === 'branding') {
+      if (method !== 'GET') throw new ApiError('请由代理在工作台修改店铺形象。', 405)
+      return json(await partnerBranding(env, p.id))
     }
     if (match[2] === 'announcement') {
       if (method !== 'GET') throw new ApiError('请由代理在工作台修改公告。', 405)
