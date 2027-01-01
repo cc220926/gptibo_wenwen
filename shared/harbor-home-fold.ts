@@ -86,7 +86,7 @@ export function renderHarborHomeSections(options?: FirstPaint) {
     </div>
     ${options ? '' : `<div hidden class="harbor-answer" id="plan-tips">
       <b>在自己的账号上开通或续费</b>
-      <p>平时写作、查资料或偶尔写代码，可以先选 Plus。经常连续编程、碰到用量上限，再考虑 Pro 5×。如果一周还没过完就经常用完额度，再比较 Pro 10× 和 25×。</p>
+      <p>本站 Pro 10X、20X、50X 分别对应 Pro 100、200、500。</p>
       <p>倍数不能直接换算成消息条数。下单前请核对套餐详情和账号要求。</p>
       <a href="/help/plus-vs-pro">对比 Plus 和 Pro →</a>
     </div>`}

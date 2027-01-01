@@ -118,9 +118,9 @@ function setupSubscription(template: DocumentFragment) {
   template.getElementById('t-faq')!.textContent = '常见问题'
 }
 
-function setupHarborShop(template: DocumentFragment, partner: boolean) {
+function setupHarborShop(template: DocumentFragment, partner: boolean, blog?: string) {
   setupSubscription(template)
-  if (!partner) template.getElementById('steps')!.insertAdjacentHTML('beforeend', purchaseGuideMarkup('/product/chatgpt'))
+  if (!partner) template.getElementById('steps')!.insertAdjacentHTML('beforeend', purchaseGuideMarkup('/product/chatgpt', [], blog))
   const tiles = template.querySelector('.tiles')!
   tiles.innerHTML = renderHarborHomeFold() + renderHarborCodex() + simpleCatalog
   const chiclets = template.querySelector('.chiclets')!
@@ -292,7 +292,7 @@ export function StorefrontDesign(props: Props) {
     // Only the checked-in template is parsed as markup. Store values are bound as text.
     const template = document.createElement('template')
     template.innerHTML = markup
-    setupHarborShop(template.content, latest.current.props.partner)
+    setupHarborShop(template.content, latest.current.props.partner, latest.current.props.blog)
     surface.append(template.content)
     root.replaceChildren(style, surface)
     surface.querySelector('#home .coast-trust')!.after(activitySlot)

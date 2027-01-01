@@ -273,6 +273,35 @@ check('Main Chinese home opens the configured notice only on request', { partner
   await dialog.waitFor({ state: 'hidden' })
 })
 
+check('Public Pro aliases preserve original plan IDs and prices with a legacy catalog', {
+  partner: false, route: '/product/chatgpt#plan-pro-20x',
+}, async page => {
+  const options = page.locator('#detail #opts label.opt')
+  await options.first().waitFor()
+  for (const [id, alias, price] of [['pro-5x', 'Pro 10X', '623'], ['pro-20x', 'Pro 20X', '1,234'], ['pro-25x', 'Pro 50X', '3,200']]) {
+    const option = options.filter({ has: page.locator('input[value="' + id + '"]') })
+    assert.equal((await option.locator('b').innerText()).trim(), alias)
+    assert.ok((await option.locator('.p').innerText()).replaceAll(',', '').includes(price.replaceAll(',', '')))
+  }
+  assert.ok(await page.locator('#detail #opts input[value="pro-20x"]').isChecked())
+  assert.match(await page.locator('#bagName').textContent(), /Pro 20X/)
+  assert.match(await page.locator('#steps .purchase-reading').textContent(), /Pro 20X 对应官方 Pro 200/)
+})
+
+check('Credit cost explanation follows the current quote after a refresh', {
+  partner: false, plans: credits, route: '/product/codex-credits',
+}, async (page, catalog, refresh) => {
+  const reading = page.locator('.purchase-reading:visible')
+  await reading.waitFor()
+  assert.match(await reading.innerText(), /250 点 · 每 100 点 ¥39\.40/)
+  assert.match(await reading.innerText(), /500 点 · 每 100 点 ¥37\.20/)
+  catalog.plans[0].price_cents = 9900
+  catalog.plans[1].enabled = 0
+  await refresh()
+  await reading.getByText(/250 点 · 每 100 点 ¥39\.60/).waitFor()
+  assert.doesNotMatch(await reading.innerText(), /500 点 · 每 100 点/)
+})
+
 check('Main shop aligns the four live prices, and keeps the purchase notice when plans disappear',
   { partner: false, announcement: { ...notice, title: '购前须知｜下单前请仔细阅读' }, plans: [...tiers, ...credits] },
   async (page, catalog, refresh) => {
@@ -923,7 +952,9 @@ check('English partner deck follows added and removed offers', { locale: 'en', p
         const text = document.querySelectorAll('.store-tier-copy, .store-tier-price')
         return text.length === 2 * count && [...text].every(node => getComputedStyle(node).opacity === '1')
       }, expected.length)
-      assert.deepEqual(await deck.locator('.store-tier-name').allTextContents(), expected.map(p => p.name))
+      // Keep the legacy catalog fixture. UI aliases are keyed by stable IDs, never by the old name.
+      const aliases = { plus: 'Plus', 'pro-5x': 'Pro 10X', 'pro-20x': 'Pro 20X', 'pro-25x': 'Pro 50X' }
+      assert.deepEqual(await deck.locator('.store-tier-name').allTextContents(), expected.map(p => aliases[p.id]))
       const prices = await cards.locator('.store-tier-price').allTextContents()
       assert.deepEqual(prices.map(text => text.match(/^¥[\d.]+/)?.[0]),
         expected.map(p => '¥' + (p.price_cents / 100).toFixed(p.price_cents % 100 ? 2 : 0)))
@@ -1311,7 +1342,7 @@ check('Removing the selected plan shows its last shop quote and requires an expl
     assert.equal(await stale.count(), 1)
     assert.equal(await page.locator('[data-buy]:visible, .mobile-purchase-bar:visible').count(), 0)
     assert.match(await stale.innerText(), /Plus.*¥128\.5/)
-    await stale.getByRole('button').filter({ hasText: 'Pro 5×' }).click()
+    await stale.getByRole('button').filter({ hasText: 'Pro 10X' }).click()
     await assertProDetail(page)
   })
 

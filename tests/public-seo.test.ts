@@ -897,7 +897,7 @@ test('blog links appear only on the main store and only when a valid blog origin
 test('revised buying guides preserve canonical URLs and report their own review dates', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   const guides = [
-    { slug: 'plus-vs-pro', product: 'chatgpt', detail: 'Pro 200（本站 Pro 10×）', updated: '2027-01-01' },
+    { slug: 'plus-vs-pro', product: 'chatgpt', detail: 'Pro 200（本站 Pro 20X）', updated: '2027-01-01' },
     { slug: 'codex-credits', product: 'codex-credits', detail: '按重置前的点数缺口选规格', updated: '2027-01-01' },
   ]
   const sitemap = await (await s.get('/sitemap.xml')).text()
@@ -1257,4 +1257,56 @@ test('Codex tutorials expose searchable examples, topic links, local illustratio
     }
   }
   assert.equal(images.size, 8)
+})
+
+test('public Pro labels distinguish shop aliases from official tiers without renaming stored plans', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const rows = [
+    ['pro-5x', 'Pro 5×', 'Pro 10X', 'Pro 100', 699],
+    ['pro-20x', 'Pro 10×', 'Pro 20X', 'Pro 200', 1200],
+    ['pro-25x', 'Pro 25×', 'Pro 50X', 'Pro 500', 3350],
+  ] as const
+  for (const [id, old, , , price] of rows) {
+    s.db.prepare('UPDATE catalog_plans SET name=?,enabled=1,price_cents=? WHERE id=?').run(old, price * 100, id)
+  }
+  const product = await (await s.get('/product/chatgpt')).text()
+  const pricing = await (await s.get('/pricing')).text()
+  const help = await (await s.get('/help/plus-vs-pro')).text()
+  for (const [id, old, name, official, price] of rows) {
+    assert.ok(product.includes(name + '（官方 ' + official + '） · ¥' + price), name)
+    assert.ok(pricing.includes('#plan-' + id + '">' + name + ' ↗'), id)
+    assert.ok(help.includes(official + '（本站 ' + name + '）'))
+    assert.equal(bootstrap(product).plans.find((p: {id: string}) => p.id === id).name, old)
+  }
+  assert.ok(product.includes('旧订单'))
+})
+
+test('credit facts show only current public unit prices and explain variable usage without scripts', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.exec("UPDATE catalog_plans SET enabled=1,price_cents=CASE id WHEN 'codex-credits-250' THEN 9900 ELSE 19750 END WHERE id IN ('codex-credits-250','codex-credits-500')")
+  const read = async () => (await (await s.get('/product/codex-credits')).text()).split('<main ')[1].split('</main>')[0]
+  const html = await read()
+  assert.ok(html.includes('250 点 · 每 100 点 ¥39.60'))
+  assert.ok(html.includes('500 点 · 每 100 点 ¥39.50'))
+  assert.ok(html.includes('API 余额') && html.includes('任务次数'))
+  assert.ok(!html.includes('1000 点 · 每 100 点'))
+  const closed = await fixture(); t.after(() => closed.db.close())
+  closed.db.exec("UPDATE catalog_plans SET enabled=0 WHERE product_id='codex-credits'")
+  const paused = await (await closed.get('/product/codex-credits')).text()
+  assert.ok(!paused.includes('每 100 点 ¥'))
+})
+
+test('product reading links use only the validated public blog and stay on topic', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const read = async (id: string) => (await (await s.get('/product/' + id)).text()).split('<main ')[1].split('</main>')[0]
+  assert.doesNotMatch(await read('chatgpt'), /\/posts\//)
+  s.env.STOREFRONT_BLOG_ORIGIN = 'https://blog.example.invalid'
+  const chat = await read('chatgpt')
+  const credits = await read('codex-credits')
+  assert.ok(chat.includes('href="https://blog.example.invalid/posts/choose-chatgpt-plan"'))
+  assert.ok(credits.includes('href="https://blog.example.invalid/posts/codex-credit-duration"'))
+  assert.ok(credits.includes('href="https://blog.example.invalid/posts/subscription-or-api"'))
+  assert.doesNotMatch(chat, /posts\/codex-credit-duration/)
+  s.env.STOREFRONT_BLOG_ORIGIN = 'https://bad.example/path'
+  assert.doesNotMatch(await read('codex-credits'), /\/posts\//)
 })

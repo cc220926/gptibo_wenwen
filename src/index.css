@@ -139,3 +139,4 @@
 .purchase-reading { margin-block: 1.5rem; line-height: 1.8; font-size: .94rem; }
 .purchase-reading h2 { font-weight: 600; font-size: 1.1rem; }
 .purchase-reading p { margin-top: .5rem; }
+.purchase-reading p + h2 { margin-top: 1rem; }
