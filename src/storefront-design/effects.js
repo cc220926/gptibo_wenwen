@@ -163,6 +163,19 @@ export function startEffects(root, get) {
 
   const shot = $('#shot')
   const terms = $('#service-terms')
+  const guide = $('#purchase-guide')
+  const video = guide.querySelector('video')
+  const failure = guide.querySelector('[role=status]')
+  on(video, 'error', () => {
+    video.hidden = true
+    failure.hidden = false
+  })
+  on(guide, 'close', () => {
+    if (guide.open) return
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
+  })
   for (const item of $$('.feedback-card')) {
     on(item, 'click', () => {
       $('#shotTitle').textContent = item.querySelector('span').textContent
@@ -172,7 +185,7 @@ export function startEffects(root, get) {
     })
   }
   for (const button of $$('[data-terms]')) on(button, 'click', () => terms.showModal())
-  for (const dialog of [shot, terms]) {
+  for (const dialog of [shot, terms, guide]) {
     on(dialog, 'click', event => {
       if (event.target !== dialog) return
       const rect = dialog.getBoundingClientRect()
@@ -232,6 +245,16 @@ export function startEffects(root, get) {
     const target = el.dataset.jump || el.dataset.scroll
     if (el.tagName === 'A' && el.dataset.page && el.origin === location.origin && !el.target && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault()
+      if (el.getAttribute('aria-controls') === guide.id && guide.showModal) {
+        failure.hidden = true
+        video.hidden = false
+        guide.showModal()
+        video.src = video.dataset.src
+        // Native controls remain available if the browser requires another tap.
+        video.play().catch(() => {})
+        return
+      }
+      if (guide.open) guide.close()
       const page = el.dataset.page
       const samePage = page === (get().detail ? 'product/chatgpt' : 'store')
       if (target && samePage) { scrollTo(target); return }
@@ -254,6 +277,7 @@ export function startEffects(root, get) {
   return {
     present, repaint: () => setPlan(get().selected),
     dispose() {
+      video.pause()
       listeners.abort()
       disconnectPurchase?.()
       observers.forEach(item => item.disconnect())

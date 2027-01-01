@@ -33,6 +33,7 @@ PUBLIC_HOSTS = {
 BINARY_ASSETS = {'public/email-logo.png', 'public/email-shop.png', 'src/assets/hero.png'}
 # Reviewed artwork bytes; changed files must be reviewed again.
 REVIEWED_BINARY_ASSETS = {
+    'public/harbor/purchase-guide.mp4': 'a95618a9f340cdae45b7b4bf9a54dc067c48048d43bb07f49dffb3f2c2b87c94',
     'public/harbor/boats.webp': '860fca0408ca39fde3535edfafd5cb6aa21b6edd34f2bcaf2b30bd70ca5713be',
     'public/harbor/coast.webp': 'd5f77f56ea20980a029b51367dfb8f44d157b4fca6c916a946441d7c044a4a74',
     'public/harbor/watercolor.webp': '9e71815588a23cc09c644df41a9167a50e07ba2ed991278b6cc2fa2e010c430b',
@@ -126,7 +127,11 @@ def scan(root, files):
                 findings.append((name, 0, 'reviewed feedback image changed'))
             continue
         if name in REVIEWED_BINARY_ASSETS:
-            expected_format = (data[:4] == b'RIFF' and data[8:12] == b'WEBP') if path.suffix == '.webp' else data.startswith(b'\x89PNG\r\n\x1a\n')
+            expected_format = {
+                '.webp': data[:4] == b'RIFF' and data[8:12] == b'WEBP',
+                '.png': data.startswith(b'\x89PNG\r\n\x1a\n'),
+                '.mp4': data[4:12] == b'ftypisom',
+            }.get(path.suffix, False)
             if hashlib.sha256(data).hexdigest() != REVIEWED_BINARY_ASSETS[name] or not expected_format:
                 findings.append((name, 0, 'reviewed binary asset changed'))
             continue

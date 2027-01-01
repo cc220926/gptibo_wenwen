@@ -97,6 +97,12 @@
     </button>
   </div>
 </section>
+<dialog class="harbor-dialog" id="purchase-guide" aria-labelledby="purchase-title">
+  <form method="dialog"><h2 id="purchase-title">如何购买</h2><button aria-label="关闭购买视频" autofocus>×</button></form>
+  <video controls muted playsinline preload="none" data-src="/harbor/purchase-guide.mp4" aria-label="ChatGPT 订阅下单与付款演示"></video>
+  <p role="status" hidden>视频暂时无法播放，请查看文字版购买流程。</p>
+  <a href="#/chatgpt" data-scroll="steps">查看文字版购买流程 →</a>
+</dialog>
 <dialog class="harbor-dialog" id="shot" aria-labelledby="shotTitle" aria-describedby="shotCap">
   <form method="dialog"><h2 id="shotTitle"></h2><button aria-label="关闭截图" autofocus>×</button></form>
   <img alt="" id="shotImg"><p id="shotCap"></p>
