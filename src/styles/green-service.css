@@ -1,0 +1,93 @@
+/* Reuse the storefront offer panel and controls for Muse and merchant services. */
+.shop-product.shop-service { --service-accent: var(--shop-highlight); }
+.shop-service .detail-offer:is(.service-product-options, .service-product-summary) {
+  position: static;
+  border: 0;
+  background: var(--shop-cloud);
+}
+.shop-service .detail-copy .service-summary-support { margin: 0; font: inherit; color: var(--shop-highlight); }
+.shop-service .service-spec-heading { margin: 0; flex-wrap: wrap; }
+.shop-service .service-spec-heading span { color: var(--shop-muted); font-size: 13px; }
+.shop-service .detail-offer h2 { font-size: 21px; line-height: 1.4; font-weight: 650; margin: 0; }
+.shop-service .detail-offer .service-specs { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; margin: 10px 0 0; }
+.shop-service .service-specs :is(.service-spec,button) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 5px 12px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 0;
+  min-height: 62px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--shop-rule);
+  color: var(--shop-text);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.shop-service .service-specs .service-spec.selected,
+.shop-service .service-specs button[aria-pressed="true"] {
+  color: var(--shop-highlight);
+  background: transparent;
+  box-shadow: none;
+}
+.shop-service .service-specs button[aria-pressed="true"] { box-shadow: inset 3px 0 var(--shop-title); padding-left: 12px; }
+.shop-service .service-specs :is(.service-spec,button):hover { color: var(--shop-highlight); }
+.shop-service .service-spec-title { align-items: center; font-size: 16px; line-height: 1.5; }
+.shop-service .service-spec-title input { margin: 0; }
+.shop-service .service-specs .service-spec-status { color: var(--shop-muted); margin: 0 0 0 25px; grid-column: 1; }
+.shop-service .service-specs small { display: block; margin-top: 5px; color: var(--shop-muted); font-size: 13px; }
+.shop-service .service-spec-price { grid-area: 1 / 2; margin: 0; gap: 0; }
+.shop-service .service-spec-price :is(strong,span), .shop-service .service-specs button > strong { font-weight: 650; font-size: 21px; letter-spacing: -.03em; }
+.shop-service .service-summary-price { padding: 0; margin: 17px 0 4px; align-items: center; border: 0; font-size: 15px; }
+.shop-service .service-summary-price strong { font-size: 36px; line-height: 1.15; letter-spacing: -.045em; }
+.shop-service .service-purchase-consent { color: var(--shop-muted); gap: 3px; font-size: 14px; }
+.shop-service .service-purchase-consent :is(label,input) { cursor: pointer; }
+.shop-service .detail-offer .detail-primary { margin-top: 10px; width: 100%; }
+.shop-service .service-product-options .detail-primary { margin-top: 24px; }
+.shop-service .detail-offer .detail-primary:hover:not(:disabled) { background: var(--shop-fill); }
+.shop-service .service-product-note, .shop-service .service-faq-section {
+  border-top: 1px solid var(--shop-rule);
+  padding: 48px 0;
+}
+.shop-service .service-product-note h3, .shop-service .service-section-heading h2 {
+  font-weight: 650;
+  font-size: clamp(24px,2.4vw,32px);
+  line-height: 1.3;
+  letter-spacing: -.025em;
+}
+.shop-service .service-product-note p, .shop-service .service-faq-list [data-slot=accordion-content] {
+  font-size: 15px;
+  color: var(--shop-muted);
+  line-height: 1.8;
+  max-width: unset;
+}
+.shop-service .service-product-note p { overflow-wrap: anywhere; white-space: pre-line; margin-top: 12px; }
+.shop-service .service-faq-section .service-section-heading button { margin-top: 12px; color: var(--shop-highlight); font-size: 14px; }
+.shop-service .service-faq-list [data-slot=accordion-trigger] { font-size: 16px; }
+.shop-service .service-faq-list [data-slot=accordion-trigger-icon] { color: var(--shop-highlight); }
+.shop-service-notice.service-notice-dialog .service-notice-scroll p { font-size: 14px; }
+.shop-service-notice.service-notice-dialog footer button:last-child {
+  background: var(--store-blue);
+  color: var(--store-paper);
+}
+@media (max-width: 700px) {
+  .shop-service .detail-offer h2 { font-size: 19px; }
+  .shop-service .service-spec-title { font-size: 14px; gap: 7px; }
+  .shop-service .service-specs :is(.service-spec,button) { padding-block: 12px; min-height: 54px; gap: 4px 8px; }
+  .shop-service .service-spec-price :is(strong,span) { font-size: 18px; }
+  .shop-service .service-summary-price strong { font-size: 30px; }
+  .shop-service .service-purchase-consent { font-size: 13px; }
+  .shop-service .service-product-note, .shop-service .service-faq-section { padding: 32px 0; }
+  .shop-service .service-faq-section { padding-bottom: 92px; }
+  .shop-service .service-mobile-purchase { background: var(--shop-paper); box-shadow: 0 -1px 0 var(--shop-rule); border: 0; padding-inline: 16px; }
+  .shop-service .service-mobile-purchase span { font-size: 12px; }
+  .shop-service .service-mobile-purchase button, .shop-service .service-mobile-purchase button:hover:not(:disabled) {
+    color: var(--shop-paper);
+    background: var(--shop-fill);
+    border-radius: 11px;
+    padding-inline: 16px;
+  }
+}

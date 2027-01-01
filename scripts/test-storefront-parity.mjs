@@ -165,10 +165,92 @@ for (const locale of ['zh-CN', 'en']) {
     assert.equal(await page.locator('.announcement-dialog:visible').count(), 0)
   })
 }
-check('Main Chinese home keeps the inline announcement', { partner: false, announcement: notice }, async page => {
-  await page.locator('.home-notice summary').click()
-  assert.equal(await page.locator('.home-notice p').innerText(), notice.content)
-  assert.equal(await page.locator('.announcement-dialog:visible').count(), 0)
+check('Main Chinese home opens the configured notice only on request', { partner: false, announcement: notice }, async page => {
+  const dialog = page.getByRole('dialog', { name: notice.title })
+  await page.locator('#home-plans').waitFor()
+  assert.equal(await dialog.count(), 0)
+  await page.locator('.hero-actions [data-action=notice]').click()
+  assert.equal(await dialog.locator('.announcement-content').innerText(), notice.content)
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+})
+
+check('Main shop aligns the four live prices, and keeps the purchase notice when plans disappear',
+  { partner: false, announcement: { ...notice, title: '购前须知｜下单前请仔细阅读' }, plans: [...tiers, ...credits] },
+  async (page, catalog, refresh) => {
+    const offers = page.locator('#home-plans a:visible')
+    const noticeToggle = page.locator('#home [data-action=notice]:visible')
+    await offers.first().waitFor()
+    const introduction = page.locator('.harbor-hero [data-description]')
+    assert.equal(await introduction.innerText(), 'ChatGPT 订阅与 Codex 点数服务')
+    assert.equal(await page.locator('#home .plan-stage, #home .terminal').count(), 0)
+    const positions = () => offers.locator('em').evaluateAll(nodes => nodes.map(node => {
+      const { y, left } = node.getBoundingClientRect()
+      return { y, left }
+    }))
+    const desktop = await positions()
+    assert.equal(desktop.length, 4)
+    assert.equal(new Set(desktop.map(p => p.y)).size, 1)
+    assert.equal(new Set(desktop.map(p => p.left)).size, 4)
+    await page.setViewportSize({ width: 390, height: 844 })
+    const mobile = await positions()
+    assert.equal(new Set(mobile.map(p => p.y)).size, 2)
+    assert.equal(new Set(mobile.map(p => p.left)).size, 2)
+    const plus = offers.first()
+    await plus.focus()
+    catalog.plans[0].price_cents = 13200
+    catalog.plans[1].enabled = 0
+    catalog.plans[2].delisted = 1
+    await refresh()
+    await page.locator('#home-plans a[data-unavailable]:visible').waitFor()
+    assert.equal(await offers.count(), 3)
+    assert.equal(await plus.locator('em').textContent(), '¥132/月')
+    assert.ok(await plus.evaluate(el => el.matches(':focus')))
+    assert.equal(await offers.nth(1).locator('strong').textContent(), '暂停售卖')
+    const dialog = page.getByRole('dialog', { name: catalog.announcement.title })
+    await noticeToggle.click()
+    assert.equal(await dialog.locator('.announcement-content').innerText(), notice.content)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    catalog.plans = credits
+    await refresh()
+    await page.locator('#chatgpt').waitFor({ state: 'hidden' })
+    assert.equal(await offers.count(), 0)
+    assert.equal(await introduction.innerText(), 'Codex 点数服务')
+    await noticeToggle.click()
+    assert.equal(await dialog.locator('.announcement-content').innerText(), notice.content)
+    await page.keyboard.press('Escape')
+    await page.locator('#codex .codex-item:visible').waitFor()
+  })
+
+check('Mobile navigation, support and plan selection', { partner: false, supportContacts: { email: 'shop@example.test' } }, async page => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const menu = page.locator('.shop-menu')
+  await menu.click()
+  const nav = page.locator('#shop-nav')
+  await nav.waitFor()
+  await page.keyboard.press('Escape')
+  await nav.waitFor({ state: 'hidden' })
+  assert.ok(await menu.evaluate(node => node === document.activeElement))
+  await menu.click()
+  await nav.getByRole('button', { name: '联系客服' }).press('Enter')
+  await nav.waitFor({ state: 'hidden' })
+  const support = page.locator('.support-contacts-dialog')
+  assert.equal(await support.locator('dd').innerText(), 'shop@example.test')
+  await page.keyboard.press('Escape')
+  await support.waitFor({ state: 'hidden' })
+  await page.locator('.shop-menu:focus').waitFor()
+  await menu.click()
+  await nav.getByText('套餐价格').click()
+  await nav.waitFor({ state: 'hidden' })
+  assert.ok(await page.locator('#home-plans').evaluate(node => node.matches(':focus')))
+  await page.locator('.plan-guide').click()
+  await page.locator('#plan-tips a[href="/help/plus-vs-pro"]').waitFor()
+  const compare = page.locator('#home-plans')
+  const rows = await compare.locator('em').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().y))
+  assert.equal(new Set(rows).size, 2)
+  await compare.locator('a[href$="#plan-pro-25x"]').click()
+  await page.locator('#opts input[value="pro-25x"]:checked').waitFor({ state: 'attached' })
 })
 
 check('Checkout preloads on a purchasable product without starting a challenge before purchase',
@@ -798,25 +880,56 @@ const branding = {
   headline: 'AI 订阅与数字工具服务',
   description: '为个人和团队提供 ChatGPT Plus、Pro 及其他数字工具，可随时查看订单进度。',
 }
-check('Main shop keeps the merchant intro above the product navigation across catalog refreshes',
+check('Main shop keeps one visible catalog heading and the merchant meta description across refreshes',
   { partner: false, platformBranding: branding }, async (page, catalog, refresh) => {
-    const heading = page.locator('#home .store-head')
-    async function checkPosition() {
-      assert.equal(await heading.locator('h2').innerText(), branding.headline)
-      assert.equal(await heading.locator('[data-description]').innerText(), branding.description)
-      const rect = await heading.boundingBox()
-      const nav = await page.locator('#home .chiclets').boundingBox()
-      assert.ok(rect.y + rect.height <= nav.y, 'Merchant intro should precede product navigation')
+    const hero = page.locator('#home h1')
+    async function checkHeading() {
+      await hero.waitFor()
+      assert.equal(await page.locator('h1:visible').count(), 1)
+      assert.equal(await hero.innerText(), branding.headline)
+      assert.equal(await page.locator('.harbor-hero [data-description]').innerText(), branding.description)
+      assert.equal(await page.locator('meta[name=description]').getAttribute('content'), branding.description)
+      assert.equal(await page.locator('.store-head, .harbor-extra, .trust, .footer, .site-footer').count(), 0)
+      assert.equal(await page.getByText(branding.headline, { exact: true }).count(), 1)
+      assert.equal(await page.locator('footer.harbor-footer').count(), 1)
+      const heading = await hero.boundingBox()
+      const nav = await page.locator('.chiclets').boundingBox()
+      assert.ok(heading.y + heading.height <= nav.y)
     }
-    await checkPosition()
+    await checkHeading()
     await page.setViewportSize({ width: 390, height: 844 })
-    await checkPosition()
+    await checkHeading()
     for (const plans of [credits, tiers]) {
       catalog.plans = plans
       await refresh()
       await page.locator('#chatgpt').waitFor({ state: plans === tiers ? 'visible' : 'hidden' })
-      await checkPosition()
+      await checkHeading()
     }
+  })
+
+check('Main shop keeps feedback, policy and public links available without the previous footer',
+  { partner: false, plans: [...tiers, ...credits] }, async page => {
+    const footer = page.locator('.harbor-footer')
+    await footer.waitFor()
+    for (const path of ['/help/', '/help/plus-vs-pro', '/pricing', '/about', '/orders']) {
+      await footer.locator('a[href="' + path + '"]:visible').first().waitFor()
+    }
+    assert.equal(await page.locator('.feedback-card').count(), 6)
+    assert.equal(await page.locator('#shotImg').getAttribute('src'), null)
+    await page.locator('.feedback-card').first().click()
+    await page.locator('#shot[open]').waitFor()
+    assert.ok(await page.locator('#shotImg').evaluate(img => img.decode().then(() => img.naturalWidth > 0)))
+    await page.keyboard.press('Escape')
+    await footer.locator('[data-terms]:visible').click()
+    await page.locator('#service-terms[open]').waitFor()
+    assert.match(await page.locator('#service-terms').innerText(), /30 天质保/)
+    await page.keyboard.press('Escape')
+    await page.locator('#home-plans a').first().click()
+    await page.locator('#detail').waitFor()
+    assert.equal(await page.locator('footer:visible').count(), 1)
+    await page.locator('.detail-crumb a').click()
+    await page.locator('#home').waitFor()
+    assert.equal(await page.locator('footer:visible').count(), 1)
   })
 
 async function assertNoExtraSections(page) {
@@ -824,6 +937,86 @@ async function assertNoExtraSections(page) {
   assert.equal(await page.getByText(/看看 ChatGPT 能做什么|看使用示例/).count(), 0)
   assert.equal(await page.locator('.home-hero-links, #chatgpt nav[aria-label="套餐与售后"], #chatgpt [data-store-contact]').count(), 0)
 }
+
+check('Mobile lighthouse and boats respect reduced motion, pause and resume', { partner: false }, async page => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const control = page.locator('.motion-switch')
+  await page.locator('#home-plans').waitFor()
+  assert.ok(await control.isHidden())
+  const animations = () => page.locator('#home').evaluate(home =>
+    home.getAnimations({ subtree: true })
+      .filter(animation => ['lamp-light', 'lamp-sweep', 'harbor-float', 'harbor-drift', 'glimmer'].includes(animation.animationName))
+      .map(animation => [animation.animationName, animation.playState]))
+  assert.deepEqual(await animations(), [])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await control.waitFor()
+  const active = await animations()
+  assert.equal(active.filter(([name]) => name === 'harbor-float').length, 5)
+  assert.deepEqual(new Set(active.map(([name]) => name)), new Set(['lamp-light', 'lamp-sweep', 'harbor-float', 'harbor-drift', 'glimmer']))
+  await control.click()
+  assert.deepEqual((await animations()).map(([, state]) => state), active.map(() => 'paused'))
+  await control.click()
+  assert.deepEqual((await animations()).map(([, state]) => state), active.map(() => 'running'))
+})
+
+check('Mobile purchase guide keeps its text contrast and the product header retains the home logo',
+  { partner: false, platformBranding: { ...branding, logo: '/brands/shop.svg' } }, async page => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const guide = page.locator('.mobile-actions [data-scroll=steps]')
+    const colors = () => guide.evaluate(el => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor])
+    const logo = () => page.locator('.shop-header .brand').evaluate(el => getComputedStyle(el, '::before').backgroundImage)
+    await guide.waitFor()
+    const homeLogo = await logo()
+    assert.match(homeLogo, /sunrise\.svg/)
+    const normal = await colors()
+    await guide.hover()
+    assert.deepEqual(await colors(), normal)
+    await guide.click()
+    await page.locator('#detail').waitFor()
+    assert.equal(await logo(), homeLogo)
+    assert.ok(await page.locator('.shop-header .shop-brand-avatar').isHidden())
+    await page.setViewportSize({ width: 1200, height: 940 })
+    await page.locator('.shop-header .shop-brand-avatar').waitFor()
+    assert.equal(await logo(), 'none')
+  })
+
+check('Mobile harbor shortcuts share FAQ answers and retain feedback, footer and order navigation',
+  { partner: false, plans: [...tiers, ...credits], platformBranding: branding }, async page => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const dock = page.locator('.harbor-dock')
+    await page.locator('#home-plans').waitFor()
+    assert.ok(await dock.isHidden())
+    const services = page.locator('.harbor-services a:visible')
+    await services.first().scrollIntoViewIfNeeded()
+    assert.ok(await services.evaluateAll(links => links.every(link => link.offsetHeight >= 52)))
+    await page.locator('.harbor-assurances [aria-controls=invoice-tips]').click()
+    await page.locator('#invoice-tips').waitFor()
+    const faq = page.locator('.harbor-question[aria-controls=invoice-tips]')
+    assert.equal(await faq.getAttribute('aria-expanded'), 'true')
+    await faq.click()
+    assert.ok(await page.locator('#invoice-tips').isHidden())
+    await page.locator('[aria-controls=home-feedback]').click()
+    await page.locator('.feedback-card').first().waitFor()
+    assert.equal(await page.locator('.feedback-controls button svg:visible').count(), 2)
+    await page.getByRole('button', { name: '下一条反馈' }).click()
+    await page.waitForFunction(() => document.querySelector('#storefront-design').shadowRoot.getElementById('why').scrollLeft > 0)
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }))
+    await dock.waitFor()
+    await page.locator('[aria-controls=harbor-links]').click()
+    await page.locator('.harbor-footer a[href="/pricing"]').waitFor()
+    const dockTop = (await dock.boundingBox()).y
+    const footerItems = page.locator('.harbor-links :is(a,button):visible, .harbor-signature a:visible')
+    assert.ok(await footerItems.evaluateAll((items, limit) => items.every(item => {
+      const rect = item.getBoundingClientRect()
+      return rect.bottom <= limit && item.contains(item.getRootNode().elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+    }), dockTop), 'all expanded footer links should be reachable above the dock without another scroll')
+    await dock.locator('[aria-current]').click()
+    await dock.waitFor({ state: 'hidden' })
+    await page.locator('.harbor-quick').scrollIntoViewIfNeeded()
+    await dock.locator('[data-action=orders]').click()
+    await page.waitForURL(origin + '/orders')
+    await dock.waitFor({ state: 'hidden' })
+  })
 
 check('Mobile shop keeps all four plan shortcuts without the secondary links',
   { partner: false, announcement: notice, platformBranding: branding }, async page => {
@@ -1014,8 +1207,19 @@ for (const [shop, locale, width] of [[mainShop, 'zh-CN', 1200], [mainShop, 'en',
       const home = page.locator(chinese ? '#home' : 'main .store-home')
       const accountCard = chinese ? '.tile-wide' : '.store-product:has(' + contactAction + ')'
       const smsCard = (chinese ? '.codex-item' : '.store-product') + ':has(' + externalAction + ')'
-      await checkAccount(page, home.locator(accountCard), locale, shop.supportContacts)
-      await checkSms(home.locator(smsCard), locale)
+      if (chinese && !shop.partner) {
+        // The primary catalog links to detail pages. The other layouts use inline controls.
+        await home.locator('.account-link').click()
+        await checkAccount(page, page.locator('.service-info .detail-offer'), locale, shop.supportContacts)
+        await page.locator('.info-more').click()
+        await home.locator('a[href="#info-codex-sms"]').click()
+        await checkSms(page.locator('.service-info .detail-offer'), locale)
+        await page.locator('.info-more').click()
+        await home.waitFor()
+      } else {
+        await checkAccount(page, home.locator(accountCard), locale, shop.supportContacts)
+        await checkSms(home.locator(smsCard), locale)
+      }
       assert.equal(await home.locator(retiredLinks).count(), 0)
       for (const id of ['codex-credits', 'muse']) {
         assert.ok(await home.locator('a[href*="/product/' + id + '"]').first().isVisible(), id)
@@ -1031,6 +1235,54 @@ for (const [shop, locale, width] of [[mainShop, 'zh-CN', 1200], [mainShop, 'en',
       await search.waitFor({ state: 'hidden' })
     })
 }
+
+check('Main product cards open matching details and return to the catalog', mainShop, async page => {
+  const grid = page.locator('#more-products')
+  const hero = page.locator('.shop-product .detail-hero:visible')
+  await grid.waitFor()
+  assert.equal(await grid.locator('.harbor-services a:visible').count(), 5)
+  assert.equal(await page.locator('.harbor-tools a:visible').count(), 2)
+  await page.locator('.shop-support').click()
+  const support = page.locator('.support-contacts-dialog')
+  await support.waitFor()
+  await page.keyboard.press('Escape')
+  await support.waitFor({ state: 'hidden' })
+  for (const [path, title] of [
+    ['#info-gpt-plus', 'ChatGPT Plus 成品号'], ['#info-codex-sms', 'Codex 接码'],
+    ['#info-claude-api', 'Claude API'], ['#info-gemini-pro', 'Gemini Pro'],
+    ['/product/codex-credits', 'Codex 点数'], ['/product/muse', 'MuseAI'],
+  ]) {
+    const info = path.startsWith('#')
+    // The entire card opens details, including the space around the price.
+    await page.locator('#home :is(.harbor-tools, .harbor-services) a[href$="' + path + '"]').click()
+    await hero.waitFor()
+    assert.ok((await hero.locator('h1').innerText()).includes(title))
+    assert.ok(await hero.locator('.detail-offer .detail-primary').isVisible())
+    assert.ok(await hero.evaluate(el => el.getBoundingClientRect().top < innerHeight))
+    if (info) {
+      assert.equal(await page.locator('.purchase-workspace,.service-summary-buy,.mobile-purchase-bar').count(), 0)
+      await hero.locator('.info-more').click()
+    } else await page.locator('#shop-nav').getByText('全部商品').click()
+    await grid.waitFor()
+    if (!info) {
+      await page.waitForFunction(() => window.scrollY < 2)
+      continue
+    }
+    await page.waitForFunction(() => {
+      const card = document.querySelector('#storefront-design')?.shadowRoot?.querySelector('#more-products a')
+      const headerBottom = document.querySelector('.site-header').getBoundingClientRect().bottom
+      const sectionTop = card?.closest('#more-products').getBoundingClientRect().top
+      const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+      return card && card.getBoundingClientRect().bottom <= innerHeight &&
+        sectionTop >= headerBottom - 1 && (atEnd || sectionTop <= headerBottom + 16)
+    })
+  }
+})
+
+check('Assisted detail links respect a hidden catalog entry', { ...mainShop, hiddenProductIds: ['custom-gpt'], route: '/#info-gpt-plus' }, async page => {
+  await page.locator('.empty-orders h1').filter({ hasText: '已下架' }).waitFor()
+  assert.equal(await page.locator('.service-info, .purchase-workspace, .mobile-purchase-bar').count(), 0)
+})
 
 for (const [id, locale] of [['gpt-plus', 'zh-CN'], ['custom-gpt', 'en'], ['codex-sms', 'en'], ['custom-sms', 'zh-CN']]) {
   check('Old bookmark cannot reopen local checkout ' + id, { ...mainShop, locale, route: '/product/' + id }, async page => {

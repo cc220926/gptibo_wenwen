@@ -33,6 +33,15 @@ PUBLIC_HOSTS = {
 BINARY_ASSETS = {'public/email-logo.png', 'public/email-shop.png', 'src/assets/hero.png'}
 # Reviewed artwork bytes; changed files must be reviewed again.
 REVIEWED_BINARY_ASSETS = {
+    'public/harbor/boats.webp': '860fca0408ca39fde3535edfafd5cb6aa21b6edd34f2bcaf2b30bd70ca5713be',
+    'public/harbor/coast.webp': 'd5f77f56ea20980a029b51367dfb8f44d157b4fca6c916a946441d7c044a4a74',
+    'public/harbor/dawn.webp': '56a5320f84776f5f22095130f8dc607f04ea8fe9a2dd6cf2591f075a61064bd3',
+    'public/harbor/fleet.webp': 'bbd5e47a082c1ff82d8861c0490cf93edd8fc310584fb7bca9ece482ddd09158',
+    'public/harbor/lighthouse.webp': 'fec361357e58564bb13230e438948c3099888eecc85cea58cec4a53f22eb1a93',
+    'public/harbor/mail.webp': 'aa018f8b4f5959ca58ae6eaee2bd8b29245ecda256f61a95e1abda444f4f9e56',
+    'public/harbor/terminal.webp': '0b1336a2e1122299cdef35cec73da6cb4bdd84a6a360ec09103259f07ad1f502',
+    'public/harbor/village.webp': 'b53c11f4234324bee71c571ed845fb87c014ee08e04ce6ca1237caa6572d685d',
+    'public/harbor/waves.webp': '05e5fd435fee221bd801fe207a3c1d11c34ea70e14e4aa05b3cf72ee2794a7b7',
     'public/images/og-default.png': '7f5d1ad2f53b4f60f4106cc06d735e2f7fa00502dbfab6125ea03a47eedb58d9',
     'public/products/claude-api-original-motion.webp': 'd5b7b558607e866f87312ef934296fe55f512fb441244e5833ca0fddc7382230',
     'public/feedback/service-feedback.png': '2bfb81c197fb9831c07cc6fad0637c94b60f9f5a371c3bdec32f0608f1e15505',

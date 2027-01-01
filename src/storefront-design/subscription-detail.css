@@ -1,0 +1,96 @@
+.surface:not(.home-polished) {
+  --white: var(--shop-paper);
+  --mist: var(--shop-cloud);
+  --ink: var(--shop-text);
+  --ink-2: var(--shop-muted);
+  --ink-3: var(--shop-muted);
+  --hair: var(--shop-rule);
+  --blue: var(--shop-highlight);
+  --blue-hover: var(--shop-title);
+  --link: var(--shop-highlight);
+}
+#detail :is(#choose,#steps,#faq) { scroll-margin-top: 0; }
+#detail .plan-title, #detail .summary-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+#detail .plan-title h2 { margin: 0; color: var(--ink); font-size: 21px; font-weight: 650; line-height: 1.4; }
+#detail .opts { gap: 0; margin-top: 10px; }
+#detail .opts .opt {
+  min-height: 62px;
+  padding: 12px 0;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+#detail .opts .opt:is(:hover,:has(input:checked)) { color: var(--shop-highlight); background: transparent; border-color: var(--hair); }
+#detail .opts .opt:has(input:disabled) { color: var(--ink-2); }
+#detail .opts input { accent-color: var(--shop-title); }
+#detail .opt i, #detail .opt .d, #detail .opt b::before { display: none; }
+#detail .opt .p { font-size: 21px; font-weight: 650; letter-spacing: -.03em; }
+#detail .opt .p small { font-size: 13px; font-weight: 450; letter-spacing: 0; }
+#detail .summary-total { margin-top: 22px; }
+#detail .total-price { font-size: 36px; font-weight: 680; color: var(--ink); letter-spacing: -.045em; line-height: 1.15; }
+#detail .lnav { position: static; margin-top: 20px; background: none; border: 0; min-height: 0; }
+#detail .facts {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  margin: 0;
+  gap: 28px;
+  padding: 32px 0;
+}
+#detail .facts li { display: block; padding: 0; border: 0; line-height: 1.6; }
+#detail .facts svg { margin: 0 0 10px; color: var(--shop-highlight); }
+#detail .facts b { margin-bottom: 4px; font-size: 15px; }
+#detail .facts sup { line-height: 0; }
+#detail .detail-process .lede { margin-top: 10px; }
+#detail .faq-sec { border-top: 1px solid var(--hair); padding: 48px 0 64px; }
+#detail .faq-sec .wrap { width: 100%; }
+#detail .faq-sec h2 { font-size: 30px; line-height: 1.4; letter-spacing: -.03em; font-weight: 650; }
+#detail .faq summary { padding: 18px 0; font-size: 16px; line-height: 1.5; }
+#detail .faq summary::after { color: var(--shop-highlight); font-size: 24px; }
+#detail .faq details p { margin: -4px 0 18px; padding: 0; font-size: 15px; max-width: 54em; line-height: 1.75; }
+@media (max-width: 1000px) {
+  #detail .facts { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }
+}
+@media (max-width: 899px) {
+  #detail .faq-sec { padding: 32px 0; }
+  #detail .faq-sec h2 { font-size: 24px; }
+  #detail .faq { margin-top: 20px; }
+}
+@media (min-width: 761px) {
+  #detail .bag { display: none; }
+}
+@media (max-width: 760px) {
+  #detail .bag { position: fixed; inset: auto 0 0; }
+  #detail .bag[inert] { visibility: hidden; }
+  #detail .bag-in { width: min(620px, 100% - 32px); min-height: 66px; }
+  #detail .bag-txt span { display: none; }
+  #detail .bag .pill { background: var(--shop-fill); color: var(--shop-paper) !important; border-radius: 11px; min-height: 44px; font-weight: 600; }
+}
+@media (max-width: 600px) {
+  #detail .plan-title h2 { font-size: 19px; }
+  #detail .opts { margin-top: 6px; }
+  #detail .opts .opt { gap: 9px; min-height: 54px; }
+  #detail .opt .p { font-size: 19px; }
+  #detail .summary-total, #detail .lnav { margin-top: 16px; }
+  #detail .total-price { font-size: 30px; }
+  #detail .facts { grid-template-columns: 1fr; gap: 18px; padding: 26px 0; }
+  #detail .facts li { display: flex; }
+  #detail .facts svg { margin: 2px 0 0; }
+  #detail .facts b { margin-bottom: 2px; }
+}
+@media (max-width: 420px) {
+  #detail .bag-txt { flex: 1 1 72px; }
+  #detail .bag-txt b { font-size: 14px; white-space: normal; }
+  #detail .bag .pill { padding-inline: 12px; }
+}

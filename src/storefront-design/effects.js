@@ -28,10 +28,10 @@ export function startEffects(root, get) {
   const say = msg => { toast.textContent = msg; toast.classList.add('show'); clearTimeout(timer); timer = later(() => toast.classList.remove('show'), 2400) }
 
   const PLANS = {
-    'plus':    { name: 'Plus',    cls: 'c-plus',  cap: '日常问答、写作与学习' },
-    'pro-5x':  { name: 'Pro 5×',  cls: 'c-pro5',  cap: '对应官方 Pro 100（$100/月）' },
-    'pro-20x': { name: 'Pro 10×', cls: 'c-pro10', cap: '对应官方 Pro 200（$200/月）' },
-    'pro-25x': { name: 'Pro 25×', cls: 'c-pro25', cap: '对应官方 Pro 500（$500/月）' },
+    'plus':    { name: 'Plus',    cls: 'c-plus',  cap: '日常问答、写作与学习', lead: '适合日常问答、写作和学习，也能用来整理资料、分析文件。' },
+    'pro-5x':  { name: 'Pro 5×',  cls: 'c-pro5',  cap: '对应官方 Pro 100（$100/月）', lead: '比 Plus 提供更高的使用额度，适合每天用 Codex 写代码的开发者。' },
+    'pro-20x': { name: 'Pro 10×', cls: 'c-pro10', cap: '对应官方 Pro 200（$200/月）', lead: '适合高频使用 Codex 编程、调试和处理长时间任务的开发者。' },
+    'pro-25x': { name: 'Pro 25×', cls: 'c-pro25', cap: '对应官方 Pro 500（$500/月）', lead: '适合同时推进多个项目，频繁使用 Codex 和深度研究工具的用户。' },
   }
   let shown = null
   let flip = null
@@ -39,7 +39,7 @@ export function startEffects(root, get) {
     if (!Object.prototype.hasOwnProperty.call(PLANS, id)) return
     if (flip) { flip.onfinish = null; flip.cancel(); flip = null }
     const card = $('#galleryCard')
-    if (animate && shown && shown !== id && !reduced() && card.animate && card.getClientRects().length) {
+    if (animate && shown && shown !== id && !reduced() && card?.animate && card.getClientRects().length) {
       const base = getComputedStyle(card).transform
       flip = card.animate([{ transform: base }, { transform: base + ' rotateY(90deg)' }], { duration: 170, easing: 'ease-in' })
       flip.onfinish = () => {
@@ -55,10 +55,16 @@ export function startEffects(root, get) {
     const p = PLANS[id] || PLANS.plus
     const price = get().prices[id] ?? '—'
     const input = $(`input[name=plan][value="${id}"]`); if (input) input.checked = true
-    const card = $('#galleryCard'); card.className = 'card ' + p.cls
     $('#gName').textContent = p.name
-    $('#gPrice').innerHTML = price + '<small>/月</small>'
-    $('#gCap').textContent = p.cap
+    if (get().partner) {
+      $('#galleryCard').className = 'card ' + p.cls
+      $('#gPrice').innerHTML = price + '<small>/月</small>'
+      $('#gCap').textContent = p.cap
+    } else {
+      $('[data-plan-crumb]').textContent = 'ChatGPT ' + p.name + ' 充值'
+      $('#gCap').textContent = p.lead
+      $('#detail .total-price').textContent = price
+    }
     $('#bagName').textContent = 'ChatGPT ' + p.name
     $('#bagPrice').innerHTML = price + '<small> /月</small>'
   }
@@ -66,9 +72,30 @@ export function startEffects(root, get) {
     get().select(event.target.value)
     setPlan(event.target.value, true)
   })
+  const toggleSection = (button, expanded) => {
+    button.setAttribute('aria-expanded', String(expanded))
+    if (button.getAttribute('aria-controls') === 'harbor-links') {
+      $('.harbor-footer').toggleAttribute('data-expanded', expanded)
+    }
+  }
   const scrollTo = (id, smooth = true) => {
-    const element = root.getElementById(id)
+    if (id === 'ticket' && !get().partner) {
+      $('#service-terms').showModal()
+      return
+    }
+    const element = id === 'codex' && !get().partner
+      ? $('#codex .codex-item:not([hidden])')
+      : root.getElementById(id)
     if (!element) return
+    const disclosure = element.closest('details')
+    if (disclosure) disclosure.open = true
+    if (phone.matches && !get().partner) {
+      for (const section of ['home-feedback', 'harbor-links']) {
+        if (root.getElementById(section).contains(element)) {
+          toggleSection($(`[aria-controls="${section}"]`), true)
+        }
+      }
+    }
     if (element.hasAttribute('tabindex')) element.focus({ preventScroll: true })
     element.scrollIntoView({ behavior: smooth && !reduced() ? 'smooth' : 'instant' })
   }
@@ -84,41 +111,170 @@ export function startEffects(root, get) {
     bag.removeAttribute('inert')
     navBuy.removeAttribute('inert')
     if (!phone.matches || !get().detail) return
-    const headerHeight = (sharedHeader?.offsetHeight ?? 0) + nav.offsetHeight
+    const partner = get().partner
+    const headerHeight = (sharedHeader?.offsetHeight ?? 0) + (partner ? nav.offsetHeight : 0)
     const current = new IntersectionObserver(([entry]) => {
       if (current !== optionsObserver) return
       bag.toggleAttribute('inert', entry.isIntersecting)
-      navBuy.toggleAttribute('inert', !entry.isIntersecting)
+      if (partner) navBuy.toggleAttribute('inert', !entry.isIntersecting)
     }, { rootMargin: '-' + headerHeight + 'px 0px 0px' })
     optionsObserver = current
-    current.observe($('#opts'))
+    current.observe(partner ? $('#opts') : navBuy)
   }
   on(phone, 'change', watchPurchaseOptions)
   const headerObserver = new ResizeObserver(watchPurchaseOptions)
   if (sharedHeader) headerObserver.observe(sharedHeader)
   headerObserver.observe(nav)
   observers.push(headerObserver)
-  const stage = $('.plan-stage')
-  const lineup = $('.lineup')
-  const passes = $$('.plan-stage [data-plan]')
-  const links = $$('.lineup a')
-  const previewPlan = link => {
-    const active = passes.find(card => !card.hidden && link?.hash === '#plan-' + card.dataset.plan)
-    stage.toggleAttribute('data-previewing', Boolean(active))
-    for (const card of passes) card.toggleAttribute('data-preview', card === active)
+  let previewPlan
+  if (get().partner) {
+    const stage = $('.plan-stage')
+    const lineup = $('.lineup')
+    const passes = $$('.plan-stage [data-plan]')
+    const links = $$('.lineup a')
+    previewPlan = link => {
+      const active = passes.find(card => !card.hidden && link?.hash === '#plan-' + card.dataset.plan)
+      stage.toggleAttribute('data-previewing', Boolean(active))
+      for (const card of passes) card.toggleAttribute('data-preview', card === active)
+    }
+    links.forEach(link => {
+      const preview = () => previewPlan(link)
+      on(link, 'pointerenter', event => { if (event.pointerType !== 'touch') preview() })
+      on(link, 'focus', preview)
+    })
+    on($('.membership'), 'pointerleave', () => previewPlan(links.find(link => link === root.activeElement)))
+    on(lineup, 'focusout', () => previewPlan(null))
+    // The artwork isn't a focus target. Keep focus on its price link until click
+    // so that mousedown doesn't remove the very card receiving the press.
+    on(stage, 'mousedown', event => {
+      if (event.button === 0 && lineup.contains(root.activeElement)) event.preventDefault()
+    })
+    passes.forEach(c => on(c, 'click', () => { get().navigate('product/chatgpt', '#plan-' + c.dataset.plan) }))
   }
-  links.forEach(link => {
-    const preview = () => previewPlan(link)
-    on(link, 'pointerenter', event => { if (event.pointerType !== 'touch') preview() })
-    on(link, 'focus', preview)
-  })
-  on($('.membership'), 'pointerleave', () => previewPlan(links.find(link => link === root.activeElement)))
-  on(lineup, 'focusout', () => previewPlan(null))
-  // The artwork isn't a focus target. Keep focus on its price link until click
-  // so that mousedown doesn't remove the very card receiving the press.
-  on(stage, 'mousedown', event => {
-    if (event.button === 0 && lineup.contains(root.activeElement)) event.preventDefault()
-  })
+  if (!get().partner) {
+    const home = $('#home')
+    // Reuse the original answers, links and dialogs across both layouts.
+    const help = $('.harbor-help')
+    const privacy = $('#privacy-tips')
+    const placeHelp = () => {
+      if (phone.matches) {
+        $('#more-products').after(help)
+        $('.harbor-safety').after(privacy)
+      } else {
+        $('#flow').after(help)
+        help.append(privacy)
+      }
+    }
+    placeHelp()
+    on(phone, 'change', placeHelp)
+    const revealPanel = id => {
+      if (!phone.matches) return
+      // Leave room for the copyright and About link after the footer links.
+      const block = id === 'harbor-links' ? 'start' : 'nearest'
+      root.getElementById(id).scrollIntoView({ block, behavior: reduced() ? 'instant' : 'smooth' })
+    }
+    for (const button of $$('[aria-controls=home-feedback], [aria-controls=harbor-links]')) {
+      on(button, 'click', () => {
+        const open = button.getAttribute('aria-expanded') !== 'true'
+        toggleSection(button, open)
+        if (open) revealPanel(button.getAttribute('aria-controls'))
+      })
+    }
+    const dock = $('.harbor-dock')
+    const motion = $('.motion-switch')
+    const setPaused = paused => {
+      home.toggleAttribute('data-still', paused)
+      motion.title = paused ? '播放首页动效' : '暂停首页动效'
+      motion.setAttribute('aria-label', motion.title)
+    }
+    try { setPaused(sessionStorage.getItem('harbor-paused') === 'true') } catch { /* Storage may be disabled. */ }
+    on(motion, 'click', () => {
+      const paused = !home.hasAttribute('data-still')
+      setPaused(paused)
+      try { sessionStorage.setItem('harbor-paused', String(paused)) } catch { /* Keep the in-page setting. */ }
+    })
+    const visible = new Set()
+    const watchHarbor = observer(entries => {
+      for (const { isIntersecting, target } of entries) {
+        if (target.classList.contains('harbor-hero')) dock.toggleAttribute('inert', isIntersecting)
+        if (isIntersecting) visible.add(target)
+        else visible.delete(target)
+      }
+      home.toggleAttribute('data-offscreen', !visible.size)
+    })
+    watchHarbor.observe($('.harbor-hero'))
+    watchHarbor.observe($('#home-plans'))
+
+    // Touch browsers may defer :active until release. Let scrolling cancel the press.
+    let pressed
+    const release = () => {
+      pressed?.removeAttribute('data-pressed')
+      pressed = null
+    }
+    on(home, 'pointerdown', event => {
+      if (!event.isPrimary || event.pointerType !== 'touch' || reduced()) return
+      release()
+      pressed = event.target.closest('.tiles a')
+      pressed?.setAttribute('data-pressed', '')
+    })
+    on(window, 'pointerup', release, { capture: true })
+    on(window, 'pointercancel', release, { capture: true })
+    on(window, 'blur', release)
+
+    const list = $('#why')
+    const [prev, next] = $$('.feedback-controls button')
+    const updateArrows = () => {
+      prev.disabled = list.scrollLeft <= 1
+      next.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1
+    }
+    for (const button of [prev, next]) {
+      on(button, 'click', () => {
+        const [first, second] = list.children
+        const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left
+        list.scrollBy({ left: Number(button.dataset.scrollBy) * step, behavior: reduced() ? 'instant' : 'smooth' })
+      })
+    }
+    on(list, 'scroll', updateArrows, { passive: true })
+    const resize = new ResizeObserver(updateArrows)
+    resize.observe(list)
+    observers.push(resize)
+    updateArrows()
+
+    const shot = $('#shot')
+    const terms = $('#service-terms')
+    for (const item of $$('.feedback-card')) {
+      on(item, 'click', () => {
+        $('#shotTitle').textContent = item.querySelector('span').textContent
+        $('#shotImg').src = item.dataset.image
+        $('#shotCap').textContent = item.dataset.cap
+        shot.showModal()
+      })
+    }
+    for (const button of $$('[data-terms]')) on(button, 'click', () => terms.showModal())
+    for (const dialog of [shot, terms]) {
+      on(dialog, 'click', event => {
+        if (event.target !== dialog) return
+        const rect = dialog.getBoundingClientRect()
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close()
+      })
+    }
+
+    // A service shortcut and its FAQ row control the same answer.
+    const serviceToggles = $$('.harbor-help button[aria-controls], .harbor-safety button')
+    for (const group of [[$('.plan-guide')], serviceToggles]) {
+      for (const button of group) on(button, 'click', () => {
+        const id = button.getAttribute('aria-controls')
+        const open = root.getElementById(id).hidden
+        for (const trigger of group) {
+          const panel = root.getElementById(trigger.getAttribute('aria-controls'))
+          const expanded = open && panel.id === id
+          trigger.setAttribute('aria-expanded', String(expanded))
+          panel.hidden = !expanded
+        }
+        if (open) revealPanel(id)
+      })
+    }
+  }
   const present = () => {
     const state = get()
     const detail = state.detail
@@ -126,12 +282,13 @@ export function startEffects(root, get) {
     $('#home').hidden = detail
     $('#detail').hidden = !detail
     if (changed) {
-      previewPlan(null)
+      for (const dialog of $$('dialog[open]')) dialog.close()
+      previewPlan?.(null)
       watchPurchaseOptions()
       const page = detail ? $('#detail') : $('#home')
       page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter')
     }
-    $('#crumb').textContent = detail ? 'ChatGPT' : '商店'
+    if (state.partner) $('#crumb').textContent = detail ? 'ChatGPT' : '商店'
     if (detail) {
       const tier = location.hash.slice(1).replace(/^plan-/, '')
       const found = Object.hasOwn(PLANS, tier) && (!state.partner || Object.hasOwn(state.prices, tier))
@@ -140,14 +297,14 @@ export function startEffects(root, get) {
       setPlan(selected)
     }
     const fragment = location.hash.slice(1)
-    const anchor = ({ help: detail ? 'faq' : 'help', 'store-help':'help', 'how-it-works':'steps', subscriptions:'choose' })[fragment] ?? fragment
+    const anchor = ({ 't-help': 'help', help: detail ? 'faq' : 'help', 'store-help':'help', 'how-it-works':'steps', subscriptions:'choose' })[fragment] ?? fragment
     if (anchor && !anchor.startsWith('plan-')) frame(() => scrollTo(anchor, changed))
   }
   on(window, 'hashchange', present)
   on(root, 'click', event => {
     const el = event.target.closest('a,button')
     if (!el) {
-      if (event.target.closest('#claude')) $('[data-claude]')?.click()
+      if (get().partner && event.target.closest('#claude')) $('[data-claude]')?.click()
       return
     }
     if (el.hasAttribute('data-buy')) {
@@ -167,7 +324,6 @@ export function startEffects(root, get) {
     if (el.dataset.action && !el.dataset.action.startsWith('product/') && el.dataset.action !== 'orders') {
       event.preventDefault(); get().action(el.dataset.action); return
     }
-    if (el.dataset.scrollBy) { $('#why').scrollBy({ left: Number(el.dataset.scrollBy) * 320, behavior: reduced() ? 'instant' : 'smooth' }); return }
     const target = el.dataset.jump || el.dataset.scroll
     if (el.tagName === 'A' && el.dataset.page && el.origin === location.origin && !el.target && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault()
@@ -180,7 +336,7 @@ export function startEffects(root, get) {
     if (el.tagName === 'BUTTON' && el.dataset.action === 'orders') get().action('orders')
   })
   /* ---------- motion ---------- */
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const calm = !get().partner || reduced()
   if (!calm) {
     $('.surface').classList.add('motion')
     // rise-in for tile copy and art, staggered within each tile
@@ -210,12 +366,16 @@ export function startEffects(root, get) {
     }
     box.innerHTML = '<span class="caret"></span>'; later(step, 400)
   }
-  passes.forEach(c => on(c, 'click', () => { get().navigate('product/chatgpt', '#plan-' + c.dataset.plan) }))
   /* ---------- trust bits ---------- */
   // support is online 9:00–23:00 Beijing time
   const bjHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(new Date()))
   const online = bjHour >= 9 && bjHour < 23
-  $$('[data-status]').forEach(el => { el.classList.toggle('on', online); el.querySelector('[data-status-text]').textContent = online ? '客服在线，一般 10 分钟内回复' : '客服已下线，明早 9:00 起回复；可以先自助下单' })
+  for (const el of $$('[data-status]')) {
+    el.classList.toggle('on', online)
+    const label = el.querySelector('[data-status-text]')
+    if (get().partner) label.textContent = online ? '客服在线，一般 10 分钟内回复' : '客服已下线，明早 9:00 起回复；可以先自助下单'
+    else label.textContent = online ? '客服在线 · 9:00–23:00' : '客服时间 · 9:00–23:00'
+  }
   // count-up when the number comes into view
   const counter = $('[data-count]')
   if (!calm && counter) {
@@ -224,10 +384,6 @@ export function startEffects(root, get) {
       const f = now => { const k = Math.min(1, (now - t0) / dur), ease = 1 - Math.pow(1 - k, 3); counter.textContent = Math.round(Number(counter.dataset.count) * ease); if (k < 1) frame(f) }; frame(f) }), { threshold: .6 }).observe(counter)
   }
   if (!calm) { const ob = observer(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); ob.unobserve(e.target) } }), { threshold: .35 }); [$('.rail'), $('#ticket')].forEach(el => el && ob.observe(el)) }
-  // customer screenshots open full size
-  const shot = $('#shot')
-  $$('.voice').forEach(v => on(v, 'click', () => { $('#shotImg').src = v.querySelector('img').src; $('#shotImg').alt = v.dataset.cap; $('#shotCap').textContent = v.dataset.cap; shot.showModal() }))
-  on(shot, 'click', e => { if (e.target === shot) shot.close() })
   present()
   return {
     present, repaint: () => { if (!flip) paint(get().selected) },
@@ -239,7 +395,7 @@ export function startEffects(root, get) {
       timers.forEach(id => window.clearTimeout(id))
       frames.forEach(id => window.cancelAnimationFrame(id))
       if (flip) { flip.onfinish = null; flip.cancel() }
-      if (shot.open) shot.close()
+      for (const dialog of $$('dialog[open]')) dialog.close()
     },
   }
 }

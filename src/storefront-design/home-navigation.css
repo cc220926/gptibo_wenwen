@@ -1,0 +1,218 @@
+/* These variables apply to the primary Chinese storefront, including its shadow root. */
+.store-polished.shop-home {
+  --shop-paper: #fff;
+  --shop-fill: var(--shop-highlight);
+  color: var(--shop-text);
+  --shop-highlight: #065fe5;
+  --shop-title: #004ebd;
+  --shop-text: #10131b;
+  --shop-muted: #434d60;
+  --shop-rule: #e7ebf2;
+  --shop-cloud: #f4f7fc;
+  --harbor-tint: #dfedff;
+  background: var(--shop-paper);
+}
+.store-polished.harbor-home { background: var(--shop-cloud); }
+:root[data-storefront-theme="dark"] .store-polished.shop-home {
+  --shop-text: #f4f7ff;
+  --shop-muted: #c0cde1;
+  --shop-highlight: #91c2ff;
+  --shop-title: #b7d8ff;
+  --shop-paper: #1c2739;
+  --shop-cloud: #0e1624;
+  --shop-rule: #32415a;
+  --harbor-tint: #223e65;
+  --harbor-art-filter: invert(1) contrast(1.035) hue-rotate(180deg) brightness(1.48) saturate(.84);
+  --harbor-art-blend: screen;
+  --harbor-night: brightness(.58) saturate(1.25);
+  --harbor-reflection: #99caff35;
+  --harbor-dusk: linear-gradient(120deg,#0e2744,#234970);
+  --harbor-sky: linear-gradient(118deg,#102744f5 0%,#0e3158c9 43%,#12345e63 87%);
+  --harbor-headline: #fff;
+  --harbor-caption: #e2efff;
+  --harbor-link-hover: #fff;
+}
+.store-polished > .shop-header {
+  background: var(--shop-paper);
+  border-bottom: 1px solid var(--shop-rule);
+  height: 68px;
+  color: var(--shop-text);
+  backdrop-filter: none;
+}
+.store-polished .shop-header .header-inner {
+  width: min(1392px,92%);
+  padding: 0;
+  gap: 14px;
+  display: flex;
+  flex-wrap: nowrap;
+}
+.shop-header .header-inner .brand { font-size: 20px; font-weight: 710; gap: 8px; color: inherit; }
+.shop-header .header-inner .brand > :is(svg,.shop-brand-avatar) { width: 38px; height: 38px; }
+.shop-header #shop-nav, .shop-header .shop-actions {
+  display: flex;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 500;
+  gap: clamp(4px,1vw,14px);
+}
+.shop-header #shop-nav { flex: 1; }
+.shop-header :where(#shop-nav,.shop-actions) :is(button,a) {
+  background: transparent;
+  border: 0;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  color: inherit;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  padding: 0 8px;
+  border-radius: 8px;
+  min-height: 42px;
+  font: inherit;
+}
+
+.shop-header #shop-nav .header-search { margin-left: auto; width: auto; }
+.shop-header #shop-nav .language-button { font-size: 13px; }
+.shop-header #shop-nav [aria-current] {
+  color: var(--shop-highlight);
+  font-weight: 650;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: inset 0 -3px;
+}
+.shop-header .shop-actions .shop-support {
+  color: var(--shop-highlight);
+  background: var(--store-tint);
+  padding-inline: 17px;
+  border-radius: 24px;
+  font-weight: 600;
+}
+.shop-header :where(#shop-nav,.shop-actions) :is(a,button):hover { color: var(--shop-highlight); background: var(--shop-cloud); }
+@media (min-width: 980px) {
+  .shop-header #shop-nav > :first-child { margin-left: auto; }
+  .shop-header #shop-nav .mobile-only, .shop-header .shop-actions :is(.shop-menu,.mobile-only) { display: none; }
+}
+@media (max-width: 979px) {
+  .store-polished > .shop-header { height: 52px; }
+  .store-polished .shop-header .header-inner { width: calc(100% - 20px); min-height: 0; gap: 4px; }
+  .shop-header .header-inner .brand { font-size: 17px; gap: 5px; }
+  .shop-header .header-inner .brand > :is(svg,.shop-brand-avatar) { width: 29px; height: 29px; }
+  .shop-header .shop-actions { margin-left: auto; flex: none; gap: 3px; }
+  .shop-header .shop-actions :is(button,.shop-support) { padding: 0 6px; background: none; color: inherit; font-size: 13px; gap: 4px; }
+  .shop-header .shop-actions .shop-support { color: var(--shop-highlight); }
+  .shop-header #shop-nav {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    z-index: 1;
+    background: var(--shop-paper);
+    box-shadow: 0 12px 16px #0001;
+    border-bottom: 1px solid var(--shop-rule);
+    padding: 10px 14px 15px;
+    height: auto;
+    max-height: 75dvh;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .shop-header #shop-nav[data-open="false"], .shop-header #shop-nav .desktop-only, .shop-header .desktop-only { display: none; }
+  .shop-header #shop-nav :is(a,button,.header-search) { margin: 0; min-height: 44px; box-shadow: none; }
+}
+@media (max-width: 365px) {
+  .shop-header .header-inner .brand { font-size: 14px; }
+  .shop-header .shop-orders svg { display: none; }
+  .shop-header .shop-actions :is(button,.shop-support) { padding-inline: 3px; }
+}
+
+/* Keep the search icon for an empty filter result. */
+[data-harbor] .empty-orders:is([role=status],[data-empty])::before,
+body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .result-icon {
+  content: "";
+  display: block;
+  width: 144px;
+  height: 72px;
+  margin: 0 auto 16px;
+  border-radius: 0;
+  background: url('/harbor/boats.webp') left top / 200% 200% no-repeat;
+  mix-blend-mode: multiply;
+}
+[data-harbor] .empty-orders[data-empty] .empty-icon,
+body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .processing-spinner { display: none; }
+body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .result-icon {
+  background-position: right top;
+  width: 124px;
+  height: 62px;
+}
+:root[data-storefront-theme="dark"] [data-harbor] .empty-orders::before,
+:root[data-storefront-theme="dark"] body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .result-icon {
+  filter: invert(1) contrast(1.035) hue-rotate(180deg) brightness(1.48) saturate(.84);
+  mix-blend-mode: screen;
+}
+body:has(.store-layout[data-harbor]) .purchase-flow .live-success-summary .result-icon.success {
+  width: 124px;
+  border-radius: 16px;
+  background: url('/harbor/lighthouse.webp') center / cover;
+  justify-items: start;
+  padding-left: 12px;
+}
+body:has(.store-layout[data-harbor]) .live-success-summary .t-success-check {
+  background: #fff;
+  color: #087e59;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-harbor] .empty-orders[role=status]::before,
+  body:has(.store-layout[data-harbor]) .purchase-flow .live-processing .result-icon {
+    animation: harbor-depart 4s ease-in-out;
+  }
+}
+@keyframes harbor-depart {
+  0% { transform: translateX(-9px); }
+  35% { transform: translate(-5px,-3px) rotate(2deg); }
+  70% { transform: translate(-2px,1px) rotate(-1deg); }
+  100% { transform: none; }
+}
+
+.shop-header #shop-nav .harbor-support { display: none; }
+@media (max-width: 760px) {
+  .store-polished.harbor-home {
+    --shop-cloud: #f3f8fa;
+    --shop-text: #0b1c34;
+    --shop-muted: #354e65;
+    --shop-rule: #e3ecef;
+    --shop-highlight: #007381;
+    --shop-title: #075960;
+    --harbor-tint: #d7eef1;
+    --dock-glass: #ffffffb8;
+    --shore: #cdeaf1;
+    --bay-veil: linear-gradient(90deg,#fff 5%,#ffffffeb 31%,#ffffff9c 48%,#ffffff00 64%);
+  }
+  :root[data-storefront-theme="dark"] .store-polished.harbor-home {
+    --shop-highlight: #8adddf;
+    --dock-glass: #192e42ce;
+    --shore: #144859;
+    --bay-veil: linear-gradient(90deg,#1c2739 22%,#1c2739eb 44%,#1c27392b 77%);
+    --bay-shade: linear-gradient(#16253cc7,#16253c40 44%,#09274080);
+    --safety: #ffc075;
+  }
+  .store-polished.harbor-home > .shop-header { height: 46px; border-bottom: 0; }
+  .harbor-home .shop-header .header-inner { width: calc(100% - 28px); }
+  .shop-home .shop-header .brand { gap: 6px; font-size: clamp(14px,4.1vw,19px); }
+  .shop-home .shop-header .brand::before {
+    content: "";
+    flex: none;
+    width: 2em;
+    aspect-ratio: 84 / 46;
+    background: url('/harbor/sunrise.svg') center / contain no-repeat;
+  }
+  .shop-home .shop-header .brand > :is(svg,.shop-brand-avatar),
+  .harbor-home .shop-header .shop-orders svg,
+  .harbor-home .shop-header .shop-actions .shop-support { display: none; }
+  .harbor-home .shop-header #shop-nav .harbor-support { display: inline-flex; }
+  .harbor-home .shop-header .shop-actions { gap: 0; }
+  .harbor-home .shop-header .shop-actions button { min-height: 44px; padding: 0 7px; }
+  .harbor-home .shop-header .shop-actions .shop-menu { width: 40px; padding: 0 0 0 10px; }
+  .shop-home .shop-header .shop-brand-name { font-family: "Songti SC","STSong",serif; font-weight: 700; }
+}
