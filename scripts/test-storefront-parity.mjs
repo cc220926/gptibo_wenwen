@@ -96,6 +96,7 @@ for (const [width, height, colorScheme, shopPath, slug] of [
         assert.match(response.headers.get('X-Robots-Tag'), /noindex, nofollow/)
       } else assert.equal(await first.locator('a[href="/pricing"]').count(), 1)
       const initial = await geometry(first)
+      assert.equal(await first.getByRole('link', { name: '如何购买' }).getAttribute('href'), (shopPath === '/' ? '' : shopPath) + '/product/chatgpt#steps')
       const initialArt = await backdrop(first)
       assert.match(initialArt, width < 761 ? /watercolor-mobile\.webp/ : /watercolor\.webp/)
       const initialPrice = await first.locator(plan + ' em').innerText()
@@ -1046,7 +1047,7 @@ check('Mobile lighthouse and boats respect reduced motion, pause and resume', { 
   assert.deepEqual((await animations()).map(([, state]) => state), active.map(() => 'running'))
 })
 
-check('Mobile purchase guide keeps its text contrast and the product header retains the home logo',
+check('Mobile purchase video opens on demand and links to the product guide with the home logo',
   { partner: false, platformBranding: { ...branding, logo: '/brands/shop.svg' } }, async page => {
     await page.setViewportSize({ width: 390, height: 844 })
     const guide = page.locator('.mobile-actions [data-scroll=steps]')
@@ -1058,14 +1059,51 @@ check('Mobile purchase guide keeps its text contrast and the product header reta
     const normal = await colors()
     await guide.hover()
     assert.deepEqual(await colors(), normal)
+    const dialog = page.getByRole('dialog', { name: '如何购买' })
+    const video = page.locator('#purchase-guide video')
+    assert.equal(await video.getAttribute('src'), null)
     await guide.click()
+    await dialog.waitFor()
+    assert.equal(page.url(), origin + '/')
+    await page.waitForFunction(() => {
+      const player = document.querySelector('#storefront-design').shadowRoot.querySelector('#purchase-guide video')
+      return player.currentTime > 0 && !player.paused && player.playsInline && player.muted
+    })
+    const playback = await video.evaluate(player => ({
+      width: player.videoWidth, height: player.videoHeight, display: player.clientWidth,
+    }))
+    assert.ok(playback.width >= 1920 && playback.height >= 1600)
+    assert.ok(playback.display >= 360 && playback.display <= 390)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await page.locator('#purchase-guide video:not([src])').waitFor({ state: 'attached' })
+    assert.ok(await video.evaluate(player => player.paused && player.currentTime === 0))
+    await guide.click()
+    await dialog.getByRole('link', { name: /文字版购买流程/ }).click()
     await page.locator('#detail').waitFor()
+    assert.equal(new URL(page.url()).hash, '#steps')
     assert.equal(await logo(), homeLogo)
     assert.ok(await page.locator('.shop-header .shop-brand-avatar').isHidden())
     await page.setViewportSize({ width: 1200, height: 940 })
     await page.locator('.shop-header .shop-brand-avatar').waitFor()
     assert.equal(await logo(), 'none')
   })
+
+check('Partner video errors preserve scoped instructions and allow a retry', { partner: true }, async page => {
+  const guide = page.getByRole('link', { name: '如何购买' })
+  const dialog = page.getByRole('dialog', { name: '如何购买' })
+  await page.route('**/harbor/purchase-guide.mp4', route => route.abort())
+  await guide.click()
+  await dialog.getByRole('status').waitFor()
+  assert.equal(await dialog.locator('a').getAttribute('href'), '/s/demo/product/chatgpt#steps')
+  await dialog.getByRole('button', { name: '关闭购买视频' }).click()
+  await page.unroute('**/harbor/purchase-guide.mp4')
+  await guide.click()
+  await dialog.locator('video').evaluate(player => player.play())
+  assert.ok(await dialog.getByRole('status').isHidden())
+  await page.mouse.click(2, 2)
+  await dialog.waitFor({ state: 'hidden' })
+})
 
 check('Mobile harbor shortcuts share FAQ answers and retain feedback, footer and order navigation',
   { partner: false, plans: [...tiers, ...credits], platformBranding: branding }, async page => {

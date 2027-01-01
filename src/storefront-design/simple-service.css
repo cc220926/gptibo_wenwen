@@ -81,6 +81,30 @@
 .harbor-dialog h3 { margin: 16px 0 4px; font-size: 16px; }
 .harbor-dialog p { margin: 6px 0 0; font-size: 15px; line-height: 1.7; color: var(--ink-2); }
 .harbor-dialog img { width: 100%; max-height: 56dvh; object-fit: contain; border-radius: 10px; }
+#purchase-guide {
+  /* Fit the 6:5 recording between the title and text guide, even in landscape. */
+  --video-height: max(180px, 96dvh - 122px);
+  width: min(960px, 94vw, var(--video-height) * 1.2 + 32px);
+  max-height: 96dvh;
+  padding: 12px 16px;
+}
+#purchase-guide form { margin-bottom: 10px; }
+#purchase-guide video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  background: #103f3d;
+  border-radius: 12px;
+}
+#home #purchase-guide a { display: inline-block; padding: 12px 0 4px; font-size: 15px; color: var(--link); }
+@media (max-width: 600px) and (orientation: portrait) {
+  #purchase-guide {
+    width: min(100vw - 12px, var(--video-height) * 1.2 + 12px);
+    max-width: 100%;
+    padding-inline: 6px;
+  }
+  #purchase-guide form, #home #purchase-guide a { margin-inline: 8px; }
+}
 .harbor-footer {
   --footer-width: var(--shop-width,min(1120px,92%));
   background: var(--mist);

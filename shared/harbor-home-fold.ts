@@ -58,7 +58,7 @@ export function renderHarborHomeSections(options?: FirstPaint) {
     <p data-description>${escape(options?.description ?? '')}</p>
     ${showSubscription ? `<div class="phone-ui mobile-actions">
       <a href="${options ? '#chatgpt' : '#/'}" data-chatgpt-link data-jump="chatgpt">查看套餐 ↓</a>
-      <a href="${escape(instructions)}" data-chatgpt-link data-scroll="steps">
+      <a href="${escape(instructions)}" data-chatgpt-link data-scroll="steps"${options ? '' : ' aria-haspopup="dialog" aria-controls="purchase-guide"'}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>如何购买
       </a>
     </div>` : ''}
