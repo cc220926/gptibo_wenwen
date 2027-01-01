@@ -18,6 +18,20 @@ async function completedSince(env: Env, since: number | null): Promise<number> {
   return row?.total ?? 0
 }
 
+const catalogCounts = new WeakMap<Database, { since: number; total: number; expiresAt: number }>()
+
+async function catalogCompletedSince(env: Env, since: number | null) {
+  if (since === null) return 0
+  const db = env.INTEREST_DB
+  const cached = catalogCounts.get(db)
+  const now = Date.now()
+  if (cached?.since === since && cached.expiresAt > now) return cached.total
+
+  const total = await completedSince(env, since)
+  catalogCounts.set(db, { since, total, expiresAt: now + 120_000 })
+  return total
+}
+
 const paidCounts = new WeakMap<Database, { expiresAt: number; pending: Promise<number> }>()
 
 function chatgptPaidCount(db: Database) {
@@ -51,14 +65,18 @@ export async function chatgptSales(request: Request, env: Env) {
   return json({ total: row.display_count + await chatgptPaidCount(db) })
 }
 
-export async function platformMarketingMetric(env: Env): Promise<Settings> {
+async function platformMarketingMetric(env: Env, countCompleted = completedSince): Promise<Settings> {
   const row = await env.INTEREST_DB.prepare('SELECT enabled,display_text,display_count,legacy_base_count,auto_count_since,version FROM platform_marketing_metric WHERE id=1')
     .first<{ enabled: number; display_text: string; display_count: number; legacy_base_count: number | null; auto_count_since: number | null; version: number }>()
   if (!row) throw new ApiError('展示信息设置暂不可用。', 503)
-  const newCompletedCount = await completedSince(env, row.auto_count_since)
+  const newCompletedCount = await countCompleted(env, row.auto_count_since)
   return { enabled: row.enabled === 1, displayText: row.display_text, displayCount: (row.legacy_base_count ?? row.display_count) + newCompletedCount,
     baseCount: row.display_count, newCompletedCount, automatic: row.auto_count_since !== null,
     autoCountSince: row.auto_count_since, version: row.version }
+}
+
+export function catalogMarketingMetric(env: Env) {
+  return platformMarketingMetric(env, catalogCompletedSince)
 }
 
 export async function platformMarketingMetricRoute(request: Request, env: Env): Promise<Response> {

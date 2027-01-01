@@ -43,7 +43,7 @@ import { adminGmailOrder, confirmGmailNotPurchased, fulfillGmail, gmailCheckoutE
 import { platformProductHidden, platformProductVisibility, platformProductVisibilityRoute } from './platform-product-visibility.ts'
 import { backfillPartnerPrices } from './partner-price-backfill.ts'
 import { partnerProductAllowed, partnerProductIds } from './partner-product-policy.ts'
-import { platformMarketingMetric, platformMarketingMetricRoute } from './platform-marketing-metric.ts'
+import { catalogMarketingMetric, platformMarketingMetricRoute } from './platform-marketing-metric.ts'
 import { securityReport } from './security-report.ts'
 import { searchReport } from './search-conversions.ts'
 
@@ -130,7 +130,7 @@ export async function commerce(request: Request, env: Env, ctx?: ConversionConte
         supportContactsSettings(env, partner?.id),
         partner ? publicAnnouncement(env, partner.id) : platformAnnouncement(env).then(value => value.enabled ? value : null),
         platformProductVisibility(env),
-        platformMarketingMetric(env).catch(() => null),
+        catalogMarketingMetric(env).catch(() => null),
         partner ? null : platformBranding(env),
       ])
       // Storefront prices are configured retail prices, independent of supplier latency.

@@ -46,6 +46,8 @@ test('automatic total starts at the configured base and counts only new eligible
       VALUES (?,?,?,?,?,13900,'live',?,?,?,?,?,?,?,?,?)`).run(id, name, id, options.plan ?? 'plus', 'Plus', options.payment ?? 'paid', options.status ?? 'success', options.createdAt ?? since + 1, since + 1, id, options.refund ?? 0, options.hold ?? 0, options.test ?? 0, options.partnerId ?? null)
     return id
   }
+  let clock = since
+  t.mock.method(Date, 'now', () => clock)
   insert('old-success', { createdAt: since - 1 })
   const pending = insert('new-pending', { status: 'pending', payment: 'unpaid' })
   insert('new-failed', { status: 'failed' })
@@ -59,12 +61,16 @@ test('automatic total starts at the configured base and counts only new eligible
   assert.equal(await publicCount(), 476)
   assert.equal(await publicCount(partner.id.slice(0, 6)), 476)
   s.db.prepare("UPDATE orders SET status='success',payment_status='paid' WHERE id=?").run(pending)
-  assert.equal(await publicCount(), 477)
-  assert.equal(await publicCount(partner.id.slice(0, 6)), 477)
+  clock += 119_999
+  assert.equal(await publicCount(), 476)
+  assert.equal(await publicCount(partner.id.slice(0, 6)), 476)
   const current = await (await s.request(endpoint, undefined, s.admin)).json()
   assert.equal(current.baseCount, 476)
   assert.equal(current.newCompletedCount, 1)
   assert.equal(current.displayCount, 477)
+  clock += 1
+  assert.equal(await publicCount(), 477)
+  assert.equal(await publicCount(partner.id.slice(0, 6)), 477)
   const edited = await (await s.request(endpoint, { ...template, displayText: '累计完成 {count} 单', version: 1 }, s.admin)).json()
   assert.equal(edited.automatic, true)
   assert.equal(edited.autoCountSince, since)
