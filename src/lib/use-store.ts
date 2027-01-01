@@ -82,8 +82,15 @@ export function useStore(page: string) {
       const { order } = await run()
       setOrders(previous => [order, ...previous.filter(item => item.id !== order.id)].sort((a, b) => b.createdAt - a.createdAt).slice(0, 100))
       return order
-    } catch (e) { setError(errorMessage(e)); return undefined }
-    finally { mutation.current = false; setBusy(false); setPendingAction(undefined) }
+    } catch (e) {
+      // Both checkout backends currently return a 409 message without a price-specific code.
+      // Keep coupon, verification and transport errors on their existing retry paths.
+      if (!operation && e instanceof RequestError && e.status === 409 && /^(套餐|商品)?价格已(更新|变化)/.test(e.message)) {
+        return 'price-changed' as const
+      }
+      setError(errorMessage(e))
+      return undefined
+    } finally { mutation.current = false; setBusy(false); setPendingAction(undefined) }
   }
   const create = async (plan: PlanId, price: number, email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, expectedSupportsWarranty = true, couponCode?: string, conversion?: import('./conversion-tracking').ConversionAttempt['headers']) => {
     if (!ready) { setError('订单服务尚未就绪，请稍后重试。'); return }

@@ -211,6 +211,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const infoId = greenShop && page === 'store' ? infoFromHash(planFragment) : undefined
   const design = store.catalogReady && locale === 'zh-CN' && !infoId && (page === 'store' || (page === 'product/chatgpt' && showPurchase))
   const mainShopHome = greenShop && page === 'store' && !infoId
+  const [rejectedQuote, setRejectedQuote] = useState<PlanSelection>()
   const [purchaseDraft, setPurchaseDraft] = useState<{ plan: PlanId; price: number; purchaseNote?: string; supportsWarranty?: boolean; productId?: string; productName?: string; planName?: string; deliveryType?: 'stock' | 'manual' | 'muse' }>(() => ({ plan: plan.id, price: plan.price }))
   const customId = page.startsWith('product/custom-') ? page.slice('product/'.length) : null
   const serviceProductId = page === 'product/muse' ? store.catalog.find(o => isMuseOffer(o) && !storefrontSalesMode(o))?.product_id ?? 'muse' : customId
@@ -381,13 +382,35 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   }
   // Preserve the current step until the popup finishes its exit transition.
   const changeCheckoutOpen = (open: boolean) => {
-    if (!open) conversionAttempt?.record('close')
+    if (!open) {
+      conversionAttempt?.record('close')
+      if (emailOpen && quoteWarning) void store.refresh(true)
+    }
     setCheckoutOpen(open)
   }
+  // Compare the original list price, never the coupon total or an existing order.
+  const draftOffer = store.catalog.find(item => item.id === purchaseDraft.plan)
+  if (rejectedQuote && store.catalog.some(item => item.id === rejectedQuote.id && item.price_cents !== Math.round(rejectedQuote.price * 100))) {
+    setRejectedQuote(undefined)
+  }
+  const rejected = rejectedQuote?.id === purchaseDraft.plan && rejectedQuote.price === purchaseDraft.price
+  const quoteWarning = !emailOpen || store.busy ? undefined
+    : !draftOffer?.enabled || draftOffer.delisted || store.hiddenProductIds.some(id => id === draftOffer.product_id)
+      ? '该规格已暂停销售，请返回选择其他规格。'
+      : draftOffer.price_cents !== Math.round(purchaseDraft.price * 100)
+        ? '最新标价为 ¥' + (draftOffer.price_cents / 100).toFixed(2) + '，请返回重新确认套餐和金额。'
+        : rejected ? '原报价已失效，请刷新商品后重新确认。' : undefined
   const create = async (email: string, username?: string, preflightToken?: string, paymentMethod?: string, expectedFeeBps?: number, proof?: VerificationProof, couponCode?: string, couponPrice?: number) => {
+    if (quoteWarning || store.busy) return
     if (acceptedPlan !== purchaseDraft.plan) { setPurchaseNoticeOpen(true); return }
     conversionAttempt?.record('submit')
     const order = await store.create(purchaseDraft.plan, couponPrice ?? purchaseDraft.price, email, username, preflightToken, paymentMethod, expectedFeeBps, proof, purchaseDraft.supportsWarranty, couponCode, conversionAttempt?.headers)
+    if (order === 'price-changed') {
+      // Keep the rejected quote blocked across dismiss/reopen while the catalog catches up.
+      setRejectedQuote({ id: purchaseDraft.plan, price: purchaseDraft.price })
+      void store.refresh(true)
+      return
+    }
     if (order) { setEmailOpen(false); setActiveId(order.id); setCheckoutOpen(true) }
   }
   const onAction = (id: string, action: OrderAction) => { void store.action(id, action) }
@@ -494,9 +517,9 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     <DeferredOrderDialogs preload={canPreloadCheckout} onWarm={warmConversion}
       recovery={{ polishedLayout: true, open: recoveryOpen, onClose: () => setRecoveryOpen(false), onUpdated: () => void store.refresh(true) }}
       purchase={{ polishedLayout: true, watercolor: harborShop, contacts: store.supportContacts, conversionAttempt, marketingMetric, presenceOthers, onPresenceActivityChange: setCheckingOut,
-        couponAvailable: store.catalog.find(item => item.id === purchaseDraft.plan)?.has_coupons === true,
+        couponAvailable: draftOffer?.has_coupons === true, quoteWarning,
         shopSlug: store.partner?.slug,
-        notice: purchaseNoticeOpen ? { purchaseNote: purchaseDraft.purchaseNote, supportsWarranty: purchaseDraft.supportsWarranty, onContinue: () => { setAcceptedPlan(purchaseDraft.plan); setPurchaseNoticeOpen(false) } } : undefined,
+        notice: purchaseNoticeOpen && !quoteWarning ? { purchaseNote: purchaseDraft.purchaseNote, supportsWarranty: purchaseDraft.supportsWarranty, onContinue: () => { setAcceptedPlan(purchaseDraft.plan); setPurchaseNoticeOpen(false) } } : undefined,
         purchaseNote: purchaseDraft.purchaseNote, supportsWarranty: purchaseDraft.supportsWarranty,
         paymentMethods: store.paymentMethods, onOrderUpdated: store.acceptOrder, testingEnabled: store.testingEnabled,
         emailMode: emailOpen, draft: purchaseDraft, initialEmail: store.recoveryEmail, onSubmitEmail: create,

@@ -1415,3 +1415,72 @@ for (const [product, inline, dock] of [
       await sticky.waitFor({ state: 'hidden' })
     })
 }
+
+check('Mobile catalog exposes buying guides before expanding the footer and requests only the small painting',
+  { partner: false, plans: [...tiers, ...credits] }, async page => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    const footer = page.locator('.harbor-footer')
+    await footer.waitFor()
+    assert.equal(await footer.locator('[aria-controls=harbor-links]').getAttribute('aria-expanded'), 'false')
+    for (const href of ['/pricing', '/about', '/help/recharge-or-account', '/help/plus-vs-pro']) {
+      assert.equal(await footer.locator('a[href="' + href + '"]:visible').count(), 1, href)
+    }
+    const artwork = () => page.evaluate(() => performance.getEntriesByType('resource')
+      .map(r => new URL(r.name).pathname).filter(p => p.startsWith('/harbor/watercolor')))
+    await page.waitForLoadState('networkidle')
+    assert.deepEqual(await artwork(), ['/harbor/watercolor-mobile.webp'])
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/harbor/watercolor.webp')))
+    assert.equal(await footer.locator('a[href="/help/recharge-or-account"]:visible').count(), 1)
+  })
+
+for (const trigger of ['catalog', 'conflict']) {
+  check('Checkout requires a new confirmation after price change via ' + trigger,
+    { partner: false, route: '/product/chatgpt#plan-pro-5x' }, async (page, catalog, refresh) => {
+      await page.setViewportSize({ width: trigger === 'catalog' ? 1440 : 390, height: 844 })
+      const attempts = []
+      await page.route('**/api/orders/verification*', r => r.fulfill({ json: { enabled: false, purpose: 'order_create' } }))
+      await page.route('**/api/orders', r => {
+        if (r.request().method() !== 'POST') return r.fallback()
+        const { plan, expectedPrice } = r.request().postDataJSON()
+        attempts.push([plan, expectedPrice])
+        return r.fulfill({ status: 409, json: { error: '套餐价格已更新，请刷新后重新确认。' } })
+      })
+      const buy = page.locator('#detail .lnav [data-buy]')
+      const form = page.locator('.purchase-email-form')
+      const pay = form.getByRole('button', { name: '继续付款' })
+      async function openAndConfirm() {
+        await buy.click()
+        await form.getByRole('combobox', { name: /下单邮箱/ }).fill('checkout-fixture@qq.com')
+        assert.ok(await pay.isDisabled())
+        await form.getByText('我已确认套餐、金额及下单须知。', { exact: true }).click()
+      }
+      await openAndConfirm()
+      const expected = []
+      if (trigger === 'conflict') {
+        await pay.click()
+        expected.push(['pro-5x', 62300])
+        await page.locator('.quote-change').waitFor()
+        await refresh()
+        assert.equal(await pay.count(), 0)
+        await page.getByRole('button', { name: '返回重新确认' }).click()
+        await page.locator('.purchase-flow').waitFor({ state: 'hidden' })
+        await buy.click()
+        await page.locator('.quote-change').waitFor()
+        assert.equal(await pay.count(), 0)
+      }
+      catalog.plans.find(p => p.id === 'pro-5x').price_cents = 70500
+      await refresh()
+      await page.locator('.quote-change').filter({ hasText: '705.00' }).waitFor()
+      assert.equal(await pay.count(), 0)
+      assert.deepEqual(attempts, expected)
+      await page.getByRole('button', { name: '返回重新确认' }).click()
+      await page.locator('.purchase-flow').waitFor({ state: 'hidden' })
+      await openAndConfirm()
+      assert.equal(await page.locator('.flow-price').textContent(), '¥705.00')
+      await pay.click()
+      await page.locator('.quote-change').waitFor()
+      assert.deepEqual(attempts, [...expected, ['pro-5x', 70500]])
+    })
+}

@@ -160,3 +160,6 @@
 /* Preserve scrolling while keeping the dialog edges visually quiet. */
 .purchase-flow[data-slot=dialog-content],.purchase-flow .flow-main,.purchase-flow .refund-scroll { scrollbar-width:none; }
 .purchase-flow::-webkit-scrollbar,.purchase-flow .flow-main::-webkit-scrollbar,.purchase-flow .refund-scroll::-webkit-scrollbar { display:none; width:0; height:0; }
+
+.purchase-flow .quote-change { display: grid; gap: 18px; padding-block: 8px; }
+.purchase-flow .quote-change p { margin: 0; line-height: 1.65; }

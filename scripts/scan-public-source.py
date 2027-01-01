@@ -35,7 +35,8 @@ BINARY_ASSETS = {'public/email-logo.png', 'public/email-shop.png', 'src/assets/h
 REVIEWED_BINARY_ASSETS = {
     'public/harbor/boats.webp': '860fca0408ca39fde3535edfafd5cb6aa21b6edd34f2bcaf2b30bd70ca5713be',
     'public/harbor/coast.webp': 'd5f77f56ea20980a029b51367dfb8f44d157b4fca6c916a946441d7c044a4a74',
-    'public/harbor/watercolor.webp': '48e9ac6b22c1c7bd2b307d1543a8e4e93296ec86280f1132bb37960b0c3e32b1',
+    'public/harbor/watercolor.webp': '9e71815588a23cc09c644df41a9167a50e07ba2ed991278b6cc2fa2e010c430b',
+    'public/harbor/watercolor-mobile.webp': '42b827aaec5a6f785362416ad32674904001ee6bf1df70546aad97d60d8cbaed',
     'public/harbor/dawn.webp': '56a5320f84776f5f22095130f8dc607f04ea8fe9a2dd6cf2591f075a61064bd3',
     'public/harbor/fleet.webp': 'bbd5e47a082c1ff82d8861c0490cf93edd8fc310584fb7bca9ece482ddd09158',
     'public/harbor/lighthouse.webp': 'fec361357e58564bb13230e438948c3099888eecc85cea58cec4a53f22eb1a93',

@@ -104,7 +104,7 @@
 #detail .detail-copy {
   grid-column: 1/-1;
   margin-bottom: 12px;
-  background: linear-gradient(90deg,var(--coast-paper) 12%,color-mix(in srgb,var(--coast-paper) 82%,transparent) 35%,var(--coast-shade,transparent) 78%),url(/harbor/watercolor.webp) center 55% / cover;
+  background: linear-gradient(90deg,var(--coast-paper) 12%,color-mix(in srgb,var(--coast-paper) 82%,transparent) 35%,var(--coast-shade,transparent) 78%),var(--coast-art) center 55% / cover;
 }
 #detail .coast-kicker { font-size: 13px; font-weight: 600; letter-spacing: .09em; }
 #detail .detail-copy h1 { margin: 10px 0; font-size: clamp(26px,3vw,42px); }

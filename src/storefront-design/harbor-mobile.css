@@ -2,6 +2,22 @@
   .home-polished .harbor-quick { width: var(--shop-width); margin: 0 auto; justify-content: space-around; color: var(--ink); font-size: clamp(12px,3.35vw,16px); }
   .home-polished .harbor-quick :is(a,button) { min-height: 44px; padding: 0 4px; }
   .home-polished .harbor-quick [aria-expanded=true] { color: var(--blue); }
+  .home-polished .harbor-footer:not([data-expanded]) .harbor-links {
+    display: block;
+    padding: 0;
+    width: var(--shop-width);
+  }
+  .home-polished .harbor-footer:not([data-expanded]) .harbor-guides {
+    flex-direction: row;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--hair);
+    color: var(--ink-2);
+    font-size: clamp(12px,3.35vw,16px);
+  }
+  .home-polished .harbor-footer:not([data-expanded]) .harbor-guides a { min-height: 44px; padding: 0 4px; }
   #home .harbor-dock {
     position: fixed;
     z-index: 15;
@@ -75,7 +91,7 @@
   .harbor-answer { scroll-margin:65px 0 var(--dock-space); }
   #home .harbor-dock,.home-polished .harbor-quick { display:flex; align-items:center; }
   .tiles:has([aria-controls=home-feedback][aria-expanded=false]) #home-feedback,
-  .home-polished .harbor-footer:not([data-expanded]) :is(.harbor-links,.harbor-signature) { display:none; }
+  .home-polished .harbor-footer:not([data-expanded]) :is(.harbor-links > :not(.harbor-guides),.harbor-guides strong,.harbor-guides [data-blog],.harbor-signature) { display:none; }
   .home-polished .harbor-footer { padding-bottom:var(--dock-space); }
   .home-polished .harbor-horizon { min-height:160px; padding:25px 0; font-size:17px; background-position:center,center 100%; background-size:cover,115% auto; }
   #home :where(a,button,[tabindex]) { scroll-margin:66px 0 var(--dock-space); }

@@ -6,7 +6,7 @@
   width: 90%;
   aspect-ratio: 1.75;
   transform: translateY(-55%);
-  background: url(/harbor/watercolor.webp) center / cover;
+  background: var(--coast-art) center / cover;
   filter: var(--coast-hero,none);
   z-index: -2;
 }

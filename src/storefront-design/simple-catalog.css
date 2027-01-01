@@ -186,9 +186,9 @@
 .harbor-answer { background:var(--white); padding:15px 20px; line-height:1.75; font-size:14px; border:1px solid var(--hair); color:var(--ink-2); border-radius:12px; margin:5px 0; }
 .harbor-answer p { margin:4px 0; }
 #home .harbor-answer :is(a,button) { color:var(--blue); margin-right:12px; }
-.harbor-horizon { background:linear-gradient(var(--mist),transparent 88%,var(--harbor-tint)),url(/harbor/watercolor.webp) center 94% / cover; text-align:center; font:700 24px/1.5 var(--coast-serif); min-height:245px; padding:46px 0; }
+.harbor-horizon { background:linear-gradient(var(--mist),transparent 88%,var(--harbor-tint)),var(--coast-art) center 94% / cover; text-align:center; font:700 24px/1.5 var(--coast-serif); min-height:245px; padding:46px 0; }
 .home-polished .harbor-footer { padding:0; background:var(--harbor-tint); }
-.home-polished .harbor-footer::after { content:none; }
+.home-polished .harbor-footer .harbor-waves { display:none; }
 .home-polished .harbor-links { padding-top:22px; border-top:none; }
 .surface:not(.home-polished) .harbor-horizon { display:none; }
 @media(max-width:1160px) {

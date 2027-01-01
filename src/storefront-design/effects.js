@@ -163,7 +163,7 @@ export function startEffects(root, get) {
     // Reuse the original answers, links and dialogs across both layouts.
     const revealPanel = id => {
       if (!phone.matches) return
-      // Leave room for the copyright and About link after the footer links.
+      // Leave room for the copyright after the footer links.
       const block = id === 'harbor-links' ? 'start' : 'nearest'
       root.getElementById(id).scrollIntoView({ block, behavior: reduced() ? 'instant' : 'smooth' })
     }

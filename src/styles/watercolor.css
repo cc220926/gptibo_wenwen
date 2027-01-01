@@ -15,6 +15,7 @@
   --coast-sand: #91602e;
   --coast-number: Baskerville,"Songti SC",Georgia,serif;
   --coast-serif: "Songti SC",STSong,"Noto Serif CJK SC",serif;
+  --coast-art: url(/harbor/watercolor.webp);
   --coast-fleet: url(/harbor/fleet.webp);
   --coast-blend: multiply;
   --store-tint: var(--harbor-tint);
@@ -68,7 +69,7 @@
 [data-harbor] .orders-page .orders-heading {
   padding: clamp(20px,3vw,36px);
   border: 1px solid var(--shop-rule);
-  background: linear-gradient(90deg,var(--coast-paper) 20%,var(--coast-shade,transparent) 78%),url(/harbor/watercolor.webp) center 56% / cover;
+  background: linear-gradient(90deg,var(--coast-paper) 20%,var(--coast-shade,transparent) 78%),var(--coast-art) center 56% / cover;
   border-radius: 20px;
   margin-bottom: 12px;
 }
@@ -117,7 +118,7 @@
 .coast-wx-banner {
   display: grid; justify-items: start; gap: 6px;
   padding: 22px; border-radius: 16px; font-size: 13px;
-  background: linear-gradient(90deg,var(--coast-paper) 5%,var(--coast-shade,transparent) 88%),url(/harbor/watercolor.webp) center 57% / cover;
+  background: linear-gradient(90deg,var(--coast-paper) 5%,var(--coast-shade,transparent) 88%),var(--coast-art) center 57% / cover;
 }
 .coast-wx-banner strong { font-size: 23px; overflow-wrap: anywhere; max-width: 100%; }
 .coast-wechat p { color: var(--shop-muted); font-size: 13px; line-height: 1.65; margin: 0; }
@@ -155,7 +156,7 @@
   .purchase-flow[data-coast][data-coast-stage=email] .flow-steps { grid-area: 1/1/2/3; padding: 20px 40px; }
   .purchase-flow[data-coast][data-coast-stage=email] .flow-product {
     grid-area: 2/2/5/3; margin: 24px 24px 24px 0; padding: 28px 22px;
-    background: linear-gradient(var(--shop-cloud) 40%,transparent 100%),url(/harbor/watercolor.webp) 77% bottom / auto 72% no-repeat var(--shop-cloud);
+    background: linear-gradient(var(--shop-cloud) 40%,transparent 100%),var(--coast-art) 77% bottom / auto 72% no-repeat var(--shop-cloud);
     display: grid; align-content: start; grid-template-columns: 48px minmax(0,1fr);
   }
   .purchase-flow[data-coast][data-coast-stage=email] .flow-product-meta {
@@ -165,4 +166,10 @@
   .purchase-flow[data-coast][data-coast-stage=email] .flow-viewport { grid-area: 3/1; min-width: 0; }
   .purchase-flow[data-coast][data-coast-stage=email] .flow-footer { grid-area: 4/1; }
   .purchase-flow[data-coast][data-coast-stage=email] .checkout-presence { grid-area: 2/1; margin: 18px 28px 0; }
+}
+
+@media (max-width: 760px) {
+  .store-layout.store-polished[data-harbor], .motion-dialog[data-coast] {
+    --coast-art: url(/harbor/watercolor-mobile.webp);
+  }
 }

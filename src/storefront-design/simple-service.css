@@ -88,11 +88,11 @@
   color: var(--ink-2);
   font-size: 15px;
 }
-.harbor-footer::after {
-  content: "";
+.harbor-footer .harbor-waves {
+  width: 100%;
   display: block;
   height: clamp(60px,8vw,124px);
-  background: url('/harbor/waves.webp') center bottom / 100% 100% no-repeat;
+  object-fit: fill;
   mask-image: linear-gradient(transparent,black 40%);
   filter: var(--harbor-night,none);
 }
@@ -126,7 +126,6 @@
 .harbor-footer .harbor-contact button { gap: .5em; color: var(--blue); background: var(--harbor-tint); padding: 0 16px; min-height: 42px; border-radius: 22px; margin-top: 16px; font-weight: 570; }
 .harbor-footer .harbor-contact button:hover { color: var(--white); background: var(--blue); }
 .harbor-signature { font-size: 13px; align-items: center; padding-top: 10px; }
-.harbor-signature a { flex-shrink: 0; }
 @media (max-width: 960px) {
   .feedback-list { grid-auto-columns: calc((100% - var(--shop-gap)) / 2); }
   .harbor-links { padding-right: 0; }
