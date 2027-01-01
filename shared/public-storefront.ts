@@ -53,15 +53,31 @@ export function publicProductForPath(products: PublicProduct[], path: string) {
 // Search-facing titles for the main store; the storefront name stays unchanged.
 const productTitles: Record<string, string> = {
   chatgpt: 'ChatGPT Plus / Pro 代充与续费 · 套餐价格对比及支付宝付款指南',
-  'codex-credits': 'Codex 点数充值 · 250 / 500 点',
+  'codex-credits': 'Codex 点数充值',
   'codex-sms': 'Codex 接码',
 }
-export function publicProductTitle(product: PublicProduct, brand: string) { return (productTitles[product.id] ?? product.name) + ' · ' + brand }
+export function creditPackPoints(id: string) {
+  const points = Number(/^codex-credits-([1-9]\d*)$/.exec(id)?.[1])
+  return Number.isSafeInteger(points) ? points : 0
+}
+
+export function enabledCreditSizes(offers: readonly Pick<PublicOffer, 'id' | 'enabled' | 'delisted'>[]) {
+  const points = offers.filter(offer => offer.enabled && !offer.delisted).map(offer => creditPackPoints(offer.id))
+  return [...new Set(points.filter(Boolean))].sort((a, b) => a - b)
+}
+
+export function publicProductTitle(product: PublicProduct, brand: string, checkoutEnabled: boolean) {
+  if (product.id === 'codex-credits' && checkoutEnabled) {
+    const sizes = enabledCreditSizes(product.offers)
+    if (sizes.length) return `Codex 点数充值价格 · ${sizes.join(' / ')} 点 · ${brand}`
+  }
+  return (productTitles[product.id] ?? product.name) + ' · ' + brand
+}
 export function publicPrice(cents: number) { return (cents / 100).toFixed(cents % 100 ? 2 : 0) }
 
 export function publicPageMetadata(page: string, catalog: PublicCatalog, homeTitle: string, homeDescription: string): { title: string; description: string; path: string; product?: PublicProduct } | null {
   const brand = catalog.platformBranding?.name || '商店'
   if (page === 'store') return { title: homeTitle, description: homeDescription, path: '/' }
   const product = publicProducts(catalog).find(p => p.path === '/' + page)
-  return product ? { title: publicProductTitle(product, brand), description: product.description, path: product.path, product } : null
+  return product ? { title: publicProductTitle(product, brand, catalog.checkoutEnabled === true), description: product.description, path: product.path, product } : null
 }

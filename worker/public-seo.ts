@@ -7,7 +7,7 @@ import { ApiError } from './platform.ts'
 import { partnerCatalog, resolvePartner } from './partners.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { referralCodePattern } from '../shared/partner-link.ts'
-import { publicPrice, publicProductForPath, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
+import { creditPackPoints, publicPrice, publicProductForPath, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
 import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, subscriptionWarranty, supportedRegionsSource, type HelpParagraph, type HelpScreenshot, type PublicArticle } from '../shared/public-help.ts'
 import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
@@ -123,14 +123,9 @@ export const indexNowKey = (value?: string) => value && /^[A-Za-z0-9-]{8,128}$/.
 // Compare like-for-like quantities using enabled offers in this catalog snapshot.
 function priceComparison(product: PublicProduct, offers: PublicProduct['offers']) {
   if (product.path === '/product/codex-credits') {
-    const small = offers.find(offer => offer.id === 'codex-credits-250')
-    const large = offers.find(offer => offer.id === 'codex-credits-500')
-    if (!small || !large) return ''
-    const difference = large.price_cents - 2 * small.price_cents
-    const comparison = difference === 0 ? '与两份 250 点同价' : `比两份 250 点${difference > 0 ? '贵' : '便宜'} ¥${publicPrice(Math.abs(difference))}`
-    return `<h3>Codex 250 点和 500 点，哪档更划算？</h3>
-      <p>按上表单价计算，两份 250 点合计 ¥${publicPrice(2 * small.price_cents)}。一份 500 点${comparison}。如果只缺 250 点以内，先比较一份小包的支出即可。</p>
-      <p><a href="/help/codex-credits">怎样根据最近的用量估算点数</a></p>`
+    return `<h3>Codex 点数包怎么比价？</h3>
+      <p>先按预计用量选择合适的规格，再看整包总价。每 100 点的成本按整包标价折算，四舍五入到分，不是单独售价。可购买的规格和数量以商品页为准。</p>
+      <p><a href="/help/codex-credits">怎样根据最近的用量估算点数</a> · <a href="/help/codex-top-up-or-upgrade">补点还是升级订阅</a></p>`
   }
   if (product.path !== '/product/chatgpt') return ''
   const plus = offers.find(offer => offer.id === 'plus')
@@ -156,22 +151,29 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
       <p>${escape(product.description)}</p>${smsLink(product)}
     </section>`
     const tier = offers.some(offer => officialTier(offer.id))
-    const linkPlan = product.path === '/product/chatgpt' || product.path === '/product/codex-credits'
+    const credits = product.path === '/product/codex-credits'
+    const linkPlan = product.path === '/product/chatgpt' || credits
+    const tierHeader = tier ? '<th scope="col">对应档位</th>' : ''
+    const unitHeader = credits ? '<th scope="col">每 100 点</th>' : ''
     const rows = offers.map(offer => {
       const name = linkPlan ? `<a href="${escape(product.path)}#plan-${escape(offer.id)}">${escape(offer.name)} ↗</a>` : escape(offer.name)
-      return `<tr><td>${name}</td>${tier ? `<td>${escape(officialTier(offer.id) ?? '—')}</td>` : ''}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td></tr>`
+      const points = credits ? creditPackPoints(offer.id) : 0
+      const unitPrice = points ? '¥' + publicPrice(Math.round(offer.price_cents * 100 / points)) : '—'
+      const tierCell = tier ? `<td>${escape(officialTier(offer.id) ?? '—')}</td>` : ''
+      const unitCell = credits ? `<td class="pricing-price">${unitPrice}</td>` : ''
+      return `<tr><td>${name}</td>${tierCell}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td>${unitCell}</tr>`
     }).join('')
     return `<section class="pricing-product" aria-labelledby="pricing-${escape(product.id)}">
       <h2 id="pricing-${escape(product.id)}">${escape(product.name)}<a href="${escape(product.path)}">查看详情与购买 ›</a></h2>
       <p>${escape(product.description)}</p>
-      <div class="pricing-table-wrap"><table class="pricing-table"><thead><tr><th scope="col">规格</th>${tier ? '<th scope="col">对应档位</th>' : ''}<th scope="col">价格（人民币）</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="pricing-table-wrap"><table class="pricing-table"><thead><tr><th scope="col">规格</th>${tierHeader}<th scope="col">价格（人民币）</th>${unitHeader}</tr></thead><tbody>${rows}</tbody></table></div>
       ${purchasable ? priceComparison(product, offers) : ''}
     </section>`
   }).join('')
   const body = `<div class="help-article pricing-page">
     <nav class="help-article-breadcrumb" aria-label="当前位置"><a href="/">${escape(brand)}</a><span aria-hidden="true">›</span><span aria-current="page">价格表</span></nav>
     <h1 id="pricing-title">ChatGPT 订阅与 Codex 点数价格表</h1>
-    <p class="pricing-lead">人民币标价来自本站商品目录。若「对应档位」一栏显示美元月费，可用它核对订阅档位。站内订单的最终金额和可用支付方式以结算页为准。</p>
+    <p class="pricing-lead">人民币标价来自本站商品目录。美元月费是 OpenAI 公布的订阅标价，方便核对档位。站内订单的最终金额和可用支付方式以结算页为准。</p>
     ${purchasable ? '' : '<p class="pricing-notice" role="status">商店当前暂停下单，价格仅供参考。</p>'}
     ${listed.length > 1 ? `<nav class="pricing-index" aria-label="按商品查看价格">${productLinks}</nav>` : ''}
     ${tables || '<p class="pricing-notice">当前没有在售商品。</p>'}
@@ -182,7 +184,7 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
     </ul></section>
     <section class="pricing-faq" aria-labelledby="pricing-faq-title"><h2 id="pricing-faq-title">常见问题</h2>${pricingFaq.map(item => `<h3>${escape(item.q)}</h3><p>${escape(item.a)}</p>`).join('')}</section>
     <div class="pricing-actions"><a class="pricing-primary" href="/">去商店选购</a><a href="/price-history">历史报价</a><a href="/about">关于我们</a><a href="/help/plus-vs-pro">Plus 和 Pro 怎么选</a><a href="/help/">帮助中心</a>${blogHome ? `<a href="${escape(blogHome)}">教程笔记</a>` : ''}</div>
-    <p class="public-date">价格随商店实时更新 · 本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。</p>
+    <p class="public-date">标价以打开本页时的商品目录为准 · 本站是独立服务商，与 OpenAI 没有授权、代理或合作关系。</p>
   </div>`
   const url = origin + pricingPath
   const items: object[] = [
@@ -197,7 +199,8 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
   })
   const title = 'ChatGPT Plus / Pro 代充价格表 · Codex 点数价格 · ' + brand
   const quotes = listed.flatMap(({ product, offers, note }) => note ? [] : offers.slice(0, 2).map(offer => `${product.name} ${offer.name} ¥${publicPrice(offer.price_cents)}`)).slice(0, 4)
-  const description = (quotes.length ? '本站报价：' + quotes.join('，') + '。' : '') + '查看各规格人民币价格、充值进度查询方式、账号凭据要求、适用地区和订阅质保范围。'
+  const creditHint = listed.some(item => item.product.id === 'codex-credits') ? '比较 Codex 点数包总价和每 100 点的成本。' : ''
+  const description = (quotes.length ? '本站报价：' + quotes.join('，') + '。' : '') + creditHint + '查看各规格人民币价格、充值进度查询方式、账号凭据要求、适用地区和订阅质保范围。'
   return { brand, title, description, body, structured: { jsonLd: ld(...items), ogTags: og('website', url, title, description, brand) } }
 }
 
@@ -431,7 +434,7 @@ function homeStartupShell(branding: NonNullable<PublicCatalog['platformBranding'
 function homeStartupFacts(subscription: boolean, topUp: boolean) {
   const facts = [
     '人民币标价，支付宝付款，最终金额以结算页为准。',
-    topUp && '自有账号充值：付款后在原订单提交该账号的完整 Session，不需要账号密码或短信验证码，多数订单 3 分钟内完成。',
+    topUp && '自有账号充值：付款后在原订单提交该账号的完整 Session，不需要账号密码或短信验证码。可在「我的订单」查看进度。',
     subscription && subscriptionWarranty,
     '可开增值税普通发票，从原订单联系客服申请。',
     '本站是独立第三方服务商，与 OpenAI 没有授权、代理或合作关系。',
@@ -517,7 +520,7 @@ function helpChecklist(section: PublicArticle['sections'][number]) {
 const priceGuideLinks: Record<string, string> = {
   'plus-rmb-price': '核对本站 Plus 人民币标价',
   'plus-vs-pro': '比较 Plus 和各档 Pro 的差价',
-  'codex-credits': '查看不同规格的 Codex 点数价格',
+  'codex-credits': '查看各规格总价和每 100 点的价格',
   'codex-top-up-or-upgrade': '对照点数包价格和订阅差价',
 }
 function codexIndex(base: string) {
@@ -802,9 +805,9 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     }).join('') + '</urlset>'
     return secureResponse(request, new Response(request.method === 'HEAD' ? null : xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' } }))
   }
-  const title = product ? publicProductTitle(product, brand) : branding.pageTitle || brand
-  const description = product?.description ?? branding.description
   const checkoutEnabled = catalog.checkoutEnabled === true
+  const title = product ? publicProductTitle(product, brand, checkoutEnabled) : branding.pageTitle || brand
+  const description = product?.description ?? branding.description
   const shareTags = storefrontHeadMarkup(origin, brand, title, description, product, checkoutEnabled, blog?.home)
   const imagePreload = product?.path === '/product/muse' ? `<link rel="preload" as="image" href="${musePromoPath}" type="image/svg+xml" fetchpriority="high">` : ''
   const bootstrap = fresh ? `<script id="storefront-public-catalog" type="application/json">${serializePublicBootstrap(catalog, origin, fetchedAt)}</script>` : ''
