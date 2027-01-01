@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 46" fill="none">
+  <defs>
+    <linearGradient id="crest" x1="0" x2=".93" y1="0" y2=".46">
+      <stop stop-color="#144c71"/><stop offset=".52" stop-color="#007c98"/><stop offset="1" stop-color="#128daa"/>
+    </linearGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#f69e1c"/><stop offset="1" stop-color="#ffda61"/>
+    </linearGradient>
+  </defs>
+  <circle cx="59" cy="11" r="8" fill="url(#light)"/>
+  <path fill="url(#crest)" d="M1 37C12 13 25 6 40 20c15 14 23 12 42-2-8 13-19 25-32 23C35 39 29 10 1 37Z"/>
+  <path fill="#0b526e" d="M1 37c18-23 28-19 41-6 7 8 17 12 30-2C45 62 35 17 15 29L1 39Z"/>
+</svg>

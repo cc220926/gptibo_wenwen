@@ -184,7 +184,7 @@ check('Main shop aligns the four live prices, and keeps the purchase notice when
     await page.locator('#codex .codex-item:visible').waitFor()
   })
 
-check('Mobile home opens navigation, comparison, and the selected plan', { partner: false }, async page => {
+check('Mobile navigation, support and plan selection', { partner: false, supportContacts: { email: 'shop@example.test' } }, async page => {
   await page.setViewportSize({ width: 390, height: 844 })
   const menu = page.locator('.shop-menu')
   await menu.click()
@@ -193,6 +193,13 @@ check('Mobile home opens navigation, comparison, and the selected plan', { partn
   await page.keyboard.press('Escape')
   await nav.waitFor({ state: 'hidden' })
   assert.ok(await menu.evaluate(node => node === document.activeElement))
+  await menu.click()
+  await nav.getByRole('button', { name: '联系客服' }).click()
+  await nav.waitFor({ state: 'hidden' })
+  const support = page.locator('.support-contacts-dialog')
+  assert.equal(await support.locator('dd').innerText(), 'shop@example.test')
+  await page.keyboard.press('Escape')
+  await support.waitFor({ state: 'hidden' })
   await menu.click()
   await nav.getByText('套餐价格').click()
   await nav.waitFor({ state: 'hidden' })

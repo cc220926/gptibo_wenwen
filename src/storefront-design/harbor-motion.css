@@ -66,14 +66,14 @@
   /* The beacon is registered to the lamp in dawn.webp. The sea and sail move separately. */
   .harbor-scene {
     --coast: url('/harbor/dawn.webp');
-    --lamp-x: 85.6%;
-    --lamp-y: 26.8%;
-    --boat-x: 62%;
-    --boat-y: 83%;
+    --lamp-x: 85.7%;
+    --lamp-y: 33.3%;
+    --boat-x: 60.7%;
+    --boat-y: 84%;
     inset: auto 0 0;
-    height: min(100%,50vw);
-    mask-image: linear-gradient(transparent,#000 15%,#000 88%, transparent);
-    background: var(--bay-veil,linear-gradient(90deg,white 33%,#fffe 45%,#ffffff00 65%)), var(--coast) center / 100% 100%;
+    height: min(100%,46vw);
+    mask-image: linear-gradient(transparent,#000 20%,#000 91%,transparent);
+    background: var(--bay-veil), var(--coast) center / 100% 100%;
   }
   .harbor-scene::before {
     content: "";
@@ -81,35 +81,44 @@
     inset: 0;
     background: var(--bay-shade,none);
   }
-  .beacon { width: 17%; }
-  .beacon::after { width: 174%; --fade: 16%; }
-  .gulls { position: absolute; left: 69%; top: 28%; opacity: .78; }
+  .beacon { width: 12%; }
+  .beacon::before {
+    background: radial-gradient(circle, #fffde9 3%,#ffca57be 9%,#f9b3334d 22%,transparent 58%);
+  }
+  .beacon::after {
+    width: 195%;
+    background: linear-gradient(90deg,transparent 8%,#ffe49661 82%,#fff4b9bf);
+  }
+  .gulls { left: 68%; top: 33%; opacity: .78; }
   .sail {
-    inset: auto auto calc(100% - var(--boat-y)) calc(var(--boat-x) - 3.6%);
-    width: 7.2%;
+    inset: auto auto calc(100% - var(--boat-y)) calc(var(--boat-x) - 3.25%);
+    width: 6.5%;
     aspect-ratio: 66/76;
     background: url('/harbor/skiff.svg') bottom / contain no-repeat;
     mask-image: none;
     transform-origin: 50% 86%;
   }
-  .wake { width: 10%; }
+  .wake { width: 10%; top: calc(var(--boat-y) - 1%); }
+  @media (max-width: 365px) {
+    .harbor-scene { --boat-x: 64%; }
+  }
   .swell {
-    inset: 71% 25% auto auto;
+    inset: 76% 23% auto auto;
     width: 14%;
-    height: 21%;
-    background: repeating-linear-gradient(0deg,transparent 0 3px,#fff7cf 4px,#fff 5px,transparent 6px);
+    height: 19%;
+    background: repeating-linear-gradient(0deg,transparent 0 3px,#fff7cf 4px,#fff 5px,transparent 7px);
     mask-image: radial-gradient(ellipse,#000 10%,transparent 70%);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .gulls { animation: gull-flight 17s ease-in-out -5s infinite; animation-play-state: var(--motion-state,running); }
+    .gulls { animation: gull-flight 23s ease-in-out -9s infinite alternate; animation-play-state: var(--motion-state,running); }
     .harbor-scene .sail { animation: harbor-float 4.8s ease-in-out infinite, harbor-drift 12s ease-in-out infinite alternate; animation-play-state: var(--motion-state,running); }
     .harbor-scene .swell { animation: glimmer 3.2s ease-in-out infinite alternate; animation-play-state: var(--motion-state,running); }
   }
 }
 @keyframes gull-flight {
-  0% { opacity: 0; transform: translate(30%,-6%); }
-  22%,64% { opacity: .72; }
-  90%,100% { opacity: 0; transform: translate(-35%,-48%); }
+  0% { opacity: .65; transform: translate(26%,0); }
+  48% { opacity: .95; transform: translate(5%,-42%); }
+  100% { opacity: .76; transform: translate(-20%,-27%); }
 }
 @keyframes harbor-drift {
   from { translate: -14% 0; }
@@ -146,8 +155,9 @@
 #home:not([data-still]) .motion-switch path + path,
 #home[data-still] .motion-switch path:first-child { display: none; }
 @media (max-width: 760px) {
-  .motion-switch { right: 1px; bottom: 1px; }
-  .motion-switch::before { inset: 6px; }
+  .motion-switch { right: 0; bottom: 0; color: #164963; }
+  .motion-switch::before { inset: 8px; background: #ffffffab; }
+  #home .tiles .motion-switch svg { width: 14px; height: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .motion-switch { display: none; }
