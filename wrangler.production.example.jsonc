@@ -51,6 +51,7 @@
   ],
   "ratelimits": [
     { "name": "SEO_CATALOG_LIMITER", "namespace_id": "16881004", "simple": { "limit": 6, "period": 60 } },
+    { "name": "SEO_CATALOG_VERIFY_LIMITER", "namespace_id": "16881005", "simple": { "limit": 600, "period": 60 } },
     {
       "name": "INTEREST_LIMITER",
       "namespace_id": "16881001",

@@ -61,6 +61,14 @@
         "limit": 6,
         "period": 60
       }
+    },
+    {
+      "name": "SEO_CATALOG_VERIFY_LIMITER",
+      "namespace_id": "1005",
+      "simple": {
+        "limit": 600,
+        "period": 60
+      }
     }
   ],
   "assets": {

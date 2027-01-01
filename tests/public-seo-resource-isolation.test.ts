@@ -14,15 +14,22 @@ async function setup(allowed=true){
 }
 test('denied dedicated SEO budget performs no D1 reads and preserves the app',async t=>{
  const s=await setup(false);t.after(()=>s.db.close())
- const r=await s.get('/');assert.equal(r.status,200);assert.equal(await r.text(),shell.replace('<html', `<html data-public-help="true" data-public-origin="${origin}"`));assert.deepEqual(s.stats(),{reads:0,limits:1})
+ const r=await s.get('/')
+ assert.equal(r.status,200)
+ assert.equal(r.headers.get('X-Robots-Tag'),'index, follow')
+ const html=await r.text()
+ assert.ok(html.includes(`rel="canonical" href="${origin}/"`))
+ assert.match(html,/data-public-help="true"[^]*<h1/)
+ assert.match(html,/<script type="module"/)
+ assert.deepEqual(s.stats(),{reads:0,limits:1})
 })
-test('concurrent and repeated public pages coalesce one bounded catalog read',async t=>{
+test('concurrent pages coalesce one catalog refresh and warm requests only check one revision',async t=>{
  const s=await setup();t.after(()=>s.db.close())
  let apiLimits=0;s.env.API_LIMITER={limit:async()=>{apiLimits++;return{success:false}}}
  const results=await Promise.all(Array.from({length:25},(_,i)=>s.get(i%2?'/product/chatgpt?source='+i:'/')))
- assert.ok(results.every(r=>r.status===200));assert.equal(s.stats().limits,1);assert.equal(s.stats().reads,7)
- for(let i=0;i<10;i++)await s.get('/product/does-not-exist-'+i)
- assert.equal(s.stats().reads,7);assert.equal(apiLimits,0)
+ assert.ok(results.every(r=>r.status===200));assert.equal(s.stats().limits,1);assert.equal(s.stats().reads,9)
+ for(let i=0;i<10;i++) assert.equal((await s.get('/product/does-not-exist-'+i)).status,404)
+ assert.deepEqual(s.stats(),{reads:19,limits:1});assert.equal(apiLimits,0)
 })
 test('all guides remain standalone without a catalog, limiter or database',async t=>{
  const s=await setup();t.after(()=>s.db.close())
@@ -73,8 +80,9 @@ test('a cold guide remains readable and its product uses the storefront fallback
   assert.equal(link, '/product/chatgpt?from=help')
   assert.deepEqual(s.stats(), { reads: 0, limits: 0 })
   const product = await s.get(link)
-  assert.equal(product.status, 200)
-  assert.match(product.headers.get('X-Robots-Tag') ?? '', /noindex/)
+  assert.equal(product.status, 503)
+  assert.equal(product.headers.get('Retry-After'), '30')
+  assert.equal(product.headers.get('X-Robots-Tag'), null)
   assert.match(await product.text(), /data-public-help="true"/)
   assert.deepEqual(s.stats(), { reads: 0, limits: 1 })
 })
@@ -92,8 +100,19 @@ test('expired cache obeys denied refresh budget with backoff instead of repeatin
  const s=await setup();t.after(()=>s.db.close());await s.get('/')
  const before=s.stats().reads;let clock=Date.now(),denied=0;t.mock.method(Date,'now',()=>clock)
  clock+=15001;s.env.SEO_CATALOG_LIMITER.limit=async()=>{denied++;return{success:false}}
- for(let i=0;i<10;i++)assert.equal((await s.get('/product/chatgpt?source='+i)).status,200)
+ for(let i=0;i<10;i++)assert.equal((await s.get('/product/chatgpt?source='+i)).status,503)
  assert.equal(s.stats().reads,before);assert.equal(denied,1)
+})
+
+test('a denied verification performs no read and does not publish a warm quote', async t => {
+  const s = await setup(); t.after(() => s.db.close())
+  assert.equal((await s.get('/pricing')).status, 200)
+  const before = s.stats()
+  s.env.SEO_CATALOG_VERIFY_LIMITER.limit = async () => ({ success: false })
+  const response = await s.get('/pricing')
+  assert.equal(response.status, 503)
+  assert.doesNotMatch(await response.text(), /¥|Offer/)
+  assert.deepEqual(s.stats(), before)
 })
 
 test('timed-out catalog reads remain coalesced until the actual database work settles', {timeout:6000},async t=>{

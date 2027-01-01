@@ -235,8 +235,10 @@ test('first paint omits hidden, delisted and upcoming products and stays off sco
   const cold = storefrontEnv({ ...s.env, INTEREST_DB: { ...s.env.INTEREST_DB } })
   cold.SEO_CATALOG_LIMITER.limit = async () => ({ success: false })
   const failed = await worker.fetch(new Request(origin + '/'), cold)
-  assert.match(failed.headers.get('X-Robots-Tag')!, /noindex/)
-  assert.doesNotMatch(await failed.text(), /data-storefront-startup|href="\/product\//)
+  assert.equal(failed.headers.get('X-Robots-Tag'), 'index, follow')
+  const fallback = await failed.text()
+  assert.match(fallback, /data-storefront-startup/)
+  assert.doesNotMatch(fallback, /href="\/product\/|storefront-public-catalog|¥/)
 })
 
 test('only compatible ChatGPT shells preload app styles and put public prices ahead of bootstrap data', async t => {
