@@ -314,7 +314,7 @@ function shopScope(pathname: string) {
 const startupRecovery = '<p class="storefront-startup-recovery"><a href="' + pricingPath + '">价格表</a> · <a href="/help/">购买指南</a> · <a href="/about">关于我们</a> · <a href="/help/after-sales">售后与退款说明</a>。页面加载遇到问题时，可以<a href="">重新加载</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后可查看完整商店。</p></noscript>'
 const startupShell = (brand: string) => `<main class="storefront-startup" data-storefront-startup aria-labelledby="storefront-startup-title"><p class="storefront-startup-brand">${escape(brand)}</p><p id="storefront-startup-title" class="storefront-startup-title" role="status">正在加载页面…</p><div class="storefront-startup-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i><i></i></div></div>${startupRecovery}</main>`
 
-function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnabled: boolean) {
+function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnabled: boolean, headline: string) {
   const hasSubscription = products.some(product => product.path === '/product/chatgpt')
   const hasCredits = products.some(product => product.path === '/product/codex-credits')
   const subjects = [hasSubscription && 'ChatGPT 订阅', hasCredits && 'Codex 点数'].filter(Boolean).join('与 ')
@@ -330,7 +330,7 @@ function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnab
   }).join('')
   return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
     <p class="storefront-startup-brand">${escape(brand)} · 独立第三方服务商</p>
-    <h1 class="storefront-startup-title" id="storefront-startup-title">${subjects ? subjects + '服务' : '数字商品与服务'}</h1>
+    <h1 class="storefront-startup-title" id="storefront-startup-title">${escape(headline || (subjects ? subjects + '服务' : '数字商品与服务'))}</h1>
     <p class="storefront-startup-summary">${summary}</p>
     ${links ? `<nav aria-label="商品目录"><ul class="storefront-startup-offers">${links}</ul></nav>` : '<p>目前没有已上架的商品。</p>'}
     <p class="storefront-startup-status" role="status">正在加载商店…</p>
@@ -682,7 +682,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(description)}">`)
     .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="index, follow">')
     .replace('</head>', () => `${imagePreload}<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}${startupStyle}${earlyProduct ? '' : bootstrap}</head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(brand, products, checkoutEnabled)}</div>${earlyProduct ? bootstrap : ''}`)
+    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(brand, products, checkoutEnabled, branding.headline)}</div>${earlyProduct ? bootstrap : ''}`)
   return htmlResponse(request, html)
 }
 

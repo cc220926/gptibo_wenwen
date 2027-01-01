@@ -69,11 +69,12 @@
     --lamp-y: 26.8%;
     --boat-x: 35.8%;
     --boat-y: 84.5%;
-    inset: 0;
-    mask-image: none;
+    inset: auto 0 0;
+    height: min(100%,50vw);
+    mask-image: linear-gradient(transparent,black 17%);
   }
   .beacon { width: 16%; }
-  .beacon::after { width: 220%; --fade: 28%; }
+  .beacon::after { width: 180%; --fade: 48%; }
   .sail { mask-image: radial-gradient(ellipse 9% 17% at var(--boat-x) 73.5%, black 80%,transparent); }
 }
 .motion-switch {

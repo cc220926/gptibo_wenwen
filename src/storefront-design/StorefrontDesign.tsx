@@ -270,7 +270,8 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     }
   } else {
     const subjects = [chat && 'ChatGPT 订阅', product('codex-credits') && 'Codex 点数'].filter(Boolean)
-    one('[data-subjects]').textContent = subjects.length ? subjects.join('与 ') + '服务' : '数字商品与服务'
+    one('#harbor-title').textContent = headline || '给你的 AI 充个电'
+    one('[data-description]').textContent = description || (subjects.length ? subjects.join('与 ') + '服务' : '数字商品与服务')
     one('#t-trust').hidden = !chat || count === undefined
     one('[data-count]').textContent = count?.toLocaleString('zh-CN') ?? ''
   }

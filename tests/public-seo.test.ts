@@ -27,7 +27,7 @@ function bootstrap(html: string) {
 
 test('configured public homepage keeps metadata and supplies fresh prices to the real storefront', async t => {
   const s = await fixture(); t.after(() => s.db.close())
-  s.db.prepare("UPDATE platform_branding SET name='测试充电站',page_title='测试充电站',headline='AI 服务',description='服务说明' WHERE id=1").run()
+  s.db.prepare("UPDATE platform_branding SET name='测试充电站',page_title='测试充电站',headline='AI 订阅与数字工具服务',description='服务说明' WHERE id=1").run()
   s.db.prepare("UPDATE catalog_plans SET price_cents=12345 WHERE id='plus'").run()
   const response = await s.get('/')
   assert.equal(response.status, 200)
@@ -35,7 +35,8 @@ test('configured public homepage keeps metadata and supplies fresh prices to the
   const html = await response.text()
   assert.match(html, /<title>测试充电站<\/title>/)
   const catalog = bootstrap(html)
-  assert.equal(catalog.platformBranding.headline, 'AI 服务')
+  assert.equal(catalog.platformBranding.headline, 'AI 订阅与数字工具服务')
+  assert.match(html, /<h1[^>]*>AI 订阅与数字工具服务<\/h1>/)
   assert.equal(catalog.plans.find((plan: { id: string }) => plan.id === 'plus').price_cents, 12345)
   assert.match(html, /rel="canonical" href="https:\/\/shop.example.invalid\/"/)
   assert.match(html, /href="\/help\/"/)

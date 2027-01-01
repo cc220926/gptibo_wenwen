@@ -142,6 +142,8 @@ check('Main shop aligns the four live prices, and keeps the purchase notice when
     const offers = page.locator('#home-plans a:visible')
     const noticeToggle = page.locator('.hero-actions [data-action=notice]')
     await offers.first().waitFor()
+    const introduction = page.locator('.harbor-hero [data-description]')
+    assert.equal(await introduction.innerText(), 'ChatGPT 订阅与 Codex 点数服务')
     assert.equal(await page.locator('#home .plan-stage, #home .terminal').count(), 0)
     const positions = () => offers.locator('em').evaluateAll(nodes => nodes.map(node => {
       const { y, left } = node.getBoundingClientRect()
@@ -175,6 +177,7 @@ check('Main shop aligns the four live prices, and keeps the purchase notice when
     await refresh()
     await page.locator('#chatgpt').waitFor({ state: 'hidden' })
     assert.equal(await offers.count(), 0)
+    assert.equal(await introduction.innerText(), 'Codex 点数服务')
     await noticeToggle.click()
     assert.equal(await dialog.locator('.announcement-content').innerText(), notice.content)
     await page.keyboard.press('Escape')
@@ -833,26 +836,27 @@ const branding = {
 check('Main shop keeps one visible catalog heading and the merchant meta description across refreshes',
   { partner: false, platformBranding: branding }, async (page, catalog, refresh) => {
     const hero = page.locator('#home h1')
-    async function checkHeading(subject) {
+    async function checkHeading() {
       await hero.waitFor()
       assert.equal(await page.locator('h1:visible').count(), 1)
-      assert.equal(await hero.locator('[data-subjects]').innerText(), subject)
+      assert.equal(await hero.innerText(), branding.headline)
+      assert.equal(await page.locator('.harbor-hero [data-description]').innerText(), branding.description)
       assert.equal(await page.locator('meta[name=description]').getAttribute('content'), branding.description)
       assert.equal(await page.locator('.store-head, .harbor-extra, .trust, .footer, .site-footer').count(), 0)
-      assert.equal(await page.getByText(branding.headline).count(), 0)
+      assert.equal(await page.getByText(branding.headline, { exact: true }).count(), 1)
       assert.equal(await page.locator('footer.harbor-footer').count(), 1)
       const heading = await hero.boundingBox()
       const nav = await page.locator('.chiclets').boundingBox()
       assert.ok(heading.y + heading.height <= nav.y)
     }
-    await checkHeading('ChatGPT 订阅服务')
+    await checkHeading()
     await page.setViewportSize({ width: 390, height: 844 })
-    await checkHeading('ChatGPT 订阅服务')
+    await checkHeading()
     for (const plans of [credits, tiers]) {
       catalog.plans = plans
       await refresh()
       await page.locator('#chatgpt').waitFor({ state: plans === tiers ? 'visible' : 'hidden' })
-      await checkHeading(plans === credits ? 'Codex 点数服务' : 'ChatGPT 订阅服务')
+      await checkHeading()
     }
   })
 
