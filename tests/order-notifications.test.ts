@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { customerFixture } from './customer-fixture.ts'
 import { sendDueOrderNotifications } from '../worker/order-notifications.ts'
@@ -248,4 +249,85 @@ test('a supplier-funded adjustment still sends the recharge success email once, 
   assert.equal(s.mails.length,1)
   assert.match(String(s.mails[0].body.subject),/充值已完成/)
   assert.doesNotMatch(s.mails[0].raw,/退款已确认/)
+})
+
+test('idle discovery does not reopen the order or refund event history', async t => {
+  const s = await setup(t)
+  s.order('before-idle')
+  await sendDueOrderNotifications(s.env)
+  const queries: string[] = []
+  const prepare = s.env.INTEREST_DB.prepare.bind(s.env.INTEREST_DB)
+  t.mock.method(s.env.INTEREST_DB, 'prepare', (sql: string) => {
+    queries.push(sql)
+    return prepare(sql)
+  })
+  await sendDueOrderNotifications(s.env)
+  const plans = queries.filter(sql => sql.includes('INSERT') && sql.includes('order_email_notifications'))
+    .flatMap(sql => s.db.prepare('EXPLAIN QUERY PLAN ' + sql).all(...Array(sql.split('?').length - 1).fill(NOW)))
+  assert.ok(plans.length > 0)
+  assert.doesNotMatch(plans.map(row => row.detail).join('\n'), /order_events|refund_events/)
+  assert.equal(s.mails.length, 1)
+})
+
+test('migration bridges unsent events and leaves sent, retry and reviewed outbox records intact', async t => {
+  const s = await setup(t)
+  for (const id of ['delivered','reviewed','retry']) s.order(id)
+  await sendDueOrderNotifications(s.env)
+  s.db.exec(`UPDATE order_email_notifications SET status='manual_review' WHERE order_id='reviewed';
+    UPDATE order_email_notifications SET status='pending',next_attempt_at=next_attempt_at+60000 WHERE order_id='retry';`)
+  const existing = s.db.prepare('SELECT * FROM order_email_notifications ORDER BY id').all()
+  // Recreate the deployed pre-migration schema with both kinds of event outstanding.
+  for (const name of ['capture_order','capture_refund','recipient_added','recipient_removed','candidate_queued']) {
+    s.db.exec('DROP TRIGGER order_email_' + name)
+  }
+  s.db.exec('DROP TABLE order_email_candidates; DROP VIEW order_email_unqueued_events;')
+  s.order('before-upgrade')
+  s.order('refunded-before-upgrade')
+  s.refund('refunded-before-upgrade')
+  const migration = readFileSync(new URL('../migrations/0085_order_email_candidates.sql', import.meta.url), 'utf8')
+  s.db.exec(migration)
+  assert.deepEqual(s.db.prepare('SELECT * FROM order_email_notifications ORDER BY id').all(), existing)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM order_email_candidates').get()!.n, 3)
+  s.mails.length = 0
+  await sendDueOrderNotifications(s.env)
+  assert.deepEqual(s.mails.map(m => m.key).sort(), [
+    'order-notification/order/event-before-upgrade', 'order-notification/refund/case-refunded-before-upgrade',
+  ])
+  assert.equal(s.db.prepare('SELECT count(*) n FROM order_email_candidates').get()!.n, 0)
+})
+
+test('late events and restored recipients queue once, future events wait, and a failed handoff rolls back', async t => {
+  const s = await setup(t)
+  s.order('newer')
+  await sendDueOrderNotifications(s.env)
+  s.order('late','session','payment-confirmed', NOW-10_000)
+  s.order('future','session','payment-confirmed', NOW+5_000)
+  s.db.exec("UPDATE orders SET customer_email=NULL WHERE id='late'")
+  await sendDueOrderNotifications(s.env)
+  assert.equal(s.mails.length,1)
+  s.db.exec("UPDATE orders SET customer_email='buyer@example.test' WHERE id='late'")
+  s.db.exec("CREATE TRIGGER test_abort AFTER INSERT ON order_email_notifications BEGIN SELECT RAISE(ABORT,'handoff interrupted'); END;")
+  await assert.rejects(sendDueOrderNotifications(s.env), /handoff interrupted/)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM order_email_candidates').get()!.n,2)
+  s.db.exec('DROP TRIGGER test_abort')
+  await sendDueOrderNotifications(s.env)
+  assert.equal(s.mails.length,2)
+  t.mock.method(Date,'now',()=>NOW+5000)
+  await Promise.all([sendDueOrderNotifications(s.env),sendDueOrderNotifications(s.env)])
+  assert.equal(s.mails.length,3)
+  assert.equal(new Set(s.mails.map(m=>m.key)).size,3)
+})
+
+test('same-time backlog drains across batches and duplicate refund events share one receipt', async t => {
+  const s = await setup(t)
+  for (let i = 0; i < 101; i++) s.order('backlog-'+i)
+  s.order('two-refund-events')
+  s.refund('two-refund-events')
+  s.db.prepare("INSERT INTO refund_events(id,case_id,status,note,actor,created_at) VALUES ('another','case-two-refund-events','refunded','','system',?)").run(NOW)
+  await sendDueOrderNotifications(s.env, 100)
+  assert.equal(s.db.prepare("SELECT count(*) n FROM order_email_candidates WHERE source='order'").get()!.n,2)
+  await sendDueOrderNotifications(s.env, 100)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM order_email_candidates').get()!.n,0)
+  assert.equal(s.mails.length,102)
+  assert.equal(new Set(s.mails.map(m=>m.key)).size,102)
 })

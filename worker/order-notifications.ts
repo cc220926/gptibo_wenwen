@@ -25,27 +25,20 @@ function activation(env:Env) {
   return Number.isFinite(parsed) ? parsed : null
 }
 async function discover(env:Env, since:number, now:number) {
-  // Persist a tombstone even for superseded events, so later scans cannot
-  // resurrect them. Filtering order creation also prevents historical backfill.
-  await env.INTEREST_DB.batch([
-    env.INTEREST_DB.prepare(`INSERT OR IGNORE INTO order_email_notifications(id,order_id,event_id,attempt_id,kind,event_created_at,next_attempt_at)
-      SELECT 'order/'||e.id,o.id,e.id,
-        CASE WHEN e.action='recharge-status' THEN (SELECT a.id FROM recharge_redemptions a WHERE a.order_id=o.id AND a.created_at<=e.created_at ORDER BY a.attempt_no DESC LIMIT 1) ELSE NULL END,
-        CASE WHEN e.action='payment-confirmed' THEN 'payment' WHEN e.to_status='success' THEN 'recharge_success' ELSE 'recharge_failed' END,e.created_at,?
-      FROM order_events e JOIN orders o ON o.id=e.order_id
-      WHERE e.created_at>=? AND e.created_at<=? AND o.created_at>=? AND o.mode='live' AND o.is_test=0
-        AND o.customer_email IS NOT NULL AND o.customer_email<>''
-        AND (e.action='payment-confirmed' OR (e.action='recharge-status' AND e.to_status IN ('success','failed')) OR (e.action='platform-fulfillment-completed' AND e.to_status='success'))
-        AND NOT EXISTS(SELECT 1 FROM order_email_notifications n WHERE n.id='order/'||e.id)
-      ORDER BY e.created_at,e.id LIMIT 100`).bind(now,since,now,since),
-    env.INTEREST_DB.prepare(`INSERT OR IGNORE INTO order_email_notifications(id,order_id,event_id,refund_case_id,kind,event_created_at,next_attempt_at)
-      SELECT 'refund/'||r.id,o.id,e.id,r.id,'refund',e.created_at,?
-      FROM refund_events e JOIN refund_cases r ON r.id=e.case_id JOIN orders o ON o.id=r.order_id
-      WHERE e.status='refunded' AND e.created_at>=? AND e.created_at<=? AND o.created_at>=? AND o.mode='live' AND o.is_test=0
-        AND o.customer_email IS NOT NULL AND o.customer_email<>''
-        AND NOT EXISTS(SELECT 1 FROM order_email_notifications n WHERE n.id='refund/'||r.id)
-      ORDER BY e.created_at,e.id LIMIT 100`).bind(now,since,now,since),
-  ])
+  const db = env.INTEREST_DB
+  // Keep independent discovery budgets for order and refund events. The outbox
+  // insert and the trigger acknowledging its candidates are a single transaction.
+  await db.batch(['order', 'refund'].map(source =>
+    db.prepare(`INSERT OR IGNORE INTO order_email_notifications
+      (id,order_id,event_id,attempt_id,refund_case_id,kind,event_created_at,next_attempt_at)
+      SELECT c.notification_id,c.order_id,c.event_id,
+        CASE WHEN c.needs_attempt THEN (SELECT a.id FROM recharge_redemptions a
+          WHERE a.order_id=c.order_id AND a.created_at<=c.event_created_at ORDER BY a.attempt_no DESC LIMIT 1) END,
+        c.refund_case_id,c.kind,c.event_created_at,?
+      FROM order_email_candidates c CROSS JOIN orders o ON o.id=c.order_id
+      WHERE c.source=? AND c.event_created_at>=? AND c.event_created_at<=? AND o.created_at>=?
+      ORDER BY c.event_created_at,c.event_id LIMIT 100`).bind(now,source,since,now,since)
+  ))
 }
 async function context(env:Env, row:Notification) {
   return env.INTEREST_DB.prepare(`SELECT o.customer_email,o.plan_name,o.price_cents,o.mode,o.is_test,o.payment_status,o.status,o.refunded_cents,o.refund_hold,o.created_at,
