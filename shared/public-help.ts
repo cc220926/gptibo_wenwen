@@ -146,19 +146,19 @@ export const publicArticles: readonly PublicArticle[] = [
     slug: 'plus-vs-pro', category: 'buying', title: 'ChatGPT Plus 和 Pro 有什么区别，该怎么选？',
     updated: '2027-01-01',
     answer: '日常写作、学习和偶尔写代码，通常可以从 Plus 开始。如果 Codex、深度研究或长任务频繁碰到用量上限，再按需要比较 Pro 档位。',
-    keywords: 'Plus Pro 区别 Pro 100 Pro 200 Pro 500 5x 10x 20x 25x 额度 价格 选套餐',
+    keywords: 'Plus Pro 区别 Pro 100 Pro 200 Pro 500 10x 20x 50x 额度 价格 选套餐',
     sections: [
       { title: '先看最近一周的使用量', paragraphs: ['如果常用功能足够完成手头的任务，Plus 通常够用。如果每周多次因为额度而中断工作，记下碰到上限的功能，再看对应的 Pro 档位能否满足需求。'] },
       {
         title: 'Plus、Pro 100、Pro 200 和 Pro 500 怎么选',
-        paragraphs: ['下表把 OpenAI 套餐名和本站规格放在一起，方便核对。本站的倍数是规格名称，不能据此推算固定的消息数或任务数。'],
+        paragraphs: ['下表把 OpenAI 套餐名和本站规格放在一起，方便核对。本站的倍数是规格名称，不能据此推算固定的消息数或任务数。旧订单中写作「Pro 10×」的档位对应 Pro 200，现名为 Pro 20X。'],
         checklist: {
           columns: ['官方套餐与本站名称', '适合考虑的情况'],
           rows: [
             ['Plus', '日常任务大多能完成，偶尔碰到限额且可以等到重置。'],
-            ['Pro 100（本站 Pro 5×）', 'Plus 经常中断工作，想先试月费最低的 Pro 档。'],
-            ['Pro 200（本站 Pro 10×）', 'Pro 100 的每周用量经常不够，希望减少等待时间。'],
-            ['Pro 500（本站 Pro 25×）', 'Pro 200 仍频繁触及周限额，需要三档中最高的每周用量。'],
+            ['Pro 100（本站 Pro 10X）', 'Plus 经常中断工作，想先试月费最低的 Pro 档。'],
+            ['Pro 200（本站 Pro 20X）', 'Pro 100 的每周用量经常不够，希望减少等待时间。'],
+            ['Pro 500（本站 Pro 50X）', 'Pro 200 仍频繁触及周限额，需要三档中最高的每周用量。'],
           ],
         },
       },

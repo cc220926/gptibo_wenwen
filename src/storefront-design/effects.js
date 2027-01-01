@@ -22,9 +22,9 @@ export function startEffects(root, get) {
 
   const PLANS = {
     'plus':    { name: 'Plus', lead: '适合日常问答、写作和学习，也能用来整理资料、分析文件。' },
-    'pro-5x':  { name: 'Pro 5×', lead: '比 Plus 提供更高的使用额度，适合每天用 Codex 写代码的开发者。' },
-    'pro-20x': { name: 'Pro 10×', lead: '适合高频使用 Codex 编程、调试和处理长时间任务的开发者。' },
-    'pro-25x': { name: 'Pro 25×', lead: '适合同时推进多个项目，频繁使用 Codex 和深度研究工具的用户。' },
+    'pro-5x':  { name: 'Pro 10X', lead: '比 Plus 提供更高的使用额度，适合每天用 Codex 写代码的开发者。' },
+    'pro-20x': { name: 'Pro 20X', lead: '适合高频使用 Codex 编程、调试和处理长时间任务的开发者。' },
+    'pro-25x': { name: 'Pro 50X', lead: '适合同时推进多个项目，频繁使用 Codex 和深度研究工具的用户。' },
   }
   const setPlan = id => {
     const plan = PLANS[id]

@@ -1,3 +1,4 @@
+import { proTier } from './subscription-catalog.ts'
 import { STOREFRONT_PRODUCTS } from './product-order.ts'
 import { serviceProductRoute } from './service-presentation.ts'
 import { smsDescription, storefrontOffer } from './storefront-sales.ts'
@@ -37,7 +38,8 @@ export function publicProducts(catalog: PublicCatalog): PublicProduct[] {
     if (hidden.has(path.slice('/product/'.length))) continue
     const name = known?.name ?? offer.product_name ?? '商品'
     const product = groups.get(path) ?? { id, path, name, description: descriptions[id] ?? offer.description ?? '选择规格前，请查看商品详情中的购买须知、交付方式和售后范围。', offers: [] }
-    product.offers.push(offer)
+    const tier = id === 'chatgpt' ? proTier(offer.id) : undefined
+    product.offers.push(tier ? { ...offer, name: tier.name } : offer)
     groups.set(path, product)
   }
   return [...groups.values()]
@@ -59,6 +61,13 @@ const productTitles: Record<string, string> = {
 export function creditPackPoints(id: string) {
   const points = Number(/^codex-credits-([1-9]\d*)$/.exec(id)?.[1])
   return Number.isSafeInteger(points) ? points : 0
+}
+
+export function creditUnitPrice(offer: Pick<PublicOffer, 'id' | 'price_cents' | 'enabled' | 'product_id' | 'delisted'>) {
+  const points = creditPackPoints(offer.id)
+  if (offer.product_id !== 'codex-credits' || !points || !offer.enabled || offer.delisted ||
+      !Number.isSafeInteger(offer.price_cents * 100) || offer.price_cents < 0) return null
+  return { points, unit: '¥' + publicPrice(Math.round(offer.price_cents * 100 / points)) }
 }
 
 export function enabledCreditSizes(offers: readonly Pick<PublicOffer, 'id' | 'enabled' | 'delisted'>[]) {

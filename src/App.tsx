@@ -1,5 +1,5 @@
 import { retentionNotice, sessionNotice } from '../shared/privacy'
-import { purchaseGuides } from '../shared/purchase-guides'
+import { creditCostText, relatedReading, purchaseGuides } from '../shared/purchase-guides'
 import './styles/watercolor.css'
 import { observePurchaseButton } from './storefront-design/purchase-visibility'
 import type { VerificationProof } from '@/lib/order-client'
@@ -7,7 +7,7 @@ import { syncPublicPageMetadata } from '@/lib/public-seo-metadata'
 import { StorefrontDesign } from './storefront-design/StorefrontDesign'
 import { ServiceProductPage } from '@/components/service-product'
 import { isMuseOffer } from '../shared/service-presentation'
-import { publicProductForPath, publicProducts } from '../shared/public-storefront'
+import { publicProductForPath, publicProducts, type PublicOffer } from '../shared/public-storefront'
 import { GPT_ACCOUNT_PRICE_CENTS, storefrontSalesMode } from '../shared/storefront-sales'
 import { AssistedProductPage } from '@/components/assisted-product'
 import { api, type CatalogPlan } from '@/lib/api'
@@ -54,32 +54,36 @@ import './storefront-design/product-detail.css'
 import './storefront-design/product-shell.css'
 
 const faq = [
-  ['Pro 10× 可以新开吗？', '可以。Pro 10× 支持新开与续费，Pro 25× 也支持新开和自动充值。'],
+  ['Pro 20X 可以新开吗？', '可以。Pro 20X 支持新开与续费，Pro 50X 也支持新开和自动充值。'],
   ['如何完成充值？', '给自己的账号开通或续费 Plus / Pro，付款后需要在原订单提交该 ChatGPT 账号的完整 Session。充值进度可在「我的订单」查看。'],
   ['会更换我的 ChatGPT 账号吗？', '使用自己的账号开通或续费，无需购买共享账号。购买前请确认套餐适用范围。'],
   ['Session 是什么？', 'Session 是 ChatGPT 的登录凭据。充值服务用它访问你要充值的账号。'],
   ['充值没有成功，该怎么办？', '先在「我的订单」查看进度，按提示处理或申请售后。请求超时不代表充值失败，请勿重复下单。'],
-  ['套餐价格是多少？', 'Plus ¥139／月，Pro 5× ¥699／月，Pro 10× ¥1400／月，Pro 25× ¥4500／月。下单以所选商店的套餐价格和订单确认金额为准。'],
+  ['套餐价格是多少？', '当前价格以所选商店的套餐价格和订单确认金额为准。'],
 ]
 const generalFaq = [
   ['如何购买？', '选择服务，再进入详情页选择套餐。下单需填写可接收邮件的邮箱，服务开放情况以商品详情为准。'],
-  ['目前有哪些商品？', 'ChatGPT 提供 Plus、Pro 5×、Pro 10×、Pro 25× 四档订阅，Gemini Pro 提供 18 个月会员，多邻国提供 1 年会员，两者通过邮件发货；Gmail 提供美国个人白号，付款后自动邮件发货。Codex 点数支持直充，接码本站缺货，可前往外站购买。Claude 与 Grok 待上架，可登记上线提醒。'],
+  ['目前有哪些商品？', 'ChatGPT 提供 Plus、Pro 10X、Pro 20X、Pro 50X 四档订阅，Gemini Pro 提供 18 个月会员，多邻国提供 1 年会员，两者通过邮件发货；Gmail 提供美国个人白号，付款后自动邮件发货。Codex 点数支持直充，接码本站缺货，可前往外站购买。Claude 与 Grok 待上架，可登记上线提醒。'],
   ['在哪里查看结果？', '通过「我的订单」查看进度或继续服务。订单保存在服务器，也可通过下单邮箱验证找回。'],
   ['退款如何处理？', '在原订单申请售后，平台审核后安排退款。未交付或交付失败可申请全额退款，已完成订单按实际情况审核。'],
 ]
-const mainStoreCatalogAnswer = 'ChatGPT 提供 Plus、Pro 5×、Pro 10×、Pro 25× 四档订阅；Gemini Pro 由人工交付，请联系支持；多邻国提供 1 年会员，通过邮件发货；Gmail 提供美国个人白号，付款后自动邮件发货。Codex 点数支持直充，接码本站缺货，可前往外站购买。Claude 与 Grok 待上架，可登记上线提醒。'
+const mainStoreCatalogAnswer = 'ChatGPT 提供 Plus、Pro 10X、Pro 20X、Pro 50X 四档订阅；Gemini Pro 由人工交付，请联系支持；多邻国提供 1 年会员，通过邮件发货；Gmail 提供美国个人白号，付款后自动邮件发货。Codex 点数支持直充，接码本站缺货，可前往外站购买。Claude 与 Grok 待上架，可登记上线提醒。'
 const creditSteps = [
   ['01', '选择点数', '选择套餐并核对购买说明。'],
   ['02', '完成付款', '使用订单内的支付二维码完成付款。'],
   ['03', '提交 Session 直充', '在原订单提交要充值账号的 Session，核对邮箱后等待到账。'],
 ]
 
-function ReadingGuide({ path }: { path: string }) {
+function ReadingGuide({ path, offers = [], blog }: { path: string; offers?: readonly PublicOffer[]; blog?: string }) {
   const guide = purchaseGuides.get(path)
   if (!guide) return null
+  const credits = path === '/product/codex-credits'
+  const costs = credits ? creditCostText(offers) : ''
+  const links = [...guide.links, ...relatedReading(path, blog)]
   return <section className="purchase-reading"><h2>{guide.title}</h2><p>{guide.text}</p>
+    <h2>{guide.detailTitle}</h2><p>{guide.detail}</p>{costs && <p>{costs}</p>}
     <p>{sessionNotice}{retentionNotice} <a href="/privacy">隐私政策</a></p>
-    <p>{guide.links.map(([href, label], i) => <span key={href}>{i > 0 && ' · '}<a href={href}>{label}</a></span>)}</p>
+    <p>{links.map(([href, label], i) => <span key={href}>{i > 0 && ' · '}<a href={href}>{label}</a></span>)}</p>
   </section>
 }
 
@@ -532,7 +536,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
             <ol>{creditSteps.map(([n, title, text]) => <li key={n}><h3>{title}</h3><p>{text}</p></li>)}</ol>
           </section>
         </section> : isCredits ? <section className="delivery-guide page-width" id="how-it-works" aria-label="点数直充流程">{creditSteps.map(([n, title, text]) => <article key={n}><small>{n} / 点数直充</small><h3>{title}</h3><p>{text}</p></article>)}</section> : isXGift ? <section className="delivery-guide page-width" id="how-it-works" aria-label="充值流程">{[['01', '填写用户名', '输入 @ 用户名，验证账号。'], ['02', '确认账号并付款', '确认账号，通过支付宝付款。'], ['03', '等待到账', '自动处理，进度随时可查。']].map(([n, title, text]) => <article key={n}><small>{n} / 账号充值</small><h3>{title}</h3><p>{text}</p></article>)}</section> : isEmailProduct ? <section className="delivery-guide page-width" id="how-it-works" aria-label="邮件交付流程">{[['01', isGmail ? '选择账号并付款' : '选择会员并付款', '填写能够正常接收邮件的邮箱，核对购买说明后完成支付。'], ['02', isGmail ? '付款后自动发货' : '等待工作人员发货', product.method + '，发货状态会同步到原订单。'], ['03', isGmail ? '查收资料，登录账号' : '查看邮件，完成领取', isGmail ? '在购买当天按邮件说明首次登录，遇到问题及时通过原订单联系支持。' : '按邮件中的说明领取或兑换，遇到问题可通过原订单联系支持。']].map(([n, title, text]) => <article key={n}><small>{n} / 邮件交付</small><h3>{title}</h3><p>{text}</p></article>)}</section> : <RechargeGuide offers={store.catalog} />}
-        {platformBrand && isCredits && locale === 'zh-CN' && <div className="page-width"><ReadingGuide path="/product/codex-credits" /></div>}
+        {platformBrand && isCredits && locale === 'zh-CN' && <div className="page-width"><ReadingGuide path="/product/codex-credits" offers={store.checkoutEnabled ? store.catalog : []} blog={blogHref} /></div>}
         <section data-scroll-reveal className="faq-section page-width" id="help"><div className="faq-heading"><span className="section-kicker">你可能想知道</span><h2>{greenShop ? '常见问题' : <>一些问题，<br />提前说清楚。</>}</h2><button className="text-button" onClick={openSupport}>还有疑问？联系支持 <ArrowRight size={15} /></button></div><Accordion className="faq-list">{(isCredits ? [['如何领取点数？', '本站采用账号直充，不发放兑换码。付款后在原订单提交要充值账号的完整 ChatGPT Session JSON，核对目标邮箱后充值到账。这是一次性点数包，不是月度订阅。'], ['需要提供账号密码吗？', '不需要账号密码，只需在原订单提交 Session。请勿把 Session 发给客服或其他人。'], ['付款后一直没到账怎么办？', '先确认已在原订单提交 Session，再刷新订单查看充值结果。等待或超时不要重复付款；仍未到账可通过原订单联系支持。']] : isXGift ? [['需要提供密码吗？', '只需接收账号的 X 用户名，不需要密码或 Cookie。'], ['我的账号可以用吗？', '下单前会验证账号，以检测结果为准。'], ['付款后怎么查看结果？', '在原订单查看进度，处理完成后前往 X 核对到账；有疑问可联系支持。']] : isEmailProduct ? [['如何发货？', isGmail ? '付款确认后，账号资料与使用说明自动发送到下单邮箱，可在原订单查看发货进度。' : '付款后由工作人员处理，发货内容与领取说明发送到下单邮箱。发货进度可在原订单查看。'], ['需要提交账号密码吗？', isGmail ? '不需要提供账号密码或 Session。收到邮件后按资料登录，勿将账号或验证密钥转发给他人。' : '下单不需要提供账号密码或 Session。收到邮件后，按领取链接或兑换说明操作。'], ['没有收到邮件怎么办？', '请先确认订单是否已发货，再检查收件箱和垃圾邮件；仍未找到可通过原订单联系支持。']] : subscriptionFaq).map(([q, a], i) => <AccordionItem key={q} value={`faq-${i}`}><AccordionTrigger>{q}</AccordionTrigger><AccordionContent>{a}</AccordionContent></AccordionItem>)}</Accordion></section>
       </> : page === 'orders' ? <OrdersWorkspace
         orders={orders} filtered={filtered} ready={store.ready} testingEnabled={store.testingEnabled} recoveryEmail={store.recoveryEmail}
@@ -569,7 +573,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     <StoreAnnouncement announcement={store.announcement} shop={partnerSlug ?? (platformBrand ? '@platform' : undefined)} page={isDetail ? page : page === 'store' ? 'store' : 'orders'} blocked={mainShopHome || Boolean(infoId) || store.shopUnavailable || storefrontDialogOpen} />
     {mainShopHome && store.announcement && announcementApplies(store.announcement, 'store') ?
       <AnnouncementDialog announcement={store.announcement} open={noticeOpen} onClose={() => setNoticeOpen(false)} /> :
-      <Dialog open={noticeOpen} onOpenChange={setNoticeOpen}><DialogContent className="info-dialog motion-dialog"><DialogHeader><DialogTitle>{t('购买前，先了解。')}</DialogTitle><DialogDescription>{brandName} · {t('服务须知')}</DialogDescription></DialogHeader><ul className="notice-list"><li><Check />{t('选择所需服务，确认套餐、金额与适用范围。Pro 10× 支持新开与续费，Pro 25× 支持新开与自动充值。')}</li><li><ShieldCheck />{t('下单需填写可接收邮件的邮箱，付款与服务进度以订单记录为准。')}</li><li><Monitor />{t('订单可通过邮箱验证跨设备找回。遇到问题，请在原订单申请售后。')}</li></ul><Button onClick={() => setNoticeOpen(false)}>{t('了解了')}</Button></DialogContent></Dialog>}
+      <Dialog open={noticeOpen} onOpenChange={setNoticeOpen}><DialogContent className="info-dialog motion-dialog"><DialogHeader><DialogTitle>{t('购买前，先了解。')}</DialogTitle><DialogDescription>{brandName} · {t('服务须知')}</DialogDescription></DialogHeader><ul className="notice-list"><li><Check />{t('选择所需服务，确认套餐、金额与适用范围。Pro 20X 支持新开与续费，Pro 50X 支持新开与自动充值。')}</li><li><ShieldCheck />{t('下单需填写可接收邮件的邮箱，付款与服务进度以订单记录为准。')}</li><li><Monitor />{t('订单可通过邮箱验证跨设备找回。遇到问题，请在原订单申请售后。')}</li></ul><Button onClick={() => setNoticeOpen(false)}>{t('了解了')}</Button></DialogContent></Dialog>}
   </div>
 }
 export default App

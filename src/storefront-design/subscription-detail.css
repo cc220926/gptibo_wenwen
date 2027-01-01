@@ -197,4 +197,5 @@
 #steps .purchase-reading { margin-top: 24px; font-size: 15px; line-height: 1.8; }
 #steps .purchase-reading h2 { font-size: 18px; }
 #steps .purchase-reading p { margin-top: 8px; }
+#steps .purchase-reading p + h2 { margin-top: 16px; }
 #steps .purchase-reading a { color: #176460; text-decoration: underline; text-underline-offset: 3px; }

@@ -1,6 +1,15 @@
 import type { PublicOffer } from './public-storefront.ts'
 
-const subscriptionTiers = [{ id: 'plus', name: 'Plus' }, { id: 'pro-5x', name: 'Pro 5×' }, { id: 'pro-20x', name: 'Pro 10×' }, { id: 'pro-25x', name: 'Pro 25×' }]
+// The public alias is not a plan identifier. Never infer an order's tier from its display text.
+export const proTiers = [
+  { id: 'pro-5x', name: 'Pro 10X', official: 'Pro 100', usd: 100 },
+  { id: 'pro-20x', name: 'Pro 20X', official: 'Pro 200', usd: 200 },
+  { id: 'pro-25x', name: 'Pro 50X', official: 'Pro 500', usd: 500 },
+] as const
+export const proTier = (id: string) => proTiers.find(tier => tier.id === id)
+export const proMapping = proTiers.map(tier => tier.name + ' 对应官方 ' + tier.official).join('，') + '。'
+const subscriptionTiers = [{ id: 'plus', name: 'Plus' }, ...proTiers.map(({ id, name }) => ({ id, name }))]
+
 export function catalogSubscriptionPlans(offers: readonly Pick<PublicOffer, 'id' | 'product_id' | 'price_cents' | 'enabled'>[]) {
   return subscriptionTiers.map(tier => {
     const offer = offers.find(o => o.product_id === 'chatgpt' && o.id === tier.id)

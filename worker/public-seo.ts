@@ -1,3 +1,4 @@
+import { proMapping, proTiers } from '../shared/subscription-catalog.ts'
 import { privacyBody } from './privacy.ts'
 import { purchaseGuideMarkup } from '../shared/purchase-guides.ts'
 import { escapeHtml as escape, jsonLdTags as ld, openGraphTags as og, storefrontHeadMarkup, type StructuredData } from '../shared/public-seo-tags.ts'
@@ -9,7 +10,7 @@ import { ApiError } from './platform.ts'
 import { partnerCatalog, resolvePartner } from './partners.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { referralCodePattern } from '../shared/partner-link.ts'
-import { creditPackPoints, publicPrice, publicProductForPath, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
+import { creditUnitPrice, publicPrice, publicProductForPath, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
 import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, subscriptionWarranty, supportedRegionsSource, type HelpParagraph, type HelpScreenshot, type PublicArticle } from '../shared/public-help.ts'
 import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
@@ -47,11 +48,9 @@ function structuredDataForHelpArticle(origin: string, brand: string, article: Pu
     ogTags: og('article', url, brand ? article.title + ' · ' + brand : article.title, article.answer, brand),
   }
 }
-// Official OpenAI plan for each subscription spec: the single source for the
-// price-list column and for search-facing names, so "Pro 200" queries match the
-// store's "Pro 10×". Display names in the storefront stay unchanged.
 const officialPlans: Record<string, { name: string; usd: number }> = {
-  plus: { name: 'Plus', usd: 20 }, 'pro-5x': { name: 'Pro 100', usd: 100 }, 'pro-20x': { name: 'Pro 200', usd: 200 }, 'pro-25x': { name: 'Pro 500', usd: 500 },
+  plus: { name: 'Plus', usd: 20 },
+  ...Object.fromEntries(proTiers.map(tier => [tier.id, { name: tier.official, usd: tier.usd }])),
 }
 const officialTier = (id: string) => officialPlans[id] ? `官方 ${officialPlans[id].name}（$${officialPlans[id].usd}/月）` : undefined
 export const offerSearchName = (offer: { id: string; name: string }) => {
@@ -84,7 +83,7 @@ function llmsText(origin: string, catalog: PublicCatalog, products: PublicProduc
 
 ${lines.join('\n')}
 
-ChatGPT Pro 档位对应：Pro 5× = 官方 Pro 100，Pro 10× = 官方 Pro 200，Pro 25× = 官方 Pro 500。
+ChatGPT Pro 档位对应：${proMapping}
 
 ## 购买与售后
 
@@ -115,7 +114,7 @@ const pricingFaq = [
   { q: '哪些套餐有 30 天订阅质保？', a: purchaseGuidance.warranty },
   { q: '能在本站付款，是否就能在当地使用 ChatGPT？', a: purchaseGuidance.region },
   { q: '可以开发票吗？', a: '可以开增值税普通发票，从原订单联系客服申请。' },
-  { q: '本站 Pro 各档对应官方哪一档？', a: 'Pro 5× 对应官方 Pro 100，Pro 10× 对应官方 Pro 200，Pro 25× 对应官方 Pro 500。各档额度由 OpenAI 决定，以官方说明为准。' },
+  { q: '本站 Pro 各档对应官方哪一档？', a: proMapping + '各档额度由 OpenAI 决定，以官方说明为准。' },
 ] as const
 export const pricingPath = '/pricing'
 // IndexNow ownership file. The key is a production variable, never committed;
@@ -159,8 +158,7 @@ export function pricingPage(origin: string, catalog: PublicCatalog, products: Pu
     const unitHeader = credits ? '<th scope="col">每 100 点</th>' : ''
     const rows = offers.map(offer => {
       const name = linkPlan ? `<a href="${escape(product.path)}#plan-${escape(offer.id)}">${escape(offer.name)} ↗</a>` : escape(offer.name)
-      const points = credits ? creditPackPoints(offer.id) : 0
-      const unitPrice = points ? '¥' + publicPrice(Math.round(offer.price_cents * 100 / points)) : '—'
+      const unitPrice = credits ? creditUnitPrice(offer)?.unit ?? '—' : ''
       const tierCell = tier ? `<td>${escape(officialTier(offer.id) ?? '—')}</td>` : ''
       const unitCell = credits ? `<td class="pricing-price">${unitPrice}</td>` : ''
       return `<tr><td>${name}</td>${tierCell}<td class="pricing-price">¥${publicPrice(offer.price_cents)}</td>${unitCell}</tr>`
@@ -474,7 +472,7 @@ const productStartupCopy: Record<string, { title?: string; summary?: string; gui
   },
 }
 
-function productStartupShell(brand: string, product: PublicProduct, checkoutEnabled: boolean) {
+function productStartupShell(brand: string, product: PublicProduct, checkoutEnabled: boolean, blog?: string) {
   const copy = productStartupCopy[product.path]
   if (!copy) return startupShell(brand)
   const offers = checkoutEnabled ? product.offers.filter(offer => offer.enabled) : []
@@ -485,7 +483,7 @@ function productStartupShell(brand: string, product: PublicProduct, checkoutEnab
     <h1 class="storefront-startup-title" id="storefront-startup-title">${escape(copy.title ?? product.name)}</h1>
     <p class="storefront-startup-summary">${escape(copy.summary ?? product.description)}</p>
     ${options}
-    ${purchaseGuideMarkup(product.path)}
+    ${purchaseGuideMarkup(product.path, offers, blog)}
     <p class="storefront-startup-guide"><a href="${copy.guide}">${copy.guideTitle}</a></p>
     <p class="storefront-startup-status" role="status">正在加载商品详情…</p>
     ${startupRecovery}
@@ -848,7 +846,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(description)}">`)
     .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="index, follow">')
     .replace('</head>', () => `${imagePreload}<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}${startupStyle}${earlyProduct ? '' : bootstrap}</head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(branding, products, checkoutEnabled, blog?.home)}</div>${earlyProduct ? bootstrap : ''}`)
+    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled, blog?.home) : homeStartupShell(branding, products, checkoutEnabled, blog?.home)}</div>${earlyProduct ? bootstrap : ''}`)
   return htmlResponse(request, html)
 }
 
