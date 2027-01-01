@@ -12,6 +12,7 @@ import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidan
 import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 import { searchPage } from './search-pages.ts'
+import { priceOffers } from './search-publishing.ts'
 
 export type SeoEnv = Env & {
   STOREFRONT_BLOG_GUIDES?: string
@@ -264,10 +265,31 @@ export function invalidatePublicCatalog(env: Env) {
   for (const state of catalogStates.get(env.INTEREST_DB)?.values() ?? []) {
     state.snapshot = undefined; state.retryAt = 0; state.generation++
   }
+  priceUpdateStates.delete(env.INTEREST_DB)
 }
-async function publicCatalog(env: SeoEnv, origin: string): Promise<{ catalog: PublicCatalog; fetchedAt: number; fresh: boolean }> {
+// When a fresh read is throttled, slow or failing, the homepage and product
+// pages may render from this instance's last good snapshot for a short window
+// instead of flipping to the noindex shell. Such a page is "unconfirmed": it
+// shows no prices, offers or stock state, never feeds the purchase bootstrap,
+// and never decides that a product does not exist. Sitemap, /pricing,
+// /llms.txt and the search pages still require a confirmed catalog.
+// Invalidation is per instance, so the window is kept short: another instance
+// can show a just-delisted product, without prices, for at most this long
+// while its own refreshes keep failing.
+const staleCatalogMs = 10 * 60 * 1000
+type CatalogRead = { catalog: PublicCatalog; fetchedAt: number; fresh: boolean; confirmed: boolean }
+async function publicCatalog(env: SeoEnv, origin: string, allowStale = false): Promise<CatalogRead> {
   const state = catalogState(env, origin)
-  if (state.snapshot && Date.now() - state.snapshot.fetchedAt < catalogTtlMs) return { ...state.snapshot, fresh: false }
+  if (state.snapshot && Date.now() - state.snapshot.fetchedAt < catalogTtlMs) return { ...state.snapshot, fresh: false, confirmed: true }
+  try {
+    return { ...await freshCatalog(env, origin, state), confirmed: true }
+  } catch (error) {
+    const stale = state.snapshot
+    if (allowStale && stale && Date.now() - stale.fetchedAt < staleCatalogMs) return { ...stale, fresh: false, confirmed: false }
+    throw error
+  }
+}
+async function freshCatalog(env: SeoEnv, origin: string, state: CatalogState): Promise<{ catalog: PublicCatalog; fetchedAt: number; fresh: boolean }> {
   if (!state.inFlight) {
     if (Date.now() < state.retryAt || !env.SEO_CATALOG_LIMITER) throw new Error('Public catalog budget unavailable')
     const generation = state.generation
@@ -329,7 +351,7 @@ function shopScope(pathname: string) {
 const startupRecovery = '<p class="storefront-startup-recovery"><a href="' + pricingPath + '">价格表</a> · <a href="/help/">购买指南</a> · <a href="/about">关于我们</a> · <a href="/help/after-sales">售后与退款说明</a>。页面加载遇到问题时，可以<a href="">重新加载</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后可查看完整商店。</p></noscript>'
 const startupShell = (brand: string) => `<main class="storefront-startup" data-storefront-startup aria-labelledby="storefront-startup-title"><p class="storefront-startup-brand">${escape(brand)}</p><p id="storefront-startup-title" class="storefront-startup-title" role="status">正在加载页面…</p><div class="storefront-startup-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i><i></i></div></div>${startupRecovery}</main>`
 
-function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnabled: boolean) {
+function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnabled: boolean, confirmed = true) {
   const hasSubscription = products.some(product => product.path === '/product/chatgpt')
   const hasCredits = products.some(product => product.path === '/product/codex-credits')
   const subjects = [hasSubscription && 'ChatGPT 订阅', hasCredits && 'Codex 点数'].filter(Boolean).join('与 ')
@@ -340,7 +362,7 @@ function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnab
   ].filter(Boolean).join('') || '选择商品可查看对应规格的交付内容、价格和售后条件。'
   const links = products.map(product => {
     const available = checkoutEnabled && product.offers.some(offer => offer.enabled)
-    const status = purchaseNote(product) ?? (available ? '' : '暂不可购买')
+    const status = purchaseNote(product) ?? (available || !confirmed ? '' : '暂不可购买')
     return `<li><a href="${escape(product.path)}">${escape(product.name)}</a>${status ? '（' + status + '）' : ''}</li>`
   }).join('')
   return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
@@ -399,11 +421,12 @@ const productStartupCopy: Record<string, { title?: string; summary?: string; gui
   },
 }
 
-function productStartupShell(brand: string, product: PublicProduct, checkoutEnabled: boolean) {
+function productStartupShell(brand: string, product: PublicProduct, checkoutEnabled: boolean, confirmed = true) {
   const copy = productStartupCopy[product.path]
   if (!copy) return startupShell(brand)
   const offers = checkoutEnabled ? product.offers.filter(offer => offer.enabled) : []
   const options = purchaseNote(product) ? smsLink(product)
+    : !confirmed ? '<p>规格和价格以商品页加载后显示的为准。</p>'
     : offers.length ? `<ul class="storefront-startup-offers" aria-label="可选规格">${offers.map(offer => `<li>${escape(offerSearchName(offer))} · ¥${publicPrice(offer.price_cents)}</li>`).join('')}</ul>` : '<p>此商品当前暂不可购买。</p>'
   return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
     <p class="storefront-startup-brand">${escape(brand)}</p>
@@ -583,6 +606,50 @@ function notFound(request: Request, base = '') {
   const body = `<div class="public-not-found"><h1>${title}</h1><p>${description}</p><a href="${base}/orders">查询已有订单</a></div>`
   return htmlResponse(request, document(title, description, '', body, '', false, false, base), 404, false)
 }
+// Sitemap lastmod for priced pages: the latest recorded list-price change per
+// product (public_price_history, the same source as /price-history). Cached per
+// instance with concurrent requests merged, so sitemap fetches add at most one
+// read per TTL; a slow or failing read only drops the dates.
+const priceHistoryProducts = ['/product/chatgpt', '/product/codex-credits']
+const priceUpdateTtlMs = 10 * 60 * 1000
+type PriceUpdateState = { key: string; at: number; value?: Map<string, string>; inFlight?: Promise<Map<string, string>> }
+const priceUpdateStates = new WeakMap<Database, PriceUpdateState>()
+async function readPriceUpdates(env: SeoEnv, plans: { id: string; path: string }[]) {
+  const updated = new Map<string, string>()
+  const result = await readOnlyDatabase(env.INTEREST_DB)
+    .prepare('SELECT plan, MAX(observed) AS observed FROM public_price_history WHERE plan IN (SELECT value FROM json_each(?)) GROUP BY plan')
+    .bind(JSON.stringify(plans.map(plan => plan.id))).all<{ plan: string; observed: number }>()
+  for (const row of result.results ?? []) {
+    const path = plans.find(plan => plan.id === row.plan)?.path
+    if (!path || !Number.isFinite(row.observed)) continue
+    const iso = new Date(row.observed).toISOString()
+    if (!updated.has(path) || updated.get(path)! < iso) updated.set(path, iso)
+  }
+  return updated
+}
+async function priceUpdates(env: SeoEnv, products: PublicProduct[]): Promise<Map<string, string>> {
+  const plans = products.filter(product => priceHistoryProducts.includes(product.path))
+    .flatMap(product => priceOffers(product).map(offer => ({ id: offer.id, path: product.path })))
+  if (!plans.length) return new Map()
+  const key = JSON.stringify(plans)
+  let state = priceUpdateStates.get(env.INTEREST_DB)
+  if (state?.key === key && state.value && Date.now() - state.at < priceUpdateTtlMs) return state.value
+  if (!state || state.key !== key) { state = { key, at: 0 }; priceUpdateStates.set(env.INTEREST_DB, state) }
+  const current = state
+  if (!current.inFlight) {
+    const operation = readPriceUpdates(env, plans)
+    current.inFlight = operation
+    void operation.then(value => { current.value = value; current.at = Date.now(); current.inFlight = undefined },
+      () => { current.at = Date.now(); current.value = current.value ?? new Map(); current.inFlight = undefined })
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      current.inFlight!,
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Price history deadline')), 800) }),
+    ])
+  } catch { return current.value ?? new Map() } finally { clearTimeout(timer) }
+}
 export async function publicStorefront(request: Request, env: SeoEnv): Promise<Response | null> {
   const origin = seoOrigin(env.STOREFRONT_SEO_ORIGIN), url = new URL(request.url)
   if (!origin || url.origin !== origin || !['GET', 'HEAD'].includes(request.method)) return null
@@ -687,7 +754,9 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     }
     return htmlResponse(request, document(page.title, page.description, origin + pricingPath, page.body, page.brand, true, true, '', page.structured, '/pricing-v1.css'))
   }
-  const { catalog, fetchedAt, fresh } = await publicCatalog(env, origin)
+  // Only the homepage and product pages may use an unconfirmed (stale) snapshot.
+  const staleAllowed = normalized === '/' || normalized === '/index.html' || /^\/product\/[a-z0-9_-]+$/i.test(normalized)
+  const { catalog, fetchedAt, fresh, confirmed } = await publicCatalog(env, origin, staleAllowed)
   const branding = catalog.platformBranding!, products = publicProducts(catalog)
   const brand = branding.name || '商店'
   if (normalized === '/about' || normalized === '/price-history') {
@@ -705,6 +774,9 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     }))
   }
   if (normalized.startsWith('/product/') && !product) {
+    // A stale snapshot can miss a product that was just relisted: never turn
+    // that into a 404; fall back like any other unavailable catalog read.
+    if (!confirmed) throw new Error('Unconfirmed catalog cannot decide a missing product')
     if (url.searchParams.get('from') === 'help' && publicArticles.some(item => item.related === normalized)) {
       return secureResponse(request, new Response(null, {
         status: 302,
@@ -716,8 +788,11 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const canonicalPath = normalized === '/index.html' ? '/' : normalized === '/help' ? '/help/' : normalized
   if (path !== canonicalPath) return secureResponse(request, new Response(null, { status: 308, headers: { Location: canonicalPath + url.search, 'Cache-Control': 'no-store' } }))
   if (path === '/sitemap.xml') {
+    const priced = await priceUpdates(env, products)
+    const latestPrice = [...priced.values()].sort().at(-1)
     const entries = [
-      { path: '/' }, { path: pricingPath }, { path: '/about' }, { path: '/price-history' }, ...products.map(product => ({ path: product.path })),
+      { path: '/', updated: latestPrice }, { path: pricingPath, updated: latestPrice }, { path: '/about' }, { path: '/price-history', updated: latestPrice },
+      ...products.map(product => ({ path: product.path, updated: priced.get(product.path) })),
       { path: '/help/', updated: publicArticles.reduce((latest, article) => article.updated && article.updated > latest ? article.updated : latest, publicHelpUpdated) },
       ...publicArticles.map(article => ({ path: '/help/' + article.slug, updated: article.updated ?? publicHelpUpdated })),
     ]
@@ -730,7 +805,8 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const title = product ? publicProductTitle(product, brand) : branding.pageTitle || brand
   const description = product?.description ?? branding.description
   const checkoutEnabled = catalog.checkoutEnabled === true
-  const shareTags = storefrontHeadMarkup(origin, brand, title, description, product, checkoutEnabled, blog?.home)
+  // Unconfirmed pages publish no offers, prices or stock state.
+  const shareTags = storefrontHeadMarkup(origin, brand, title, description, product, checkoutEnabled && confirmed, blog?.home)
   const imagePreload = product?.path === '/product/muse' ? `<link rel="preload" as="image" href="${musePromoPath}" type="image/svg+xml" fetchpriority="high">` : ''
   const bootstrap = fresh ? `<script id="storefront-public-catalog" type="application/json">${serializePublicBootstrap(catalog, origin, fetchedAt)}</script>` : ''
   const asset = await env.ASSETS.fetch(new Request(origin + '/', { method: 'GET' }))
@@ -750,7 +826,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(description)}">`)
     .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="index, follow">')
     .replace('</head>', () => `${imagePreload}<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}${startupStyle}${earlyProduct ? '' : bootstrap}</head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(brand, products, checkoutEnabled)}</div>${earlyProduct ? bootstrap : ''}`)
+    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled, confirmed) : homeStartupShell(brand, products, checkoutEnabled, confirmed)}</div>${earlyProduct ? bootstrap : ''}`)
   return htmlResponse(request, html)
 }
 

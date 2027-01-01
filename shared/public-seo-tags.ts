@@ -37,7 +37,7 @@ function structuredDataForProduct(origin: string, brand: string, product: Public
     ? { '@type': 'Service', '@id': url + '#service', name: topUpName, provider: shop }
     : { '@type': 'Product', '@id': url + '#product', name: product.name }
   return {
-    jsonLd: jsonLdTags({ ...entity, description: product.description, url, ...(offers.length ? { offers } : {}) }, breadcrumb),
+    jsonLd: jsonLdTags({ ...entity, description: product.description, url, image: shareImageUrl(url), ...(offers.length ? { offers } : {}) }, breadcrumb),
     ogTags: openGraphTags('product', url, title, product.description, brand),
   }
 }
