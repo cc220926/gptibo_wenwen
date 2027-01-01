@@ -19,5 +19,5 @@ export async function customerFixture() {
   if(login.status!==200)throw new Error(await login.text())
   const admin=login.headers.get('Set-Cookie')!.split(';')[0]
   async function agent(name:string){const id=crypto.randomUUID();const token=randomToken();const now=Date.now();db.prepare('INSERT INTO partners(id,slug,name,email,created_at,updated_at) VALUES (?,?,?,?,?,?)').run(id,id.slice(0,6),name,id+'@example.test',now,now);db.prepare('INSERT INTO partner_sessions(token_hash,partner_id,auth_version,credential_version,expires_at) VALUES (?,?,0,?,?)').run(await hash(token),id,await hash(env.PARTNER_AUTH_SECRET!),now+3600000);return {id,cookie:'__Host-ymx_partner='+token}}
-  return {db,env,request,admin,agent}
+  return {db,env:Object.assign(env, {SEO_CATALOG_VERIFY_LIMITER:{limit:async()=>({success:true})}}),request,admin,agent}
 }

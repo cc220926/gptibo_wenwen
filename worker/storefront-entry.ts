@@ -2,8 +2,7 @@ import { isGuideReferral } from '../shared/github-source.ts'
 import { skipStorefrontMetrics } from './conversion-events.ts'
 import { searchSource, trackSearch, type SearchMetrics } from './search-traffic.ts'
 import commerceWorker from './index.ts'
-import { secureResponse } from './security.ts'
-import { publicStorefront, noindexNavigationShell, invalidatePublicCatalog, type SeoEnv } from './public-seo.ts'
+import { publicStorefront, publicStorefrontFallback, noindexNavigationShell, invalidatePublicCatalog, type SeoEnv } from './public-seo.ts'
 import { publicProducts, type PublicCatalog } from '../shared/public-storefront.ts'
 import { recordPrices } from './search-publishing.ts'
 import { commerce } from './commerce.ts'
@@ -60,16 +59,14 @@ export function withPublicStorefront(worker: typeof commerceWorker) {
         }
         return await noindexNavigationShell(request, env, await worker.fetch(request, env))
       } catch {
-        // SEO must fail closed for indexing, without blocking the original app.
-        if (['/sitemap.xml', '/robots.txt'].includes(new URL(request.url).pathname)) {
-          return secureResponse(request, new Response(request.method === 'HEAD' ? null : 'Public discovery temporarily unavailable', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Retry-After': '120' } }))
-        }
+        const publicFallback = await publicStorefrontFallback(request, env)
+        if (publicFallback) return publicFallback
         const response = await worker.fetch(request, env)
         const headers = new Headers(response.headers)
         headers.set('X-Robots-Tag', 'noindex, nofollow')
         headers.set('Cache-Control', 'no-store')
         const fallback = new Response(response.body, { status: response.status, statusText: response.statusText, headers })
-        return noindexNavigationShell(request, env, fallback, true)
+        return noindexNavigationShell(request, env, fallback)
       }
     },
   }

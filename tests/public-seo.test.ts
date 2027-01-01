@@ -317,12 +317,140 @@ test('current price and paused state reach bootstrap; visibility changes invalid
   assert.doesNotMatch(await (await s.get('/help/recharge-or-account')).text(), /查看商品与教程/)
 })
 
+function isolatedCatalogEditor(s: Awaited<ReturnType<typeof fixture>>) {
+  const env = { ...s.env, INTEREST_DB: { ...s.env.INTEREST_DB } }
+  return async (path: string, update: Record<string, unknown>) => {
+    const response = await worker.fetch(new Request(origin + '/api/admin/' + path, {
+      method: 'POST', headers: { Origin: origin, Cookie: s.admin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...update, note: '跨实例 SEO 回归测试' }),
+    }), env)
+    assert.equal(response.status, 200, await response.clone().text())
+    return response.json()
+  }
+}
+
+test('even a warm guide link redirects safely after another Worker hides the product', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  await s.get('/product/codex-credits')
+  const version = Number(s.db.prepare('SELECT version FROM platform_product_visibility WHERE id=1').get()!.version)
+  await isolatedCatalogEditor(s)('product-visibility', { hiddenProductIds: ['codex-credits'], version })
+  const html = await (await s.get('/help/codex-credits')).text()
+  const link = html.match(/<a href="([^"]+)">查看商品与教程<\/a>/)?.[1]
+  assert.ok(link)
+  const response = await s.get(link)
+  assert.equal(response.status, 302)
+  assert.equal(response.headers.get('Location'), '/')
+  assert.equal((await s.get('/product/codex-credits')).status, 404)
+  assert.doesNotMatch(await (await s.get('/help/codex-credits')).text(), /查看商品与教程/)
+})
+
+test('independent Worker caches never use obsolete product visibility during refresh failures', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const edit = isolatedCatalogEditor(s)
+  const version = Number(s.db.prepare('SELECT version FROM platform_product_visibility WHERE id=1').get()!.version)
+  const product = '/product/chatgpt'
+  let clock = Date.now(), refreshAllowed = true
+  t.mock.method(Date, 'now', () => clock)
+  s.env.SEO_CATALOG_LIMITER.limit = async () => ({ success: refreshAllowed })
+  assert.equal((await s.get(product)).status, 200)
+  assert.ok((await (await s.get('/sitemap.xml')).text()).includes(origin + product))
+
+  const hidden = await edit('product-visibility', { hiddenProductIds: ['chatgpt'], version })
+  refreshAllowed = false
+  const unavailable = await s.get(product)
+  assert.equal(unavailable.status, 503)
+  assert.equal(unavailable.headers.get('X-Robots-Tag'), null)
+  assert.doesNotMatch(await unavailable.text(), /InStock|¥|storefront-public-catalog/)
+  assert.equal((await s.get('/sitemap.xml')).status, 503)
+  const head = await s.get(product, 'HEAD')
+  assert.equal(head.status, 503)
+  assert.equal(head.headers.get('Retry-After'), '30')
+  assert.equal(await head.text(), '')
+
+  clock += 5001
+  refreshAllowed = true
+  assert.equal((await s.get(product)).status, 404)
+  assert.ok(!(await (await s.get('/sitemap.xml')).text()).includes(origin + product))
+
+  await edit('product-visibility', { hiddenProductIds: [], version: hidden.version })
+  refreshAllowed = false
+  assert.equal((await s.get(product)).status, 503, 'a warm hidden snapshot must never cause a relisting 404')
+  assert.equal((await s.get('/sitemap.xml')).status, 503)
+
+  clock += 5001
+  refreshAllowed = true
+  assert.equal((await s.get(product)).status, 200)
+  assert.ok((await (await s.get('/sitemap.xml')).text()).includes(origin + product))
+})
+
+test('price changes in another Worker withdraw every cached quote until the catalog can refresh', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const edit = isolatedCatalogEditor(s)
+  s.db.prepare("UPDATE catalog_plans SET price_cents=12345 WHERE id='plus'").run()
+  let clock = Date.now(), refreshAllowed = true
+  t.mock.method(Date, 'now', () => clock)
+  s.env.SEO_CATALOG_LIMITER.limit = async () => ({ success: refreshAllowed })
+  const pricePaths = ['/product/chatgpt', '/pricing', '/llms.txt']
+  for (const path of pricePaths) assert.match(await (await s.get(path)).text(), /123[.]45/, path)
+
+  const version = s.db.prepare("SELECT version FROM catalog_plans WHERE id='plus'").get()!.version
+  await edit('plans/plus', { priceCents: 14179, enabled: true, version })
+  refreshAllowed = false
+  for (const path of pricePaths) {
+    const response = await s.get(path)
+    assert.equal(response.status, 503, path)
+    assert.equal(response.headers.get('X-Robots-Tag'), null, path)
+    assert.doesNotMatch(await response.text(), /123[.]45|141[.]79|InStock|实时|storefront-public-catalog/, path)
+  }
+  const home = await s.get('/')
+  assert.equal(home.status, 200)
+  assert.equal(home.headers.get('X-Robots-Tag'), 'index, follow')
+  assert.doesNotMatch(await home.text(), /123[.]45|141[.]79|storefront-public-catalog/)
+
+  clock += 5001
+  refreshAllowed = true
+  for (const path of pricePaths) {
+    const html = await (await s.get(path)).text()
+    assert.match(html, /141[.]79/, path)
+    assert.doesNotMatch(html, /123[.]45/, path)
+  }
+})
+
+test('a mutation during an in-flight refresh cannot publish a mixed catalog', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const edit = isolatedCatalogEditor(s)
+  const db = s.env.INTEREST_DB
+  const reachedCatalog = Promise.withResolvers<void>()
+  const resumeCatalog = Promise.withResolvers<void>()
+  s.env.INTEREST_DB = { ...db, prepare(sql) {
+    const statement = db.prepare(sql)
+    if (!sql.includes('FROM catalog_plans c JOIN service_products')) return statement
+    return { ...statement, async all<T>() {
+      reachedCatalog.resolve()
+      await resumeCatalog.promise
+      return statement.all<T>()
+    } }
+  } }
+  const response = s.get('/product/chatgpt')
+  await reachedCatalog.promise
+  try {
+    const version = s.db.prepare("SELECT version FROM catalog_plans WHERE id='plus'").get()!.version
+    await edit('plans/plus', { priceCents: 14179, enabled: true, version })
+  } finally { resumeCatalog.resolve() }
+  const result = await response
+  assert.equal(result.status, 503)
+  assert.doesNotMatch(await result.text(), /storefront-public-catalog|InStock|141[.]79/)
+})
+
 test('SEO errors do not prevent the legacy app and do not expose internal failures', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   s.env.INTEREST_DB = { prepare() { throw new Error('PRIVATE DATABASE DETAIL') }, batch() { throw new Error('write') } }
   const r = await s.get('/')
-  assert.equal(r.status, 200); assert.match(r.headers.get('X-Robots-Tag')!, /noindex/)
-  assert.equal(await r.text(), template.replace('<html', `<html data-public-help="true" data-public-origin="${origin}"`))
+  assert.equal(r.status, 200); assert.equal(r.headers.get('X-Robots-Tag'), 'index, follow')
+  const html = await r.text()
+  assert.match(html, /<h1>[^<]+<\/h1>|data-storefront-startup/)
+  assert.match(html, /<script type="module"/)
+  assert.doesNotMatch(html, /PRIVATE DATABASE DETAIL|noindex|storefront-public-catalog/)
 })
 
 test('direct order shell remains private but can restore public metadata when navigating home', async t => {
@@ -341,10 +469,17 @@ test('public help stays discoverable on the main shop when the catalog cannot re
   for (const path of ['/', '/product/chatgpt']) {
     const response = await s.get(path)
     const html = await response.text()
-    assert.equal(response.status, 200)
+    assert.equal(response.status, path === '/' ? 200 : 503)
     assert.match(html, /data-public-help="true" data-public-origin="https:\/\/shop.example.invalid"/)
-    assert.match(response.headers.get('X-Robots-Tag')!, /noindex/)
-    assert.doesNotMatch(html, /data-public-seo|rel="canonical"/)
+    assert.doesNotMatch(html, /noindex|data-public-seo|storefront-public-catalog/)
+    if (path === '/') {
+      assert.equal(response.headers.get('X-Robots-Tag'), 'index, follow')
+      assert.ok(html.includes(`rel="canonical" href="${origin}/"`))
+    } else {
+      assert.equal(response.headers.get('X-Robots-Tag'), null)
+      assert.equal(response.headers.get('Retry-After'), '30')
+      assert.doesNotMatch(html, /rel="canonical"/)
+    }
   }
   const partner = await s.get('/r/ABC123')
   assert.doesNotMatch(await partner.text(), /data-public-help|data-public-seo/)
@@ -381,8 +516,8 @@ test('a stalled public catalog falls back within its deadline while buyer initia
   assert.match(client.headers.get('Set-Cookie')!, /HttpOnly/)
   const response = await pending
   assert.equal(response.status, 200)
-  assert.match(response.headers.get('X-Robots-Tag')!, /noindex/)
-  assert.equal(await response.text(), template.replace('<html', `<html data-public-help="true" data-public-origin="${origin}"`))
+  assert.equal(response.headers.get('X-Robots-Tag'), 'index, follow')
+  assert.match(await response.text(), /data-public-help="true"[^]*<h1>[^<]+<\/h1>/)
 })
 
 const jsonLd = (html: string) => [...html.matchAll(/<script (?:data-storefront-meta )?type="application\/ld\+json">([^]*?)<\/script>/g)].map(match => JSON.parse(match[1]))
@@ -679,7 +814,8 @@ test('pricing page withholds offers while checkout is closed and fails closed wi
   s2.env.SEO_CATALOG_LIMITER = { limit: async () => ({ success: false }) }
   const failed = await s2.get('/pricing')
   assert.equal(failed.status, 503)
-  assert.match(failed.headers.get('X-Robots-Tag')!, /noindex/)
+  assert.equal(failed.headers.get('X-Robots-Tag'), null)
+  assert.equal(failed.headers.get('Retry-After'), '30')
   assert.doesNotMatch(await failed.text(), /<html/)
 })
 
@@ -770,7 +906,7 @@ test('revised buying guides preserve canonical URLs and report their own review 
     const html = await res.text()
     assert.ok(html.includes(`<time datetime="${updated}">${updated}</time>`))
     assert.ok(html.includes('href="' + origin + path + '"'))
-    assert.ok(html.includes('href="/product/' + product + '"'))
+    assert.ok(html.includes('href="/product/' + product + '?from=help"'))
     assert.ok(html.includes(detail))
     assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>' + updated + '</lastmod>'))
   }

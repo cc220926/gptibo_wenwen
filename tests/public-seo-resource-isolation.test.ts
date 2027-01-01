@@ -14,15 +14,22 @@ async function setup(allowed=true){
 }
 test('denied dedicated SEO budget performs no D1 reads and preserves the app',async t=>{
  const s=await setup(false);t.after(()=>s.db.close())
- const r=await s.get('/');assert.equal(r.status,200);assert.equal(await r.text(),shell.replace('<html', `<html data-public-help="true" data-public-origin="${origin}"`));assert.deepEqual(s.stats(),{reads:0,limits:1})
+ const r=await s.get('/')
+ assert.equal(r.status,200)
+ assert.equal(r.headers.get('X-Robots-Tag'),'index, follow')
+ const html=await r.text()
+ assert.ok(html.includes(`rel="canonical" href="${origin}/"`))
+ assert.match(html,/data-public-help="true"[^]*<h1/)
+ assert.match(html,/<script type="module"/)
+ assert.deepEqual(s.stats(),{reads:0,limits:1})
 })
-test('concurrent and repeated public pages coalesce one bounded catalog read',async t=>{
+test('concurrent pages coalesce one catalog refresh and warm requests only check one revision',async t=>{
  const s=await setup();t.after(()=>s.db.close())
  let apiLimits=0;s.env.API_LIMITER={limit:async()=>{apiLimits++;return{success:false}}}
  const results=await Promise.all(Array.from({length:25},(_,i)=>s.get(i%2?'/product/chatgpt?source='+i:'/')))
- assert.ok(results.every(r=>r.status===200));assert.equal(s.stats().limits,1);assert.equal(s.stats().reads,7)
- for(let i=0;i<10;i++)await s.get('/product/does-not-exist-'+i)
- assert.equal(s.stats().reads,7);assert.equal(apiLimits,0)
+ assert.ok(results.every(r=>r.status===200));assert.equal(s.stats().limits,1);assert.equal(s.stats().reads,9)
+ for(let i=0;i<10;i++) assert.equal((await s.get('/product/does-not-exist-'+i)).status,404)
+ assert.deepEqual(s.stats(),{reads:19,limits:1});assert.equal(apiLimits,0)
 })
 test('all guides remain standalone without a catalog, limiter or database',async t=>{
  const s=await setup();t.after(()=>s.db.close())
@@ -59,7 +66,7 @@ test('all four product guides link to the right product when opened cold without
     const productHtml = await product.text()
     assert.ok(productHtml.includes(`rel="canonical" href="${origin + path}"`))
     assert.match(productHtml, /id="storefront-public-catalog"/)
-    assert.match(await (await s.get(article)).text(), new RegExp(`href="${path}">查看商品与教程`))
+    assert.ok((await (await s.get(article)).text()).includes(`href="${path}?from=help">查看商品与教程`))
     assert.equal(s.stats().limits, 1)
     assert.equal(buyerLimits, 0)
   }
@@ -73,8 +80,9 @@ test('a cold guide remains readable and its product uses the storefront fallback
   assert.equal(link, '/product/chatgpt?from=help')
   assert.deepEqual(s.stats(), { reads: 0, limits: 0 })
   const product = await s.get(link)
-  assert.equal(product.status, 200)
-  assert.match(product.headers.get('X-Robots-Tag') ?? '', /noindex/)
+  assert.equal(product.status, 503)
+  assert.equal(product.headers.get('Retry-After'), '30')
+  assert.equal(product.headers.get('X-Robots-Tag'), null)
   assert.match(await product.text(), /data-public-help="true"/)
   assert.deepEqual(s.stats(), { reads: 0, limits: 1 })
 })
@@ -92,8 +100,19 @@ test('expired cache obeys denied refresh budget with backoff instead of repeatin
  const s=await setup();t.after(()=>s.db.close());await s.get('/')
  const before=s.stats().reads;let clock=Date.now(),denied=0;t.mock.method(Date,'now',()=>clock)
  clock+=15001;s.env.SEO_CATALOG_LIMITER.limit=async()=>{denied++;return{success:false}}
- for(let i=0;i<10;i++)assert.equal((await s.get('/product/chatgpt?source='+i)).status,200)
+ for(let i=0;i<10;i++)assert.equal((await s.get('/product/chatgpt?source='+i)).status,503)
  assert.equal(s.stats().reads,before);assert.equal(denied,1)
+})
+
+test('a denied verification performs no read and does not publish a warm quote', async t => {
+  const s = await setup(); t.after(() => s.db.close())
+  assert.equal((await s.get('/pricing')).status, 200)
+  const before = s.stats()
+  s.env.SEO_CATALOG_VERIFY_LIMITER.limit = async () => ({ success: false })
+  const response = await s.get('/pricing')
+  assert.equal(response.status, 503)
+  assert.doesNotMatch(await response.text(), /¥|Offer/)
+  assert.deepEqual(s.stats(), before)
 })
 
 test('timed-out catalog reads remain coalesced until the actual database work settles', {timeout:6000},async t=>{
@@ -121,4 +140,68 @@ test('successful price edits invalidate only the SEO cache and preserve current 
  assert.equal(s.stats().limits,2,'The updated page must refresh the invalidated SEO catalog')
  const current=await (await worker.fetch(new Request(origin+'/api/catalog'),s.env)).json()
  assert.equal(current.plans.find((p:{id:string})=>p.id==='plus').price_cents,14100)
+})
+
+test('concurrent warm visits share the revision read, but a later visit sees external changes', async t => {
+  const s = await setup(); t.after(() => s.db.close())
+  await s.get('/pricing')
+  const before = s.stats()
+  const responses = await Promise.all(Array.from({length: 30}, (_, n) => s.get('/pricing?view=' + n)))
+  assert.ok(responses.every(r => r.status === 200))
+  assert.equal(s.stats().reads, before.reads + 1)
+  s.db.exec("UPDATE catalog_plans SET price_cents=12789 WHERE id='plus'")
+  assert.match(await (await s.get('/pricing')).text(), /127[.]89/)
+})
+
+test('product and sitemap have independent bounded reserves after shared verification runs out', async t => {
+  const s = await setup(); t.after(() => s.db.close())
+  await s.get('/pricing')
+  const before = s.stats().reads
+  const seen = new Set<string>()
+  s.env.SEO_CATALOG_VERIFY_LIMITER.limit = async () => ({ success: false })
+  Object.assign(s.env.SEO_CATALOG_LIMITER, { limit: async ({key}: { key: string }) => {
+    const success = !seen.has(key)
+    seen.add(key)
+    return { success }
+  } })
+  assert.equal((await s.get('/pricing')).status, 503)
+  assert.equal((await s.get('/product/chatgpt')).status, 200)
+  assert.equal((await s.get('/product/codex-credits?src=2')).status, 503)
+  assert.equal((await s.get('/sitemap.xml')).status, 200)
+  assert.equal((await s.get('/sitemap.xml?t=2')).status, 503)
+  assert.equal(seen.size, 2)
+  assert.equal(s.stats().reads, before + 2)
+  seen.clear()
+  s.db.exec("UPDATE catalog_plans SET price_cents=14321 WHERE id='plus'")
+  const refreshed = await s.get('/product/chatgpt')
+  assert.equal(refreshed.status, 200)
+  assert.match(await refreshed.text(), /143[.]21/)
+  assert.equal(seen.size, 2, 'revision check and full refresh must not share a key')
+})
+
+test('a request arriving after a revision read starts cannot reuse that read', async t => {
+  const s = await setup(); t.after(() => s.db.close())
+  const start = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>()
+  const prepare = s.env.INTEREST_DB.prepare
+  let pause = false
+  s.env.INTEREST_DB.prepare = sql => {
+    const q = prepare(sql)
+    if (!pause || !sql.includes('FROM public_catalog_revision')) return q
+    pause = false
+    return { ...q, async first<T>() {
+      const result = await q.first<T>()
+      start.resolve()
+      await resume.promise
+      return result
+    } }
+  }
+  await s.get('/pricing')
+  pause = true
+  const pending = s.get('/pricing')
+  await start.promise
+  s.db.exec("UPDATE catalog_plans SET price_cents=14231 WHERE id='plus'")
+  const later = s.get('/pricing')
+  resume.resolve()
+  await pending
+  assert.match(await (await later).text(), /142[.]31/)
 })

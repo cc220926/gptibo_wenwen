@@ -20,6 +20,7 @@ export type SeoEnv = Env & {
   STOREFRONT_BLOG_GUIDES?: string
   STOREFRONT_SEO_BRAND_NAME?: string
   SEO_CATALOG_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> }
+  SEO_CATALOG_VERIFY_LIMITER?: SeoEnv['SEO_CATALOG_LIMITER']
 }
 function structuredDataForHelpArticle(origin: string, brand: string, article: PublicArticle): StructuredData {
   const url = origin + '/help/' + article.slug
@@ -248,7 +249,7 @@ export function readOnlyDatabase(database: Database): Database {
 }
 const catalogTtlMs = 15000
 const retryDelayMs = 5000
-type CatalogSnapshot = { catalog: PublicCatalog; fetchedAt: number }
+type CatalogSnapshot = { catalog: PublicCatalog; fetchedAt: number; revision: number }
 type CatalogState = { snapshot?: CatalogSnapshot; inFlight?: Promise<CatalogSnapshot>; retryAt: number; generation: number }
 const catalogStates = new WeakMap<Database, Map<string, CatalogState>>()
 function catalogState(env: SeoEnv, origin: string) {
@@ -268,34 +269,88 @@ export function invalidatePublicCatalog(env: Env) {
     state.snapshot = undefined; state.retryAt = 0; state.generation++
   }
 }
-async function publicCatalog(env: SeoEnv, origin: string): Promise<{ catalog: PublicCatalog; fetchedAt: number; fresh: boolean }> {
+async function catalogRevision(db: Database) {
+  // Use the primary D1 binding, without a replica session.
+  const row = await db.prepare('SELECT revision FROM public_catalog_revision WHERE id=1').first<{ revision: number }>()
+  if (!row || !Number.isSafeInteger(row.revision)) throw new Error('Public catalog revision unavailable')
+  return row.revision
+}
+type VerificationLane = 'general' | 'product' | 'sitemap'
+type VerificationQueue = { pending?: Promise<number>; reading?: Promise<number> }
+const verificationQueues = new WeakMap<CatalogSnapshot, Partial<Record<VerificationLane, VerificationQueue>>>()
+
+function verifySnapshot(env: SeoEnv, origin: string, snapshot: CatalogSnapshot, lane: VerificationLane) {
+  let lanes = verificationQueues.get(snapshot)
+  if (!lanes) { lanes = {}; verificationQueues.set(snapshot, lanes) }
+  const queue: VerificationQueue = lanes[lane] ??= {}
+  if (queue.pending) return queue.pending
+
+  // Group callers waiting for admission. Once SELECT starts, later callers must
+  // get a new result: an edit in another isolate may already have committed.
+  const prior = queue.reading
+  const queued = (async () => {
+    if (prior) await prior
+    if (!env.SEO_CATALOG_VERIFY_LIMITER) throw new Error('Public catalog verification unavailable')
+    const key = 'public-catalog:' + origin
+    const { success } = await env.SEO_CATALOG_VERIFY_LIMITER.limit({ key })
+    if (!success) {
+      // Two fixed, small reserves for primary-key checks only. Neither spends
+      // the full-refresh key or buyer quota. Paths and query strings never form keys.
+      if (lane === 'general' || !env.SEO_CATALOG_LIMITER ||
+        !(await env.SEO_CATALOG_LIMITER.limit({ key: key + ':verify:' + lane })).success) {
+        throw new Error('Public catalog verification budget exhausted')
+      }
+    }
+    queue.pending = undefined
+    const reading = catalogRevision(env.INTEREST_DB)
+    queue.reading = reading
+    try { return await reading } finally { queue.reading = undefined }
+  })()
+  queue.pending = queued
+  void queued.catch(() => { if (queue.pending === queued) queue.pending = undefined })
+  return queued
+}
+
+async function catalogForRequest(env: SeoEnv, origin: string, path: string): Promise<CatalogSnapshot & { fresh: boolean }> {
   const state = catalogState(env, origin)
-  if (state.snapshot && Date.now() - state.snapshot.fetchedAt < catalogTtlMs) return { ...state.snapshot, fresh: false }
+  const snapshot = state.snapshot
+  if (snapshot && Date.now() - snapshot.fetchedAt < catalogTtlMs) {
+    const lane = path === '/sitemap.xml' ? 'sitemap'
+      : path.startsWith('/product/') && publicProductForPath(publicProducts(snapshot.catalog), path) ? 'product' : 'general'
+    const revision = await verifySnapshot(env, origin, snapshot, lane)
+    if (state.snapshot === snapshot) {
+      if (snapshot.revision === revision && Date.now() - snapshot.fetchedAt < catalogTtlMs) return { ...snapshot, fresh: false }
+      state.snapshot = undefined
+    }
+  }
   if (!state.inFlight) {
     if (Date.now() < state.retryAt || !env.SEO_CATALOG_LIMITER) throw new Error('Public catalog budget unavailable')
     const generation = state.generation
-    // One key across paths, query strings and clients; separate from buyer API quota.
     const operation = (async () => {
       if (!(await env.SEO_CATALOG_LIMITER!.limit({ key: 'public-catalog:' + origin })).success) throw new Error('Public catalog budget exhausted')
-      const response = await commerce(new Request(origin + '/api/catalog'), { ...env, INTEREST_DB: readOnlyDatabase(env.INTEREST_DB) })
+      const db = readOnlyDatabase(env.INTEREST_DB)
+      const revision = await catalogRevision(db)
+      const response = await commerce(new Request(origin + '/api/catalog'), { ...env, INTEREST_DB: db })
       if (!response.ok) throw new Error('Public catalog unavailable')
       const catalog = await response.json() as PublicCatalog
       if (!Array.isArray(catalog.plans) || !catalog.platformBranding) throw new Error('Public catalog incomplete')
-      const snapshot = { catalog, fetchedAt: Date.now() }
-      if (generation === state.generation) state.snapshot = snapshot
+      if (await catalogRevision(db) !== revision || generation !== state.generation) throw new Error('Public catalog changed during refresh')
+      const snapshot = { catalog, fetchedAt: Date.now(), revision }
+      state.snapshot = snapshot
       return snapshot
     })()
     state.inFlight = operation
-    // A response deadline does not cancel D1: keep the same in-flight operation
-    // until it really settles, so stalled readers cannot start another batch.
+    // Keep the in-flight read until D1 actually settles, even after a response deadline.
     void operation.then(() => { state.inFlight = undefined }, () => { state.inFlight = undefined; state.retryAt = Date.now() + retryDelayMs })
   }
+  return { ...await state.inFlight, fresh: true }
+}
+async function publicCatalog(env: SeoEnv, origin: string, path = '') {
   let timer: ReturnType<typeof setTimeout> | undefined
-  const snapshot = await Promise.race([
-    state.inFlight,
+  return Promise.race([
+    catalogForRequest(env, origin, path),
     new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Public catalog deadline')), 1500) }),
   ]).finally(() => clearTimeout(timer))
-  return { ...snapshot, fresh: true }
 }
 // A crawler with its own group ignores "User-agent: *", so every named search
 // group repeats the private-path rules. Search and user-initiated fetchers are
@@ -576,12 +631,13 @@ function helpCenter(query: string, base: string, blogHome?: string) {
     ${blogHome ? `<p class="help-order-action">想先弄清怎么选、怎么用？ <a href="${escape(blogHome)}">看教程笔记</a></p>` : ''}
   </div><script src="/help-search.js" defer></script>`
 }
-function htmlResponse(request: Request, body: string, status = 200, index = true) {
+function htmlResponse(request: Request, body: string, status = 200, index: boolean | null = true) {
   const pathname = new URL(request.url).pathname
   const formAction = (shopScope(pathname)?.path ?? pathname) === '/help/' ? 'self' : 'none'
   const response = new Response(request.method === 'HEAD' ? null : body, { status, headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-    'X-Robots-Tag': index ? 'index, follow' : 'noindex, nofollow',
+    ...(index === null ? {} : { 'X-Robots-Tag': index ? 'index, follow' : 'noindex, nofollow' }),
+    ...(status === 503 ? { 'Retry-After': '30' } : {}),
     'Content-Security-Policy': `default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action '${formAction}'`,
   } })
   return secureResponse(request, response)
@@ -618,7 +674,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
       const { catalog } = await publicCatalog(env, origin)
       text = llmsText(origin, catalog, publicProducts(catalog), blog?.home)
     } catch {
-      return secureResponse(request, new Response('Temporarily unavailable', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '30' } }))
+      return temporaryCatalogResponse(request)
     }
     return secureResponse(request, new Response(request.method === 'HEAD' ? null : text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }))
   }
@@ -674,7 +730,11 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
         }
       }
       // The main-store help page remains available without loading a catalog.
-      if (related) productHref = cached ? publicProducts(cached).find(product => product.path === related)?.path : `${related}?from=help`
+      // A warm snapshot can predate a delisting in another isolate. Let the
+      // destination recheck visibility, including for links already in a browser.
+      if (related && (!cached || publicProducts(cached).some(product => product.path === related))) {
+        productHref = related + '?from=help'
+      }
     }
     const body = article ? helpArticle(article, base, productHref, blog?.guides.get(article.slug)) : helpCenter(query, base, blog?.home)
     // The main-store help index carries a descriptive, search-facing title; partner copies keep the short one.
@@ -698,11 +758,11 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
       const { catalog } = await publicCatalog(env, origin)
       page = pricingPage(origin, catalog, publicProducts(catalog), blog?.home)
     } catch {
-      return secureResponse(request, new Response(request.method === 'HEAD' ? null : '价格表暂时无法读取，请稍后再试。', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Retry-After': '30' } }))
+      return temporaryCatalogResponse(request, '价格表暂时无法读取，请稍后再试。')
     }
     return htmlResponse(request, document(page.title, page.description, origin + pricingPath, page.body, page.brand, true, true, '', page.structured, '/pricing-v1.css'))
   }
-  const { catalog, fetchedAt, fresh } = await publicCatalog(env, origin)
+  const { catalog, fetchedAt, fresh } = await publicCatalog(env, origin, normalized)
   const branding = catalog.platformBranding!, products = publicProducts(catalog)
   const brand = branding.name || '商店'
   if (normalized === '/about' || normalized === '/price-history') {
@@ -839,16 +899,62 @@ function partnerHomeShell(html: string, catalog: ScopedPublicCatalog, scope: { b
     .replace('<div id="root"></div>', () => `<div id="root">${home}</div>`)
 }
 
+function temporaryCatalogResponse(request: Request, body = '商品目录暂时无法读取，请稍后再试。', retryAfter = '30') {
+  return secureResponse(request, new Response(request.method === 'HEAD' ? null : body, {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': retryAfter },
+  }))
+}
+
+export async function publicStorefrontFallback(request: Request, env: SeoEnv) {
+  const url = new URL(request.url)
+  if (url.origin !== seoOrigin(env.STOREFRONT_SEO_ORIGIN) || !['GET', 'HEAD'].includes(request.method)) return null
+  if (url.pathname === '/index.html') {
+    return secureResponse(request, new Response(null, { status: 308, headers: { Location: '/' + url.search, 'Cache-Control': 'no-store' } }))
+  }
+  const home = url.pathname === '/'
+  const product = /^\/product\/[a-z0-9_-]+\/?$/i.test(url.pathname)
+  if (!home && !product) {
+    const path = url.pathname.replace(/\/$/, '')
+    if (path === '/sitemap.xml' || path === '/robots.txt') return temporaryCatalogResponse(request, undefined, '120')
+    return ['/llms.txt', '/pricing', '/about', '/price-history'].includes(path) ? temporaryCatalogResponse(request) : null
+  }
+  const brand = env.STOREFRONT_SEO_BRAND_NAME?.trim() || '商店'
+  const title = home ? brand + ' · 数字商品与服务' : '商品详情暂时无法读取'
+  const summary = home
+    ? '本站是独立第三方服务商。帮助中心提供购买流程、订单查询、交付和售后说明。商品规格与价格以目录恢复后的页面为准。'
+    : '当前无法确认商品是否在售或获取报价，请稍后重试。'
+  const body = `<main class="storefront-startup" data-storefront-startup><h1>${escape(title)}</h1><p>${summary}</p>
+    <nav aria-label="商店帮助"><a href="/help/">购买与售后指南</a> · <a href="/help/order-recovery">找回订单</a> · <a href="/orders">我的订单</a></nav></main>`
+  let shell: string | undefined
+  if (request.method === 'GET') {
+    try {
+      const asset = await env.ASSETS.fetch(new Request(url.origin + '/', { method: 'GET' }))
+      if (asset.ok) {
+        const html = await asset.text()
+        if (html.includes('<div id="root"></div>')) {
+          shell = html
+            .replace(/<html\b/, `<html data-public-help="true" data-public-origin="${escape(url.origin)}"`)
+            .replace(/<title>[^]*?<\/title>/, () => `<title>${escape(title)}</title>`)
+            .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(summary)}">`)
+            .replace(/<meta name="robots"[^>]*>/, '')
+            .replace('</head>', () => `${home ? `<link rel="canonical" href="${escape(url.origin + '/')}">` : ''}<link rel="stylesheet" href="/storefront-startup.css"></head>`)
+            .replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)
+        }
+      }
+    } catch { /* Keep a readable response even if the app assets are unavailable. */ }
+  }
+  if (home) return htmlResponse(request, shell ?? document(title, summary, url.origin + '/', body, brand, true, false, ''))
+  return htmlResponse(request, shell ?? body, 503, null)
+}
+
 // Orders can restore public metadata when navigating back to the shop.
-// A catalog fallback may link to standalone help without enabling SEO metadata.
-export async function noindexNavigationShell(request: Request, env: SeoEnv, response: Response, catalogFallback = false) {
+export async function noindexNavigationShell(request: Request, env: SeoEnv, response: Response) {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== seoOrigin(env.STOREFRONT_SEO_ORIGIN) || response.status !== 200 || !response.headers.get('Content-Type')?.includes('text/html')) return response
   const scope = shopScope(url.pathname)
   const marker = scope && /^(?:\/|\/orders\/?|\/product\/[a-z0-9_-]+\/?)$/i.test(scope.path) ? 'data-scoped-help'
-    : /^\/orders\/?$/.test(url.pathname) ? 'data-public-seo'
-    : catalogFallback && (['/', '/index.html'].includes(url.pathname) || /^\/product\/[a-z0-9_-]+\/?$/i.test(url.pathname)) ? 'data-public-help'
-    : null
+    : /^\/orders\/?$/.test(url.pathname) ? 'data-public-seo' : null
   if (!marker) return response
   let html = (await response.text()).replace(/<html\b/, `<html ${marker}="true" data-public-origin="${escape(url.origin)}"`)
   if (scope?.path === '/' && html.includes('<div id="root"></div>')) {

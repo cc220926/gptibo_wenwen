@@ -322,24 +322,25 @@ test('production flags: candidate live orders survive baseline rollback with ori
 
 test('production flags: main-store HTML and catalog make zero external calls; concurrent SEO reads share only the SEO budget', async t => {
   const s = await productionFixture(t)
-  let outbound = 0, reads = 0, vaultChecks = 0, limits = 0, buyerLimits = 0
+  let outbound = 0, reads = 0, revisionChecks = 0, vaultChecks = 0, limits = 0, buyerLimits = 0
   t.mock.method(globalThis, 'fetch', async () => { outbound++; throw new Error('Public catalog must never contact external providers') })
   const db = s.env.INTEREST_DB
-  s.env.INTEREST_DB = { ...db, prepare(sql) { reads++; if (/FROM inventory_key/.test(sql)) vaultChecks++; return db.prepare(sql) } }
+  s.env.INTEREST_DB = { ...db, prepare(sql) { reads++; if (/FROM public_catalog_revision/.test(sql)) revisionChecks++; if (/FROM inventory_key/.test(sql)) vaultChecks++; return db.prepare(sql) } }
   s.env.SEO_CATALOG_LIMITER.limit = async () => { limits++; return { success: true } }
   s.env.API_LIMITER.limit = async () => { buyerLimits++; return { success: true } }
   const responses = await Promise.all(Array.from({ length: 25 }, (_, n) => candidate.fetch(new Request(origin + (n % 2 ? '/product/chatgpt?src=' + n : '/')), s.env)))
   for (const response of responses) { assert.equal(response.status, 200); assert.match(await response.text(), /id="storefront-public-catalog"/) }
   // Enabled service payments check the inventory key twice (normal and Muse
   // payment routes). The earlier disabled-checkout fixture had only seven reads.
-  assert.equal(limits, 1); assert.equal(reads, 9); assert.equal(vaultChecks, 2); assert.equal(buyerLimits, 0); assert.equal(outbound, 0)
+  assert.equal(limits, 1); assert.equal(revisionChecks, 2); assert.equal(reads - revisionChecks, 9); assert.equal(vaultChecks, 2); assert.equal(buyerLimits, 0); assert.equal(outbound, 0)
+  const d1SelectsPerBatch = reads
   const catalog = await candidate.fetch(new Request(origin + '/api/catalog'), s.env)
   assert.equal(catalog.status, 200)
   assert.equal((await catalog.json()).checkoutEnabled, true)
   assert.equal(outbound, 0); assert.equal(buyerLimits, 1)
   assert.equal(s.db.prepare('SELECT COUNT(*) n FROM orders').get()!.n, 0)
   s.assertVariables()
-  t.diagnostic(JSON.stringify({ productionFlagsPreserved: true, concurrentPublicPages: 25, seoCatalogReadBatches: limits, d1SelectsPerBatch: 9, inventoryKeyChecksIncluded: 2, publicAndBuyerCatalogExternalRequests: outbound }))
+  t.diagnostic(JSON.stringify({ productionFlagsPreserved: true, concurrentPublicPages: 25, seoCatalogReadBatches: limits, d1SelectsPerBatch, revisionChecks, inventoryKeyChecksIncluded: 2, publicAndBuyerCatalogExternalRequests: outbound }))
 })
 
 test('production flags: denied SEO budget and failed catalog reads preserve buyer initialization and standalone help', async t => {
@@ -358,8 +359,14 @@ test('production flags: denied SEO budget and failed catalog reads preserve buye
     } }
     s.env.SEO_CATALOG_LIMITER.limit = async () => { limits++; return { success: mode !== 'budget-denied' } }
     const start = performance.now(), response = await candidate.fetch(new Request(origin + '/'), s.env), elapsed = performance.now() - start
-    assert.equal(response.status, 200); assert.match(response.headers.get('X-Robots-Tag')!, /noindex/)
-    assert.doesNotMatch(await response.text(), /id="storefront-public-catalog"/)
+    assert.equal(response.status, 200); assert.equal(response.headers.get('X-Robots-Tag'), 'index, follow')
+    const home = await response.text()
+    assert.ok(home.includes(`rel="canonical" href="${origin}/"`))
+    assert.doesNotMatch(home, /noindex|id="storefront-public-catalog"|InStock|¥/)
+    const product = await candidate.fetch(new Request(origin + '/product/chatgpt'), s.env)
+    assert.equal(product.status, 503)
+    assert.equal(product.headers.get('Retry-After'), '30')
+    assert.doesNotMatch(await product.text(), /noindex|id="storefront-public-catalog"|InStock|¥/)
     if (mode === 'budget-denied') assert.equal(reads, 0)
     if (mode === 'catalog-read-stalled') assert.ok(elapsed >= 1400 && elapsed < 2500, 'Stalled SEO must return around the 1.5 second deadline')
     const client = await candidate.fetch(new Request(origin + '/api/orders/client', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: '{}' }), s.env)
