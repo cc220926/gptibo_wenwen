@@ -329,6 +329,21 @@ function isolatedCatalogEditor(s: Awaited<ReturnType<typeof fixture>>) {
   }
 }
 
+test('even a warm guide link redirects safely after another Worker hides the product', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  await s.get('/product/codex-credits')
+  const version = Number(s.db.prepare('SELECT version FROM platform_product_visibility WHERE id=1').get()!.version)
+  await isolatedCatalogEditor(s)('product-visibility', { hiddenProductIds: ['codex-credits'], version })
+  const html = await (await s.get('/help/codex-credits')).text()
+  const link = html.match(/<a href="([^"]+)">查看商品与教程<\/a>/)?.[1]
+  assert.ok(link)
+  const response = await s.get(link)
+  assert.equal(response.status, 302)
+  assert.equal(response.headers.get('Location'), '/')
+  assert.equal((await s.get('/product/codex-credits')).status, 404)
+  assert.doesNotMatch(await (await s.get('/help/codex-credits')).text(), /查看商品与教程/)
+})
+
 test('independent Worker caches never use obsolete product visibility during refresh failures', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   const edit = isolatedCatalogEditor(s)
@@ -891,7 +906,7 @@ test('revised buying guides preserve canonical URLs and report their own review 
     const html = await res.text()
     assert.ok(html.includes(`<time datetime="${updated}">${updated}</time>`))
     assert.ok(html.includes('href="' + origin + path + '"'))
-    assert.ok(html.includes('href="/product/' + product + '"'))
+    assert.ok(html.includes('href="/product/' + product + '?from=help"'))
     assert.ok(html.includes(detail))
     assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>' + updated + '</lastmod>'))
   }

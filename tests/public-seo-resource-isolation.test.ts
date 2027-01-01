@@ -66,7 +66,7 @@ test('all four product guides link to the right product when opened cold without
     const productHtml = await product.text()
     assert.ok(productHtml.includes(`rel="canonical" href="${origin + path}"`))
     assert.match(productHtml, /id="storefront-public-catalog"/)
-    assert.match(await (await s.get(article)).text(), new RegExp(`href="${path}">查看商品与教程`))
+    assert.ok((await (await s.get(article)).text()).includes(`href="${path}?from=help">查看商品与教程`))
     assert.equal(s.stats().limits, 1)
     assert.equal(buyerLimits, 0)
   }
@@ -140,4 +140,68 @@ test('successful price edits invalidate only the SEO cache and preserve current 
  assert.equal(s.stats().limits,2,'The updated page must refresh the invalidated SEO catalog')
  const current=await (await worker.fetch(new Request(origin+'/api/catalog'),s.env)).json()
  assert.equal(current.plans.find((p:{id:string})=>p.id==='plus').price_cents,14100)
+})
+
+test('concurrent warm visits share the revision read, but a later visit sees external changes', async t => {
+  const s = await setup(); t.after(() => s.db.close())
+  await s.get('/pricing')
+  const before = s.stats()
+  const responses = await Promise.all(Array.from({length: 30}, (_, n) => s.get('/pricing?view=' + n)))
+  assert.ok(responses.every(r => r.status === 200))
+  assert.equal(s.stats().reads, before.reads + 1)
+  s.db.exec("UPDATE catalog_plans SET price_cents=12789 WHERE id='plus'")
+  assert.match(await (await s.get('/pricing')).text(), /127[.]89/)
+})
+
+test('product and sitemap have independent bounded reserves after shared verification runs out', async t => {
+  const s = await setup(); t.after(() => s.db.close())
+  await s.get('/pricing')
+  const before = s.stats().reads
+  const seen = new Set<string>()
+  s.env.SEO_CATALOG_VERIFY_LIMITER.limit = async () => ({ success: false })
+  Object.assign(s.env.SEO_CATALOG_LIMITER, { limit: async ({key}: { key: string }) => {
+    const success = !seen.has(key)
+    seen.add(key)
+    return { success }
+  } })
+  assert.equal((await s.get('/pricing')).status, 503)
+  assert.equal((await s.get('/product/chatgpt')).status, 200)
+  assert.equal((await s.get('/product/codex-credits?src=2')).status, 503)
+  assert.equal((await s.get('/sitemap.xml')).status, 200)
+  assert.equal((await s.get('/sitemap.xml?t=2')).status, 503)
+  assert.equal(seen.size, 2)
+  assert.equal(s.stats().reads, before + 2)
+  seen.clear()
+  s.db.exec("UPDATE catalog_plans SET price_cents=14321 WHERE id='plus'")
+  const refreshed = await s.get('/product/chatgpt')
+  assert.equal(refreshed.status, 200)
+  assert.match(await refreshed.text(), /143[.]21/)
+  assert.equal(seen.size, 2, 'revision check and full refresh must not share a key')
+})
+
+test('a request arriving after a revision read starts cannot reuse that read', async t => {
+  const s = await setup(); t.after(() => s.db.close())
+  const start = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>()
+  const prepare = s.env.INTEREST_DB.prepare
+  let pause = false
+  s.env.INTEREST_DB.prepare = sql => {
+    const q = prepare(sql)
+    if (!pause || !sql.includes('FROM public_catalog_revision')) return q
+    pause = false
+    return { ...q, async first<T>() {
+      const result = await q.first<T>()
+      start.resolve()
+      await resume.promise
+      return result
+    } }
+  }
+  await s.get('/pricing')
+  pause = true
+  const pending = s.get('/pricing')
+  await start.promise
+  s.db.exec("UPDATE catalog_plans SET price_cents=14231 WHERE id='plus'")
+  const later = s.get('/pricing')
+  resume.resolve()
+  await pending
+  assert.match(await (await later).text(), /142[.]31/)
 })

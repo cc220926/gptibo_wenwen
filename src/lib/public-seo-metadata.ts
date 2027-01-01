@@ -13,12 +13,17 @@ function syncShareMarkup(markup: string) {
 export function syncPublicPageMetadata(page: string, catalog: PublicCatalog, homeTitle: string, description: string, ready: boolean) {
   const root = document.documentElement
   const origin = root.dataset.publicOrigin
-  if (root.dataset.publicSeo !== 'true' || origin !== location.origin) return
+  const recovering = root.dataset.publicHelp === 'true'
+  if (origin !== location.origin || (!recovering && root.dataset.publicSeo !== 'true')) return
   const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
   // Keep the server's metadata for its own route while the first catalog is pending.
   const publicPath = page === 'store' ? '/' : page.startsWith('product/') ? '/' + page : null
   if (!ready && publicPath && canonical?.href === origin + publicPath) return
-  const metadata = ready ? publicPageMetadata(page, catalog, homeTitle, description) : null
+  // A 503 product shell intentionally has neither canonical nor robots.
+  // Preserve that response until the catalog loads, but never on private routes.
+  if (recovering && !ready && publicPath?.startsWith('/product/') && !canonical && !document.querySelector('meta[name="robots"]')) return
+  // Returning from orders must restore the home canonical even during an outage.
+  const metadata = ready || page === 'store' ? publicPageMetadata(page, catalog, homeTitle, description) : null
   let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
   if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.append(robots) }
   robots.content = metadata ? 'index, follow' : 'noindex, nofollow'

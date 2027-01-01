@@ -275,16 +275,49 @@ async function catalogRevision(db: Database) {
   if (!row || !Number.isSafeInteger(row.revision)) throw new Error('Public catalog revision unavailable')
   return row.revision
 }
-async function catalogForRequest(env: SeoEnv, origin: string): Promise<CatalogSnapshot & { fresh: boolean }> {
+type VerificationLane = 'general' | 'product' | 'sitemap'
+type VerificationQueue = { pending?: Promise<number>; reading?: Promise<number> }
+const verificationQueues = new WeakMap<CatalogSnapshot, Partial<Record<VerificationLane, VerificationQueue>>>()
+
+function verifySnapshot(env: SeoEnv, origin: string, snapshot: CatalogSnapshot, lane: VerificationLane) {
+  let lanes = verificationQueues.get(snapshot)
+  if (!lanes) { lanes = {}; verificationQueues.set(snapshot, lanes) }
+  const queue: VerificationQueue = lanes[lane] ??= {}
+  if (queue.pending) return queue.pending
+
+  // Group callers waiting for admission. Once SELECT starts, later callers must
+  // get a new result: an edit in another isolate may already have committed.
+  const prior = queue.reading
+  const queued = (async () => {
+    if (prior) await prior
+    if (!env.SEO_CATALOG_VERIFY_LIMITER) throw new Error('Public catalog verification unavailable')
+    const key = 'public-catalog:' + origin
+    const { success } = await env.SEO_CATALOG_VERIFY_LIMITER.limit({ key })
+    if (!success) {
+      // Two fixed, small reserves for primary-key checks only. Neither spends
+      // the full-refresh key or buyer quota. Paths and query strings never form keys.
+      if (lane === 'general' || !env.SEO_CATALOG_LIMITER ||
+        !(await env.SEO_CATALOG_LIMITER.limit({ key: key + ':verify:' + lane })).success) {
+        throw new Error('Public catalog verification budget exhausted')
+      }
+    }
+    queue.pending = undefined
+    const reading = catalogRevision(env.INTEREST_DB)
+    queue.reading = reading
+    try { return await reading } finally { queue.reading = undefined }
+  })()
+  queue.pending = queued
+  void queued.catch(() => { if (queue.pending === queued) queue.pending = undefined })
+  return queued
+}
+
+async function catalogForRequest(env: SeoEnv, origin: string, path: string): Promise<CatalogSnapshot & { fresh: boolean }> {
   const state = catalogState(env, origin)
   const snapshot = state.snapshot
   if (snapshot && Date.now() - snapshot.fetchedAt < catalogTtlMs) {
-    // One indexed read authorizes warm data across Worker isolates. Full refreshes
-    // and verification have separate budgets, both independent of buyer traffic.
-    if (!env.SEO_CATALOG_VERIFY_LIMITER || !(await env.SEO_CATALOG_VERIFY_LIMITER.limit({ key: 'public-catalog:' + origin })).success) {
-      throw new Error('Public catalog verification budget unavailable')
-    }
-    const revision = await catalogRevision(env.INTEREST_DB)
+    const lane = path === '/sitemap.xml' ? 'sitemap'
+      : path.startsWith('/product/') && publicProductForPath(publicProducts(snapshot.catalog), path) ? 'product' : 'general'
+    const revision = await verifySnapshot(env, origin, snapshot, lane)
     if (state.snapshot === snapshot) {
       if (snapshot.revision === revision && Date.now() - snapshot.fetchedAt < catalogTtlMs) return { ...snapshot, fresh: false }
       state.snapshot = undefined
@@ -312,10 +345,10 @@ async function catalogForRequest(env: SeoEnv, origin: string): Promise<CatalogSn
   }
   return { ...await state.inFlight, fresh: true }
 }
-async function publicCatalog(env: SeoEnv, origin: string) {
+async function publicCatalog(env: SeoEnv, origin: string, path = '') {
   let timer: ReturnType<typeof setTimeout> | undefined
   return Promise.race([
-    catalogForRequest(env, origin),
+    catalogForRequest(env, origin, path),
     new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Public catalog deadline')), 1500) }),
   ]).finally(() => clearTimeout(timer))
 }
@@ -697,7 +730,11 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
         }
       }
       // The main-store help page remains available without loading a catalog.
-      if (related) productHref = cached ? publicProducts(cached).find(product => product.path === related)?.path : `${related}?from=help`
+      // A warm snapshot can predate a delisting in another isolate. Let the
+      // destination recheck visibility, including for links already in a browser.
+      if (related && (!cached || publicProducts(cached).some(product => product.path === related))) {
+        productHref = related + '?from=help'
+      }
     }
     const body = article ? helpArticle(article, base, productHref, blog?.guides.get(article.slug)) : helpCenter(query, base, blog?.home)
     // The main-store help index carries a descriptive, search-facing title; partner copies keep the short one.
@@ -725,7 +762,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     }
     return htmlResponse(request, document(page.title, page.description, origin + pricingPath, page.body, page.brand, true, true, '', page.structured, '/pricing-v1.css'))
   }
-  const { catalog, fetchedAt, fresh } = await publicCatalog(env, origin)
+  const { catalog, fetchedAt, fresh } = await publicCatalog(env, origin, normalized)
   const branding = catalog.platformBranding!, products = publicProducts(catalog)
   const brand = branding.name || '商店'
   if (normalized === '/about' || normalized === '/price-history') {
