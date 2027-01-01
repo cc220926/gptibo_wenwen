@@ -62,3 +62,9 @@ export function storefrontScopeHeaders(current: Pick<StorefrontLocation, 'pathna
   const slug = storefrontShopSlug(current.pathname)
   return slug === undefined ? {} : { 'X-Storefront-Shop': slug }
 }
+
+// Custom domains and referral stores retain their existing storefronts.
+export function isClosedHomepage(current: Pick<Location, 'hostname' | 'pathname' | 'search' | 'hash'>) {
+  const platform = ['shop.example.invalid', 'localhost', '127.0.0.1', '[::1]'].includes(current.hostname)
+  return platform && current.pathname === '/' && readStorefrontPage(current) === 'store'
+}

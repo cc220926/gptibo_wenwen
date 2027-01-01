@@ -153,7 +153,7 @@ export function ProductCatalog({ polishedLayout = false, searchView = false, onl
   const visibleCards = groups.flat()
   return <section id="catalog-products" className="store-home page-width" tabIndex={-1} aria-label={t('商品目录')}>
     <div className="store-content" aria-busy={!catalogReady && !error}>
-      <div className="store-toolbar">{!searchView && <h2>{t(query ? '搜索结果' : category === 'all' ? '为你精选。' : categoryOptions.find(c => c.id === category)?.name ?? '商品')}</h2>}<label className="store-search"><Search size={15} /><Input type={searchView ? 'search' : 'text'} aria-label={t('搜索商品')} placeholder={t('搜索商品')} value={query} onChange={e => setQuery(e.target.value)} /></label></div>
+      <div className="store-toolbar">{!searchView && <h2>{t(query ? '搜索结果' : category === 'all' ? '为你精选。' : categoryOptions.find(c => c.id === category)?.name ?? '商品')}</h2>}<label className="store-search"><Search size={15} /><Input autoFocus={searchView} type={searchView ? 'search' : 'text'} aria-label={t('搜索商品')} placeholder={t('搜索商品')} value={query} onChange={e => setQuery(e.target.value)} /></label></div>
       <div className="store-category-bar">
         <div className="store-categories" role="group" aria-label={t('按品类筛选')}>{visibleCategories.map(({ id, name, icon: Icon }) => <Button key={id} variant="ghost" aria-pressed={category === id} onClick={() => setCategory(id)}><Icon size={16} />{t(name)}</Button>)}</div>
         <Button variant="ghost" className="store-help-link" onClick={onHelp}><CircleHelp size={15} />{t('购买帮助')}</Button>

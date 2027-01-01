@@ -12,6 +12,7 @@ export const englishMessages: Readonly<Record<string, string>> = {
   '前往外站购买': 'Buy on external site',
   '联系支持咨询 Claude API': 'Contact support about Claude API',
   'Claude API 的套餐、价格与接入方式，请联系客服确认。': 'Contact support to confirm Claude API plans, pricing and connection details.',
+  '内容暂时无法加载。': 'This section could not load.',
   '订单窗口暂时无法加载': 'The order window could not load',
   '正在打开订单窗口': 'Opening the order window',
   '请重新加载页面后继续，已有订单可通过下单邮箱找回。': 'Reload the page to continue. Existing orders can be recovered with your purchase email.',

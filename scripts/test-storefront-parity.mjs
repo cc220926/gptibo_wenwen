@@ -1484,3 +1484,56 @@ for (const trigger of ['catalog', 'conflict']) {
       assert.deepEqual(attempts, [...expected, ['pro-5x', 70500]])
     })
 }
+
+check('Mobile V10 defers search assets, focuses the delayed input and reuses it on reopen',
+  { partner: false }, async page => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const assets = []
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname
+      if (/\/assets\/(product-catalog|home-guidance)-.*\.(js|css)$/.test(path)) assets.push(path)
+    })
+    await page.reload()
+    await page.locator('#home-plans').waitFor()
+    await page.waitForLoadState('networkidle')
+    assert.deepEqual(assets, [])
+
+    let release
+    const loading = new Promise(resolve => { release = resolve })
+    await page.route('**/assets/product-catalog-*.js', async route => {
+      await loading
+      await route.fallback()
+    })
+    const dialog = page.locator('.design-catalog-dialog')
+    try {
+      await page.locator('.shop-menu').click()
+      await page.locator('.header-search').click()
+      await dialog.getByRole('status').waitFor()
+    } finally {
+      release()
+    }
+    const input = dialog.locator('.store-search input')
+    await input.waitFor()
+    assert.ok(await input.evaluate(node => node.matches(':focus')))
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await page.locator('.shop-menu').click()
+    await openSearch(page)
+    assert.equal(assets.filter(path => path.endsWith('.js')).length, 1)
+    assert.ok(assets.every(path => path.includes('product-catalog')))
+  })
+
+check('A failed search download leaves the selected plan and checkout usable',
+  { partner: false }, async page => {
+    await page.route('**/assets/product-catalog-*.js', route => route.abort())
+    await page.locator('#home-plans').waitFor()
+    await page.locator('.header-search').click()
+    const dialog = page.locator('.design-catalog-dialog')
+    await dialog.getByRole('alert').getByRole('button', { name: '重新加载页面' }).waitFor()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await page.locator('#home-plans a[href$="#plan-plus"]').click()
+    await page.locator('#opts input[value=plus]:checked').waitFor()
+    await page.locator('#detail .lnav [data-buy]:enabled').click()
+    await page.locator('.purchase-email-form').waitFor()
+  })

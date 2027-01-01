@@ -1,7 +1,8 @@
 import { ArrowUpRight, MessageSquare } from 'lucide-react'
 import { GPT_ACCOUNT_PRICE_CENTS, SMS_PURCHASE_URL } from '../../shared/storefront-sales'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
-import { Button, buttonVariants } from './ui/button'
+import { Button } from './ui/button'
+import { buttonVariants } from './ui/button-variants'
 import { GptAccountScene } from './gpt-account-scene'
 
 // Preserve old bookmarks without mounting a checkout or exposing hidden offers.

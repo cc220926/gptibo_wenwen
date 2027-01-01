@@ -22,7 +22,22 @@ export default defineConfig({
   // Vite 8's default CSS target rewrites authored `max-width` queries into
   // range syntax (`width<=760px`), which iOS Safari before 16.4 ignores, so
   // phones fell back to the desktop layout. Keep classic media queries.
-  build: { cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14'] },
+  build: {
+    cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14'],
+    // Keep the shared React runtime cacheable when only storefront content changes.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'react-runtime', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            // The entry, search and purchase dialogs share these primitives.
+            // Bundle them together instead of issuing a request per small shared module.
+            { name: 'storefront-shared', test: /[\\/]src[\\/](components[\\/](ui[\\/](button|input|checkbox|dialog)|brand)|lib[\\/]storefront-routing)\.tsx?$/ },
+          ],
+        },
+      },
+    },
+  },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     host: '127.0.0.1', port: 5173,

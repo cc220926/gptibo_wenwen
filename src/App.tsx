@@ -22,9 +22,8 @@ import { SupportContactsDialog } from '@/components/support-contacts'
 import { announcementApplies } from '../shared/announcements'
 import { AnnouncementDialog, StoreAnnouncement } from '@/components/announcement-dialog'
 import { DeferredOrderDialogs } from '@/components/deferred-order-dialogs'
-import { ProductCatalog } from '@/components/product-catalog'
+import { HomeGuidance, ProductCatalog } from '@/components/deferred-catalog'
 import { LaunchInterestDialog, type InterestProduct } from '@/components/launch-interest-dialog'
-import { HomeGuidance } from '@/components/home-guidance'
 import { PurchaseWorkspace } from '@/components/purchase-workspace'
 import { DeferredRechargeGuide as RechargeGuide } from '@/components/deferred-recharge-guide'
 import { PRODUCTS, UPCOMING_PRODUCTS, productPlans, productForPlan, readPage } from '@/lib/products'
@@ -37,16 +36,14 @@ import { useCheckoutPresence } from '@/lib/use-checkout-presence'
 import { CheckoutPresence } from '@/components/checkout-presence'
 import { CustomerHistory } from '@/components/customer-history'
 import { OrderActivity } from '@/components/order-activity'
-import { canonicalStorefrontUrl, storefrontHref, storefrontShopSlug } from '@/lib/storefront-routing'
+import { canonicalStorefrontUrl, isClosedHomepage, storefrontHref, storefrontShopSlug } from '@/lib/storefront-routing'
 import { trackVisitor } from '@/lib/visitor-tracking'
 import { conversionOffer, conversionTracking, type ConversionAttempt, type WarmConversionKind } from '@/lib/conversion-tracking'
 import { visiblePolling } from '@/lib/visible-polling'
-import { isClosedHomepage } from '@/components/site-closed'
 import './App.css'
 import './styles/motion.css'
 import './styles/catalog-conversion.css'
 import './styles/storefront-i18n.css'
-import './styles/home-guidance.css'
 import './styles/storefront-layout.css'
 import { HomeNavigation } from './storefront-design/HomeNavigation'
 import { ServiceInfo } from './storefront-design/ServiceInfo'
@@ -473,7 +470,14 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       ) : page === 'store' ? <><section className="store-intro page-width reveal-in">
         <div><h1>{branding?.headline || t('找到适合你的服务。')}</h1><p>{description}</p></div>
         <div className="store-intro-support"><Button variant="ghost" onClick={() => navigate('orders')}><Clock3 size={15} />{t('继续我的订单')}<ArrowRight size={14} /></Button></div>
-        </section><div className="page-width order-activity-slot">{homeActivity}</div><HomeGuidance offers={store.catalog} helpHref={helpHref} onOrders={() => navigate('orders')} onSupport={openSupport} /><ProductCatalog onlyCatalogOffers={partnerShop} checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={help} onOrders={() => navigate('orders')} onNavigate={navigate} onAccountContact={openAccountSupport} onGeminiContact={platformBrand ? openGeminiSupport : undefined} onClaudeContact={platformBrand ? openClaudeSupport : undefined} /></> : serviceProductId ? <ServiceProductPage green={greenShop} key={serviceProductId} productId={serviceProductId} offers={store.hiddenProductIds.some(id => id === serviceProductId) ? [] : store.catalog} ready={store.catalogReady} busy={store.busy} checkoutEnabled={store.checkoutEnabled} conversionScope={conversionScope} onBuy={beginServicePurchase} onNavigate={navigate} onSupport={openSupport} /> : unavailablePlan ? (
+        </section>
+        <div className="page-width order-activity-slot">{homeActivity}</div>
+        {/* The Chinese homepage switches to StorefrontDesign once the catalog is ready. */}
+        {(locale === 'en' || store.catalogReady || store.error) && <>
+          <HomeGuidance offers={store.catalog} helpHref={helpHref} onOrders={() => navigate('orders')} onSupport={openSupport} />
+          <ProductCatalog onlyCatalogOffers={partnerShop} checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={help} onOrders={() => navigate('orders')} onNavigate={navigate} onAccountContact={openAccountSupport} onGeminiContact={platformBrand ? openGeminiSupport : undefined} onClaudeContact={platformBrand ? openClaudeSupport : undefined} />
+        </>}
+      </> : serviceProductId ? <ServiceProductPage green={greenShop} key={serviceProductId} productId={serviceProductId} offers={store.hiddenProductIds.some(id => id === serviceProductId) ? [] : store.catalog} ready={store.catalogReady} busy={store.busy} checkoutEnabled={store.checkoutEnabled} conversionScope={conversionScope} onBuy={beginServicePurchase} onNavigate={navigate} onSupport={openSupport} /> : unavailablePlan ? (
           <section className="empty-orders unavailable-plan page-width" aria-labelledby="unavailable-title">
             <h1 id="unavailable-title" aria-live="polite">{t('该套餐已下架')}</h1>
             {!unknownLink && <p>{plan.name}{selected?.id === plan.id && <> · {t('上次报价')} ¥{selected.price}</>}</p>}

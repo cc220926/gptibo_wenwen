@@ -1,3 +1,4 @@
+import '@/styles/home-guidance.css'
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowRight, Check, ChevronRight, CircleHelp, ClipboardList, Maximize2, MessageCircle, Play, Search, X } from 'lucide-react'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'

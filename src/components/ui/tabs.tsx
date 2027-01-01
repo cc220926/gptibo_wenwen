@@ -82,4 +82,4 @@ function TabsIndicator({ className, ...props }: TabsPrimitive.Indicator.Props) {
   return <TabsPrimitive.Indicator data-slot="tabs-indicator" className={className} {...props} />
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, TabsIndicator, tabsListVariants }
+export { Tabs, TabsList, TabsTrigger, TabsContent, TabsIndicator }
