@@ -16,6 +16,7 @@ import markup from './storefront.html?raw'
 import simpleCatalog from './simple-catalog.html?raw'
 import simpleCss from './simple-catalog.css?inline'
 import harborMotion from './harbor-motion.css?inline'
+import harborMobile from './harbor-mobile.css?inline'
 import harborFooter from './harbor-footer.html?raw'
 import serviceCss from './simple-service.css?inline'
 import productCss from './product-detail.css?inline'
@@ -372,6 +373,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const muse = available('muse')
   const musePrice = one('#muse .fine')
   if (!props.partner) {
+    one('[data-muse-note]').textContent = muse.length ? '自动交付' : '暂停售卖'
     for (const [target, plans] of [[rows, available('codex-credits')], [musePrice, muse]] as const) {
       if (!plans.length) {
         target.textContent = '暂停售卖'
@@ -423,7 +425,7 @@ export function StorefrontDesign(props: Props) {
   useLayoutEffect(() => {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
-    const homeStyles = latest.current.props.partner ? [] : [simpleCss, harborMotion, serviceCss, productCss, subscriptionCss]
+    const homeStyles = latest.current.props.partner ? [] : [simpleCss, harborMotion, serviceCss, productCss, subscriptionCss, harborMobile]
     style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss, ...homeStyles].join('\n')
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'

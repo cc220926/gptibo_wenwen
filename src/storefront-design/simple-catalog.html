@@ -1,5 +1,6 @@
 <section class="harbor-hero" aria-labelledby="harbor-title">
   <span class="harbor-scene" aria-hidden="true">
+    <span class="gulls phone-ui"></span>
     <span class="beacon"></span>
     <span class="sail"></span>
     <span class="wake"></span>
@@ -13,6 +14,16 @@
       <span>查看</span>开通流程
     </a>
     <button type="button" data-action="notice" aria-haspopup="dialog">购前须知</button>
+  </div>
+  <div class="phone-ui mobile-actions">
+    <a href="#/" data-chatgpt-link data-jump="chatgpt">查看套餐 ↓</a>
+    <a href="#/chatgpt" data-chatgpt-link data-scroll="steps">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>如何购买
+    </a>
+  </div>
+  <div class="phone-ui harbor-hours">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+    客服时间 9:00–23:00 <span>独立服务商</span>
   </div>
   <button class="motion-switch" type="button" aria-label="暂停首页动效" title="暂停首页动效">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10m6-10v10"/><path d="M6 4 15 10 6 16Z"/></svg>
@@ -41,6 +52,12 @@
       <a href="#/chatgpt?plan=pro-20x"><b>Pro 10×</b><span class="plan-use">高频编程与复杂任务</span><span class="vessel" aria-hidden="true"></span><em></em><strong></strong></a>
       <a href="#/chatgpt?plan=pro-25x"><b>Pro 25×</b><span class="plan-use">重度使用与多项目开发</span><span class="vessel" aria-hidden="true"></span><em></em><strong></strong></a>
     </nav>
+    <div class="phone-ui harbor-safety">
+      <button type="button" aria-controls="privacy-tips" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/></svg>账号安全提示
+      </button>
+      <span>请勿向他人提供密码、验证码或登录凭据。</span>
+    </div>
     <a href="#/chatgpt" data-scroll="steps" class="harbor-flow" id="flow">
       <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>购买流程</b>
       <ol>
@@ -48,37 +65,51 @@
         <li><span>03</span>提交资料</li><li><span>04</span>查看进度</li>
       </ol>
     </a>
-    <div class="harbor-assurances" id="service-protection" tabindex="-1" role="group" aria-label="购买与售后">
-      <button type="button" aria-controls="order-tips" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h14v7M9 8h6M9 12h2M5 21h5"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>订单可查
-      </button>
-      <button type="button" aria-controls="invoice-tips" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h14v18l-3.5-2-3.5 2-3.5-2zM9 8h6m-6 4h4"/></svg>可开发票
-      </button>
-      <button type="button" aria-controls="support-tips" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-4a8 8 0 0 1 16 0v6q0 4-6 4h-2"/><rect x="3" y="11" width="4" height="6" rx="1"/><rect x="17" y="11" width="4" height="6" rx="1"/></svg>售后说明
-      </button>
-      <button type="button" aria-controls="privacy-tips" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/></svg>隐私与安全
-      </button>
-    </div>
-    <div hidden class="harbor-answer" id="order-tips">
-      <p>在「我的订单」查付款和交付进度。换了设备，可以用下单邮箱验证找回。</p>
-      <a href="#/" data-action="orders">查看我的订单 →</a>
-    </div>
-    <div hidden class="harbor-answer" id="invoice-tips">
-      <p>可开增值税普通发票，暂不提供专票。公司报销请先确认抬头、税号和费用，付款后从原订单联系客服申请。</p>
-      <button type="button" data-action="support">咨询开票 →</button>
-    </div>
-    <div hidden class="harbor-answer" id="support-tips">
-      <p>进度未更新时，请先查原订单，避免重复付款。需要退款或申请售后时，从原订单提交申请，具体范围以所选套餐的购买须知为准。</p>
-      <button type="button" data-terms aria-haspopup="dialog">查看质保与退款条款 →</button>
-      <a href="#/" data-action="orders">申请售后 →</a>
-    </div>
-    <div hidden class="harbor-answer" id="privacy-tips">
-      <b>分享登录凭据有账号风险</b>
-      <p>原号订阅和点数直充涉及完整的 Session。这是敏感登录凭据，持有者可能访问你的账号。请勿向他人发送密码、验证码或登录凭据。若不接受风险，请勿下单。</p>
-    </div>
+    <section class="harbor-help">
+      <div class="phone-ui harbor-heading">
+        <h2>服务与保障</h2>
+        <button type="button" data-terms aria-haspopup="dialog">服务说明</button>
+        <button type="button" data-action="notice" aria-haspopup="dialog">购前须知 ›</button>
+      </div>
+      <div class="harbor-assurances" id="service-protection" tabindex="-1" role="group" aria-label="购买与售后">
+        <button type="button" aria-controls="order-tips" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h14v7M9 8h6M9 12h2M5 21h5"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>订单可查
+        </button>
+        <button type="button" aria-controls="invoice-tips" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h14v18l-3.5-2-3.5 2-3.5-2zM9 8h6m-6 4h4"/></svg><span class="wide-label">可开发票</span><span class="phone-ui">发票申请</span>
+        </button>
+        <button type="button" aria-controls="support-tips" aria-expanded="false">
+          <svg class="wide-label" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-4a8 8 0 0 1 16 0v6q0 4-6 4h-2"/><rect x="3" y="11" width="4" height="6" rx="1"/><rect x="17" y="11" width="4" height="6" rx="1"/></svg><svg class="phone-ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/></svg>售后说明
+        </button>
+        <button type="button" aria-controls="privacy-tips" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/></svg>隐私与安全
+        </button>
+        <button type="button" class="phone-ui" data-action="support" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-4a8 8 0 0 1 16 0v6q0 4-6 4h-2"/><rect x="3" y="11" width="4" height="6" rx="1"/><rect x="17" y="11" width="4" height="6" rx="1"/></svg>人工客服
+        </button>
+      </div>
+      <h2 class="phone-ui harbor-heading">常见问题</h2>
+      <button type="button" class="phone-ui harbor-question" aria-controls="order-tips" aria-expanded="false">如何查看订单进度？</button>
+      <div hidden class="harbor-answer" id="order-tips">
+        <p>在「我的订单」查付款和交付进度。换了设备，可以用下单邮箱验证找回。</p>
+        <a href="#/" data-action="orders">查看我的订单 →</a>
+      </div>
+      <button type="button" class="phone-ui harbor-question" aria-controls="invoice-tips" aria-expanded="false">如何申请发票？</button>
+      <div hidden class="harbor-answer" id="invoice-tips">
+        <p>可开增值税普通发票，暂不提供专票。公司报销请先确认抬头、税号和费用，付款后从原订单联系客服申请。</p>
+        <button type="button" data-action="support">咨询开票 →</button>
+      </div>
+      <button type="button" class="phone-ui harbor-question" aria-controls="support-tips" aria-expanded="false">退款和售后如何处理？</button>
+      <div hidden class="harbor-answer" id="support-tips">
+        <p>进度未更新时，请先查原订单，避免重复付款。需要退款或申请售后时，从原订单提交申请，具体范围以所选套餐的购买须知为准。</p>
+        <button type="button" data-terms aria-haspopup="dialog">查看质保与退款条款 →</button>
+        <a href="#/" data-action="orders">申请售后 →</a>
+      </div>
+      <div hidden class="harbor-answer" id="privacy-tips">
+        <b>分享登录凭据有账号风险</b>
+        <p>原号订阅和点数直充涉及完整的 Session。这是敏感登录凭据，持有者可能访问你的账号。请勿向他人发送密码、验证码或登录凭据。若不接受风险，请勿下单。</p>
+      </div>
+    </section>
   </div>
 </section>
 
@@ -101,15 +132,16 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>更多服务
   </h2>
   <div class="harbor-services">
-    <a id="claude" data-brand="claude" href="#info-claude-api">Claude API</a>
-    <a id="muse" data-brand="muse" data-action="product/muse">MuseAI<span class="fine"></span></a>
-    <a id="gemini" data-brand="gemini" href="#info-gemini-pro">Gemini</a>
-    <a data-brand="apple-id" data-apple-id-shortcut>苹果 ID</a>
-    <a class="account-link" data-brand="chatgpt" href="#info-gpt-plus">ChatGPT Plus 成品号<span data-account-price></span></a>
+    <a id="claude" data-brand="claude" href="#info-claude-api">Claude API<span class="phone-ui">接入咨询</span></a>
+    <a id="muse" data-brand="muse" data-action="product/muse">MuseAI<span class="phone-ui" data-muse-note>自动交付</span><span class="fine"></span></a>
+    <a id="gemini" data-brand="gemini" href="#info-gemini-pro"><span>Gemini<span class="phone-ui"> Pro</span></span><span class="phone-ui">月付或年付</span></a>
+    <a data-brand="apple-id" data-apple-id-shortcut>苹果 ID<span class="phone-ui">外部网站</span></a>
+    <a class="account-link" data-brand="chatgpt" href="#info-gpt-plus"><span>ChatGPT Plus<span class="wide-label"> 成品号</span></span><span class="phone-ui">成品号 · 新账号</span><span data-account-price></span></a>
   </div>
 </section>
 
-<section class="feedback" aria-labelledby="t-voices">
+<button type="button" class="phone-ui harbor-question" aria-controls="home-feedback" aria-expanded="false">用户反馈</button>
+<section id="home-feedback" class="feedback" aria-labelledby="t-voices">
   <div class="harbor-heading">
     <h2 id="t-voices" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 3v-4a3 3 0 0 1-2-3V8a4 4 0 0 1 4-4Z"/><path d="M7 9h9M7 13h5"/></svg>用户反馈
@@ -145,3 +177,9 @@
   <form method="dialog"><h2 id="shotTitle"></h2><button aria-label="关闭截图" autofocus>×</button></form>
   <img alt="" id="shotImg"><p id="shotCap"></p>
 </dialog>
+
+<nav class="phone-ui harbor-dock" aria-label="快捷导航" inert>
+  <a href="#/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v11h-6v-7H9v7H3z"/></svg>商品首页</a>
+  <a href="#/" data-action="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-4-2.5-3 2.5-3-2.5L5 21zM9 8h6M9 12h4"/></svg>我的订单</a>
+  <button type="button" data-action="support" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-3a8 8 0 0 1 16 0v6q0 4-6 4h-2"/><rect x="3" y="11" width="4" height="6" rx="1"/><rect x="17" y="11" width="4" height="6" rx="1"/></svg>联系客服</button>
+</nav>

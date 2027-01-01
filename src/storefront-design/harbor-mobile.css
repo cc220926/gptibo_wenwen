@@ -1,0 +1,267 @@
+/* Primary Chinese storefront only. Keep the desktop gallery and product page independent. */
+@media (max-width: 760px) {
+  .surface.home-polished {
+    --gutter: clamp(12px,4vw,24px);
+    --shop-width: calc(100% - 2 * var(--gutter));
+    --shop-gap: clamp(9px,3vw,16px);
+    --shop-radius: 14px;
+    --dock-space: calc(96px + env(safe-area-inset-bottom));
+    --book: "Songti SC","STSong","Noto Serif CJK SC",serif;
+  }
+  #home .tiles { padding-top: 0; }
+  .home-polished :is(a,button,[tabindex]) { scroll-margin: 62px 0 var(--dock-space); }
+  #home .hero-actions, #home .wide-label, .payment-notes,
+  #home .harbor-heading :is(svg,.mark), .harbor-plans strong:empty,
+  .harbor-assurances [aria-controls=privacy-tips], .account-link [data-account-price] { display: none; }
+  #home .phone-ui, .home-polished .harbor-quick { display: flex; align-items: center; }
+  .harbor-hero {
+    border-radius: 0;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 3.8vw var(--gutter) 4vw;
+    background: var(--white);
+  }
+  .harbor-hero h1 {
+    font: 650 clamp(22px,6.5vw,38px)/1.25 var(--book);
+    max-width: 100%;
+    letter-spacing: -.02em;
+  }
+  .harbor-hero [data-description] {
+    max-width: 70%;
+    text-wrap: balance;
+    font-size: clamp(12px,3.32vw,19px);
+    line-height: 1.58;
+    margin-top: .54em;
+    color: var(--ink);
+  }
+  .mobile-actions { gap: 1.1em; margin-top: .7em; font-size: clamp(13px,3.55vw,18px); }
+  #home .mobile-actions a { border-radius: 9px; padding: .68em 1.14em; font-weight: 550; }
+  #home .mobile-actions a:first-child { background: linear-gradient(120deg,#086679,#008490); }
+  #home .mobile-actions a + a { padding-inline: 0; gap: .38em; color: var(--ink); background: transparent; }
+  .harbor-hours { margin-top: 1em; gap: .42em; font-size: clamp(10px,2.84vw,15px); color: var(--ink-2); letter-spacing: 0; }
+  .harbor-hours span { border-left: 1px solid #7594a7; margin-left: .45em; padding-left: 1em; line-height: 1; }
+  #home .tiles .chiclets {
+    padding: 4px var(--gutter) 0;
+    margin-inline: calc(-1 * var(--gutter));
+    width: auto;
+    gap: 0;
+    background: linear-gradient(var(--white),var(--mist));
+    border-bottom: 1px solid var(--hair);
+  }
+  #home .tiles .chiclets .chiclet {
+    position: relative;
+    flex-direction: column;
+    flex: 1 1 auto;
+    padding: 7px 0 10px;
+    gap: 5px;
+    font-size: clamp(10.5px,3vw,15px);
+    border-radius: 0;
+    color: var(--ink-2);
+    background: none;
+  }
+  #home .chiclets [data-chatgpt-link]::after {
+    content: "";
+    position: absolute;
+    inset: auto 7% 0;
+    height: 2.5px;
+    border-radius: 2px;
+    background: var(--blue);
+  }
+  #home .chiclets .chiclet .mark { width: 1.68em; height: 1.68em; }
+  #home .tiles .mark-chatgpt, #home .tiles .mark-muse { color: var(--blue); background: none; }
+  #home .tiles .mark-apple-id .apple-id-logo { width: 1.42em; }
+  .harbor-heading, #home h2.harbor-heading {
+    font: 640 clamp(18px,5.1vw,24px)/1.35 var(--font);
+    margin: 0 0 11px;
+    letter-spacing: -.025em;
+  }
+  #chatgpt .harbor-heading { margin: 7px 0 5px; }
+  .plan-guide { margin-left: auto; font-size: 13px; color: var(--ink); padding-right: 4px; }
+  .plan-guide[aria-expanded=false]::after { transform: rotate(-45deg); margin-top: 0; }
+  .harbor-plans { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .harbor-plans a {
+    padding: 7% 6.8% 8.5%;
+    min-height: clamp(109px,30.4vw,188px);
+    font-size: clamp(16px,4.5vw,25px);
+    letter-spacing: -.02em;
+  }
+  .plan-use { font-size: clamp(11px,3.03vw,16px); margin-top: .38em; }
+  .harbor-plans em { font-size: 1.19em; letter-spacing: -.035em; padding-top: 1.05em; }
+  .harbor-plans small { margin-left: .25em; letter-spacing: 0; }
+  .harbor-plans [data-unavailable] strong { position: static; align-self: flex-start; margin-top: 5px; }
+  .harbor-plans [data-unavailable] .vessel { opacity: .36; }
+  .vessel {
+    position: absolute;
+    margin: 0;
+    right: -2%;
+    bottom: -1%;
+    width: 54%;
+    aspect-ratio: 1;
+    z-index: -1;
+    --heave: 2.2px;
+    --roll: 1.9deg;
+  }
+  #home .harbor-plans a[href$="#plan-pro-20x"] .vessel,
+  #home .harbor-plans a[href$="#plan-pro-25x"] .vessel { width: 43%; right: -1%; bottom: 2%; }
+  .vessel::before, .harbor-tools a::before {
+    background-image: url('/harbor/fleet.webp');
+    background-size: 200% 300%;
+  }
+  .harbor-plans a[href$="#plan-pro-20x"] .vessel::before { background-position: left center; }
+  .harbor-plans a[href$="#plan-pro-25x"] .vessel::before { background-position: right center; }
+  .vessel::after {
+    inset: 74% 14% 10%;
+    background: repeating-linear-gradient(0deg,#fff9 0 1px,transparent 1.5px 4px);
+  }
+  .harbor-safety { font-size: clamp(10px,2.78vw,14px); gap: .62em; color: var(--ink-2); margin: 5px 0 0; }
+  .harbor-safety button, .harbor-help .harbor-heading button, .harbor-dock button {
+    border: 0;
+    background: none;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    flex: none;
+    min-height: 40px;
+  }
+  .harbor-safety button::after { content: "›"; }
+  .harbor-safety button { gap: .3em; font-weight: 600; color: var(--safety,#aa5000); }
+  .harbor-flow { margin: 0; min-height: 38px; font-size: clamp(11px,3vw,15px); }
+  .harbor-flow b { display: none; }
+  .harbor-flow li { gap: .3em; }
+  .harbor-flow span { background: none; color: var(--blue); width: auto; font-size: 1em; }
+  .harbor-flow li:not(:last-child)::after { margin-inline: .52em; background: none; border-top: 1px dashed #94b9c6; }
+  #home .harbor-tools .codex-item { padding: 8.5% 3% 8.5% 7%; font-size: clamp(13px,3.85vw,21px); overflow: hidden; }
+  #home .harbor-tools .codex-item span { font-size: .89em; }
+  #home .harbor-tools .codex-item + a span { color: var(--blue); }
+  .harbor-tools a::before {
+    inset: auto -2% 50% auto;
+    transform: translateY(55%);
+    width: 49%;
+    aspect-ratio: 1;
+    background-position: left bottom;
+    mask-image: none;
+  }
+  .harbor-tools a + a::before { background-image: url('/harbor/fleet.webp'); background-position: right bottom; }
+  .harbor-tools a::after { display: none; }
+  #home .harbor-tools .codex-item + a span::after { content: " ›"; }
+
+  /* Keep all five services in one thumb-friendly list. */
+  #t-services::after, .gulls {
+    content: "";
+    width: 2.1em;
+    height: 1em;
+    background: url('/harbor/gulls.svg') center / contain no-repeat;
+  }
+  .harbor-services { grid-template-columns: 1fr; gap: 0; background: var(--white); }
+  .harbor-services a {
+    position: relative;
+    min-height: 55px;
+    padding: 9px 4%;
+    gap: .8em;
+    font-size: clamp(13px,3.85vw,18px);
+    font-weight: 570;
+  }
+  .harbor-services a:not(:last-child)::before, .harbor-question::before {
+    content: "";
+    position: absolute;
+    inset: auto 4% 0 calc(4% + 2.2em);
+    height: 1px;
+    background: var(--hair);
+  }
+  #home .harbor-services a > .phone-ui { margin-left: auto; color: var(--ink-2); font-size: .87em; font-weight: 420; }
+  #home .harbor-services a span .phone-ui { display: inline; }
+  .harbor-services a::after { margin-left: 0; }
+  .harbor-services [data-apple-id-shortcut]::after { content: "↗"; border: none; width: auto; height: auto; transform: none; }
+  .harbor-help { margin-top: 16px; }
+  .harbor-help .harbor-heading { margin-bottom: 6px; }
+  .harbor-help .harbor-heading button { font-size: clamp(12px,3.25vw,15px); color: var(--ink-2); font-weight: 450; }
+  .harbor-help .harbor-heading h2 { margin-right: auto; }
+  .harbor-help .harbor-heading button + button::before { content: ""; height: 1em; border-left: 1px solid var(--hair); margin-right: 10px; }
+  .harbor-assurances { margin: 0 0 22px; padding: 0; gap: 0; border: 0; background: var(--white); border-radius: var(--shop-radius); }
+  .harbor-assurances button {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 76px;
+    font-size: clamp(12px,3.25vw,16px);
+    color: var(--ink);
+  }
+  #home .tiles .harbor-assurances button svg { width: 1.85em; height: 1.85em; color: var(--blue); }
+  .harbor-question {
+    position: relative;
+    justify-content: space-between;
+    padding: 0 4%;
+    width: 100%;
+    min-height: 50px;
+    border: 0;
+    background: var(--white);
+    font-size: clamp(14px,3.65vw,17px);
+    cursor: pointer;
+  }
+  .harbor-help .harbor-question:first-of-type { border-radius: var(--shop-radius) var(--shop-radius) 0 0; }
+  .harbor-question::before { left: 4%; }
+  .harbor-question::after { content: "+"; font-size: 19px; font-weight: 350; }
+  .harbor-question[aria-expanded=true]::after { content: "−"; }
+  [aria-controls=home-feedback] { border-radius: 0 0 var(--shop-radius) var(--shop-radius); }
+  [aria-controls=home-feedback]::before { content: none; }
+  .harbor-answer { font-size: 14px; padding: 14px; scroll-margin: 66px 0 var(--dock-space); }
+  .harbor-help .harbor-answer { margin: 0; border-radius: 0; }
+  [aria-controls=home-feedback][aria-expanded=false] + .feedback,
+  .home-polished .harbor-footer::after,
+  .home-polished .harbor-footer:not([data-expanded]) :is(.harbor-links,.harbor-signature) { display: none; }
+  .home-polished .harbor-footer { padding: 0 0 var(--dock-space); }
+  .home-polished .harbor-horizon {
+    display: block;
+    padding: 30px 0 20vw;
+    font: 600 clamp(15px,4.1vw,21px)/1.35 var(--book);
+    color: var(--ink);
+    letter-spacing: .08em;
+    text-align: center;
+    position: relative;
+    background: var(--mist);
+    isolation: isolate;
+  }
+  .harbor-horizon::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: auto 0 -3vw;
+    aspect-ratio: 3;
+    background: url('/harbor/village.webp') center / cover;
+    mix-blend-mode: var(--harbor-art-blend,multiply);
+    filter: var(--harbor-art-filter,none);
+  }
+  .home-polished .harbor-quick { width: var(--shop-width); margin: 0 auto; justify-content: space-around; font-size: clamp(12px,3.35vw,16px); }
+  .home-polished .harbor-quick :is(a,button) { min-height: 44px; padding: 0 4px; }
+  .home-polished .harbor-quick [aria-expanded=true] { color: var(--blue); }
+  #home .harbor-dock {
+    position: fixed;
+    z-index: 15;
+    inset: auto 0 calc(12px + env(safe-area-inset-bottom));
+    margin-inline: auto;
+    width: min(var(--shop-width),430px);
+    border-radius: 40px;
+    background: var(--dock-glass);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 5px 28px #17486b24, inset 0 0 0 1px #ffffff57;
+    padding: 4px 8px;
+  }
+  #home .harbor-dock[inert] { visibility: hidden; transform: translateY(115%); opacity: 0; pointer-events: none; }
+  #home .harbor-dock :is(a,button) { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 50px; font-size: 11px; }
+  #home .harbor-dock [aria-current] { color: var(--blue); font-weight: 600; }
+  #home .tiles .harbor-dock :is(a,button) svg { width: 21px; height: 21px; }
+  #home .tiles .harbor-dock [aria-current] svg { fill: currentColor; }
+  @media (prefers-reduced-motion: no-preference) {
+    .harbor-dock { transition: opacity .22s, transform .28s, visibility .28s; }
+  }
+  @media (max-width: 365px) {
+    .harbor-services a { gap: .54em; }
+    .mobile-actions { font-size: 12px; gap: 1em; }
+    .harbor-hours { font-size: 9.7px; }
+    .harbor-safety { gap: .25em; letter-spacing: -.04em; }
+    .harbor-flow li:not(:last-child)::after { margin-inline: .26em; }
+    .harbor-plans em { font-size: 1.05em; }
+    .plan-use { font-size: 10.8px; }
+  }
+}

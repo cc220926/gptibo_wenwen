@@ -72,6 +72,12 @@ export function startEffects(root, get) {
     get().select(event.target.value)
     setPlan(event.target.value, true)
   })
+  const toggleSection = (button, expanded) => {
+    button.setAttribute('aria-expanded', String(expanded))
+    if (button.getAttribute('aria-controls') === 'harbor-links') {
+      $('.harbor-footer').toggleAttribute('data-expanded', expanded)
+    }
+  }
   const scrollTo = (id, smooth = true) => {
     if (id === 'ticket' && !get().partner) {
       $('#service-terms').showModal()
@@ -83,6 +89,13 @@ export function startEffects(root, get) {
     if (!element) return
     const disclosure = element.closest('details')
     if (disclosure) disclosure.open = true
+    if (phone.matches && !get().partner) {
+      for (const section of ['home-feedback', 'harbor-links']) {
+        if (root.getElementById(section).contains(element)) {
+          toggleSection($(`[aria-controls="${section}"]`), true)
+        }
+      }
+    }
     if (element.hasAttribute('tabindex')) element.focus({ preventScroll: true })
     element.scrollIntoView({ behavior: smooth && !reduced() ? 'smooth' : 'instant' })
   }
@@ -140,6 +153,24 @@ export function startEffects(root, get) {
   }
   if (!get().partner) {
     const home = $('#home')
+    // Reuse the original answers, links and dialogs across both layouts.
+    const help = $('.harbor-help')
+    const privacy = $('#privacy-tips')
+    const placeHelp = () => {
+      if (phone.matches) {
+        $('#more-products').after(help)
+        $('.harbor-safety').after(privacy)
+      } else {
+        $('#flow').after(help)
+        help.append(privacy)
+      }
+    }
+    placeHelp()
+    on(phone, 'change', placeHelp)
+    for (const button of $$('[aria-controls=home-feedback], [aria-controls=harbor-links]')) {
+      on(button, 'click', () => toggleSection(button, button.getAttribute('aria-expanded') !== 'true'))
+    }
+    const dock = $('.harbor-dock')
     const motion = $('.motion-switch')
     const setPaused = paused => {
       home.toggleAttribute('data-still', paused)
@@ -155,6 +186,7 @@ export function startEffects(root, get) {
     const visible = new Set()
     const watchHarbor = observer(entries => {
       for (const { isIntersecting, target } of entries) {
+        if (target.classList.contains('harbor-hero')) dock.toggleAttribute('inert', isIntersecting)
         if (isIntersecting) visible.add(target)
         else visible.delete(target)
       }
@@ -217,19 +249,22 @@ export function startEffects(root, get) {
       })
     }
 
-    // Only one explanation is open at a time within each row.
-    for (const row of $$('.membership .harbor-heading, .harbor-assurances')) {
-      const buttons = [...row.querySelectorAll('button[aria-controls]')]
-      const update = active => {
-        for (const button of buttons) {
-          const panel = root.getElementById(button.getAttribute('aria-controls'))
-          button.setAttribute('aria-expanded', String(button === active))
-          panel.hidden = button !== active
+    // A service shortcut and its FAQ row control the same answer.
+    const serviceToggles = $$('.harbor-help button[aria-controls], .harbor-safety button')
+    for (const group of [[$('.plan-guide')], serviceToggles]) {
+      for (const button of group) on(button, 'click', () => {
+        const id = button.getAttribute('aria-controls')
+        const open = root.getElementById(id).hidden
+        for (const trigger of group) {
+          const panel = root.getElementById(trigger.getAttribute('aria-controls'))
+          const expanded = open && panel.id === id
+          trigger.setAttribute('aria-expanded', String(expanded))
+          panel.hidden = !expanded
         }
-      }
-      for (const button of buttons) {
-        on(button, 'click', () => update(button.getAttribute('aria-expanded') === 'true' ? null : button))
-      }
+        if (open && phone.matches) {
+          root.getElementById(id).scrollIntoView({ block: 'nearest', behavior: reduced() ? 'instant' : 'smooth' })
+        }
+      })
     }
   }
   const present = () => {

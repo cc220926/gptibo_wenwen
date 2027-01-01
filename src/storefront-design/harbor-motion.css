@@ -63,19 +63,61 @@
   background: url('/harbor/tide.svg') center / 100% 100%;
 }
 @media (max-width: 760px) {
+  /* The beacon is registered to the lamp in dawn.webp. The sea and sail move separately. */
   .harbor-scene {
-    --coast: url('/harbor/lighthouse.webp');
-    --lamp-x: 80.8%;
+    --coast: url('/harbor/dawn.webp');
+    --lamp-x: 85.6%;
     --lamp-y: 26.8%;
-    --boat-x: 35.8%;
-    --boat-y: 84.5%;
+    --boat-x: 62%;
+    --boat-y: 83%;
     inset: auto 0 0;
     height: min(100%,50vw);
-    mask-image: linear-gradient(transparent,black 17%);
+    mask-image: linear-gradient(transparent,#000 15%,#000 88%, transparent);
+    background: var(--bay-veil,linear-gradient(90deg,white 33%,#fffe 45%,#ffffff00 65%)), var(--coast) center / 100% 100%;
   }
-  .beacon { width: 16%; }
-  .beacon::after { width: 180%; --fade: 48%; }
-  .sail { mask-image: radial-gradient(ellipse 9% 17% at var(--boat-x) 73.5%, black 80%,transparent); }
+  .harbor-scene::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--bay-shade,none);
+  }
+  .beacon { width: 17%; }
+  .beacon::after { width: 174%; --fade: 16%; }
+  .gulls { position: absolute; left: 69%; top: 28%; opacity: .78; }
+  .sail {
+    inset: auto auto calc(100% - var(--boat-y)) calc(var(--boat-x) - 3.6%);
+    width: 7.2%;
+    aspect-ratio: 66/76;
+    background: url('/harbor/skiff.svg') bottom / contain no-repeat;
+    mask-image: none;
+    transform-origin: 50% 86%;
+  }
+  .wake { width: 10%; }
+  .swell {
+    inset: 71% 25% auto auto;
+    width: 14%;
+    height: 21%;
+    background: repeating-linear-gradient(0deg,transparent 0 3px,#fff7cf 4px,#fff 5px,transparent 6px);
+    mask-image: radial-gradient(ellipse,#000 10%,transparent 70%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .gulls { animation: gull-flight 17s ease-in-out -5s infinite; animation-play-state: var(--motion-state,running); }
+    .harbor-scene .sail { animation: harbor-float 4.8s ease-in-out infinite, harbor-drift 12s ease-in-out infinite alternate; animation-play-state: var(--motion-state,running); }
+    .harbor-scene .swell { animation: glimmer 3.2s ease-in-out infinite alternate; animation-play-state: var(--motion-state,running); }
+  }
+}
+@keyframes gull-flight {
+  0% { opacity: 0; transform: translate(30%,-6%); }
+  22%,64% { opacity: .72; }
+  90%,100% { opacity: 0; transform: translate(-35%,-48%); }
+}
+@keyframes harbor-drift {
+  from { translate: -14% 0; }
+  to { translate: 18% 0; }
+}
+@keyframes glimmer {
+  from { opacity: .2; transform: translate(-4%,-5%) scaleX(.7); }
+  to { opacity: .9; transform: translate(3%,6%) scaleX(1.3); }
 }
 .motion-switch {
   position: absolute;
@@ -109,7 +151,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .motion-switch { display: none; }
-  .harbor-scene > span { display: none; }
+  .harbor-scene > span:not(.sail,.gulls) { display: none; }
+  @media (min-width: 761px) { .harbor-scene > .sail { display: none; } }
 }
 
 /* Heave precedes the roll. Heavier vessels move less, with a longer period. */
@@ -148,7 +191,7 @@
   .beacon::before, .beacon::after, .sail, .swell, .wake, .vessel::before, .vessel::after {
     animation-play-state: var(--motion-state,running);
   }
-  .harbor-plans a, .harbor-tools a, .harbor-services a, .hero-actions a, .vessel {
+  .harbor-plans a, .harbor-tools a, .harbor-services a, .hero-actions a, .mobile-actions a, .vessel {
     transition: transform .24s ease,box-shadow .24s ease;
   }
   .harbor-plans a:focus-visible .vessel { transform: translateX(3%); }
@@ -159,7 +202,7 @@
     }
     .harbor-plans a:hover .vessel { transform: translateX(3%); }
   }
-  #home .tiles :is(.harbor-plans,.harbor-tools,.harbor-services,.hero-actions) a:is(:active,[data-pressed]) {
+  #home .tiles :is(.harbor-plans,.harbor-tools,.harbor-services,.hero-actions,.mobile-actions) a:is(:active,[data-pressed]) {
     transform: scale(.975);
     transition-duration: 70ms;
   }

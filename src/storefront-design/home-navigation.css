@@ -174,3 +174,31 @@ body:has(.store-layout[data-harbor]) .live-success-summary .t-success-check {
   70% { transform: translate(-2px,1px) rotate(-1deg); }
   100% { transform: none; }
 }
+
+@media (max-width: 760px) {
+  .store-polished.harbor-home {
+    --shop-cloud: #f3f7f8;
+    --shop-text: #102137;
+    --shop-muted: #455b6c;
+    --shop-rule: #dfe9ec;
+    --shop-highlight: #007381;
+    --shop-title: #075960;
+    --harbor-tint: #d7eef1;
+    --dock-glass: #ffffffed;
+  }
+  :root[data-storefront-theme="dark"] .store-polished.harbor-home {
+    --shop-highlight: #8adddf;
+    --dock-glass: #1c2739ee;
+    --bay-veil: linear-gradient(90deg,#1c2739 25%,#1c2739ed 42%,#1c273924 79%);
+    --bay-shade: linear-gradient(#15253a55,#09274075);
+    --safety: #ffc075;
+  }
+  .harbor-home .shop-header { border-bottom: 0; }
+  .harbor-home .shop-header .header-inner { width: calc(100% - 28px); }
+  .harbor-home .shop-header .shop-orders svg { display: none; }
+  .harbor-home .shop-header .shop-actions { gap: 0; }
+  .harbor-home .shop-header .shop-actions button { min-height: 44px; padding: 0 7px; }
+  .harbor-home .shop-header .shop-menu { padding-right: 0; }
+  .harbor-home .shop-header .shop-actions .shop-support { color: inherit; }
+  .harbor-home .shop-brand-name { font-family: "Songti SC","STSong",serif; font-weight: 700; }
+}
