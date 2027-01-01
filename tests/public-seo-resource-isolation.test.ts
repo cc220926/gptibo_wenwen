@@ -231,7 +231,12 @@ test('privacy notice and help remain available without catalog reads', async t =
     assert.match(html, /最长 30 天/)
     assert.match(html, /履约服务商/)
     if (path !== '/privacy') assert.match(html, /href="\/privacy"/)
-    else assert.match(html, /删除已存资料/)
+    else {
+      assert.match(html, /删除已存资料/)
+      assert.match(html, /本站及履约服务商.*完整 Session/)
+      assert.match(html, /持有者可能访问你的账号/)
+      assert.doesNotMatch(html, /建议使用官方订阅渠道|请勿购买相关服务/)
+    }
   }
   assert.deepEqual(s.stats(), { reads: 0, limits: 0 })
 })
