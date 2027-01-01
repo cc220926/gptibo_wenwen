@@ -1076,3 +1076,40 @@ test('Codex tutorials expose searchable examples, topic links, local illustratio
   }
   assert.equal(images.size, 8)
 })
+
+test('a throttled catalog refresh keeps public pages indexable from the last good snapshot without a purchase bootstrap', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  let allow = true
+  s.env.SEO_CATALOG_LIMITER = { limit: async () => ({ success: allow }) }
+  const first = await s.get('/product/chatgpt')
+  assert.doesNotMatch(first.headers.get('X-Robots-Tag') ?? '', /noindex/)
+  bootstrap(await first.text())
+  allow = false
+  const now = Date.now()
+  t.mock.method(Date, 'now', () => now + 60_000)
+  const stale = await s.get('/product/chatgpt')
+  assert.equal(stale.status, 200)
+  assert.match(stale.headers.get('X-Robots-Tag')!, /index, follow/)
+  const html = await stale.text()
+  assert.match(html, /rel="canonical" href="https:\/\/shop.example.invalid\/product\/chatgpt"/)
+  assert.doesNotMatch(html, /id="storefront-public-catalog"/)
+  assert.equal((await s.get('/pricing')).status, 200)
+  t.mock.method(Date, 'now', () => now + 7 * 60 * 60 * 1000)
+  assert.match((await s.get('/product/chatgpt')).headers.get('X-Robots-Tag')!, /noindex/)
+})
+
+test('sitemap dates priced pages from the latest recorded list-price change', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const older = Date.UTC(2026, 11, 1, 2), newer = Date.UTC(2026, 11, 30, 4)
+  s.db.prepare('INSERT INTO public_price_history(plan,observed,cents) VALUES (?,?,?),(?,?,?)').run('plus', older, 13800, 'plus', newer, 13900)
+  const xml = await (await s.get('/sitemap.xml')).text()
+  const iso = new Date(newer).toISOString()
+  for (const path of ['/', '/pricing', '/price-history', '/product/chatgpt']) assert.ok(xml.includes('<loc>' + origin + path + '</loc><lastmod>' + iso + '</lastmod>'), path)
+  assert.ok(xml.includes('<loc>' + origin + '/about</loc></url>'))
+})
+
+test('product structured data carries an image', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const [entity] = jsonLd(await (await s.get('/product/chatgpt')).text())
+  assert.match(entity.image, /^https:\/\/shop\.example\.invalid\//)
+})

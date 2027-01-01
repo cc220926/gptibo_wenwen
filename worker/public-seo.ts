@@ -12,6 +12,7 @@ import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidan
 import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 import { searchPage } from './search-pages.ts'
+import { priceOffers } from './search-publishing.ts'
 
 export type SeoEnv = Env & {
   STOREFRONT_BLOG_GUIDES?: string
@@ -261,13 +262,59 @@ function cachedCatalog(env: SeoEnv, origin: string) {
 }
 // Memory invalidation only; never changes the already completed admin response.
 export function invalidatePublicCatalog(env: Env) {
-  for (const state of catalogStates.get(env.INTEREST_DB)?.values() ?? []) {
+  for (const [origin, state] of catalogStates.get(env.INTEREST_DB)?.entries() ?? []) {
     state.snapshot = undefined; state.retryAt = 0; state.generation++
+    void edgeCache()?.delete(edgeSnapshotKey(origin)).catch(() => undefined)
   }
+}
+// Last good catalog for crawler-facing HTML when a fresh read is throttled or
+// slow. Stale snapshots never feed the purchase bootstrap (fresh: false), so
+// checkout still prices through the live API; they only keep public pages
+// indexable instead of flipping them to the noindex shell.
+const staleCatalogMs = 6 * 60 * 60 * 1000
+const edgeLookupMs = 300
+const edgeSnapshotKey = (origin: string) => origin + '/__seo/public-catalog-snapshot'
+function edgeCache(): Cache | undefined {
+  try { return (globalThis as { caches?: { default?: Cache } }).caches?.default } catch { return undefined }
+}
+function saveEdgeSnapshot(origin: string, snapshot: CatalogSnapshot) {
+  const cache = edgeCache()
+  if (!cache) return
+  const body = JSON.stringify(snapshot)
+  void cache.put(edgeSnapshotKey(origin), new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + staleCatalogMs / 1000 } })).catch(() => undefined)
+}
+async function edgeSnapshot(origin: string): Promise<CatalogSnapshot | undefined> {
+  const cache = edgeCache()
+  if (!cache) return undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const response = await Promise.race([
+      cache.match(edgeSnapshotKey(origin)),
+      new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), edgeLookupMs) }),
+    ])
+    if (!response) return undefined
+    const snapshot = await response.json() as CatalogSnapshot
+    if (!snapshot?.catalog || !Array.isArray(snapshot.catalog.plans) || !snapshot.catalog.platformBranding || !Number.isFinite(snapshot.fetchedAt)) return undefined
+    return snapshot
+  } catch { return undefined } finally { clearTimeout(timer) }
+}
+async function staleCatalog(state: CatalogState, origin: string) {
+  const local = state.snapshot && Date.now() - state.snapshot.fetchedAt < staleCatalogMs ? state.snapshot : undefined
+  const snapshot = local ?? await edgeSnapshot(origin)
+  return snapshot && Date.now() - snapshot.fetchedAt < staleCatalogMs ? snapshot : undefined
 }
 async function publicCatalog(env: SeoEnv, origin: string): Promise<{ catalog: PublicCatalog; fetchedAt: number; fresh: boolean }> {
   const state = catalogState(env, origin)
   if (state.snapshot && Date.now() - state.snapshot.fetchedAt < catalogTtlMs) return { ...state.snapshot, fresh: false }
+  try {
+    return await freshCatalog(env, origin, state)
+  } catch (error) {
+    const stale = await staleCatalog(state, origin)
+    if (stale) return { ...stale, fresh: false }
+    throw error
+  }
+}
+async function freshCatalog(env: SeoEnv, origin: string, state: CatalogState): Promise<{ catalog: PublicCatalog; fetchedAt: number; fresh: boolean }> {
   if (!state.inFlight) {
     if (Date.now() < state.retryAt || !env.SEO_CATALOG_LIMITER) throw new Error('Public catalog budget unavailable')
     const generation = state.generation
@@ -279,7 +326,7 @@ async function publicCatalog(env: SeoEnv, origin: string): Promise<{ catalog: Pu
       const catalog = await response.json() as PublicCatalog
       if (!Array.isArray(catalog.plans) || !catalog.platformBranding) throw new Error('Public catalog incomplete')
       const snapshot = { catalog, fetchedAt: Date.now() }
-      if (generation === state.generation) state.snapshot = snapshot
+      if (generation === state.generation) { state.snapshot = snapshot; saveEdgeSnapshot(origin, snapshot) }
       return snapshot
     })()
     state.inFlight = operation
@@ -583,6 +630,31 @@ function notFound(request: Request, base = '') {
   const body = `<div class="public-not-found"><h1>${title}</h1><p>${description}</p><a href="${base}/orders">查询已有订单</a></div>`
   return htmlResponse(request, document(title, description, '', body, '', false, false, base), 404, false)
 }
+// Sitemap lastmod for priced pages: the latest recorded list-price change per
+// product (public_price_history, the same source as /price-history). A slow or
+// failing read only drops the dates; it never fails the sitemap.
+const priceHistoryProducts = ['/product/chatgpt', '/product/codex-credits']
+async function priceUpdates(env: SeoEnv, products: PublicProduct[]): Promise<Map<string, string>> {
+  const updated = new Map<string, string>()
+  const plans = products.filter(product => priceHistoryProducts.includes(product.path))
+    .flatMap(product => priceOffers(product).map(offer => ({ id: offer.id, path: product.path })))
+  if (!plans.length) return updated
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const result = await Promise.race([
+      readOnlyDatabase(env.INTEREST_DB).prepare('SELECT plan, MAX(observed) AS observed FROM public_price_history WHERE plan IN (SELECT value FROM json_each(?)) GROUP BY plan')
+        .bind(JSON.stringify(plans.map(plan => plan.id))).all<{ plan: string; observed: number }>(),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Price history deadline')), 800) }),
+    ])
+    for (const row of result.results ?? []) {
+      const path = plans.find(plan => plan.id === row.plan)?.path
+      if (!path || !Number.isFinite(row.observed)) continue
+      const iso = new Date(row.observed).toISOString()
+      if (!updated.has(path) || updated.get(path)! < iso) updated.set(path, iso)
+    }
+  } catch { /* omit lastmod rather than fail the sitemap */ } finally { clearTimeout(timer) }
+  return updated
+}
 export async function publicStorefront(request: Request, env: SeoEnv): Promise<Response | null> {
   const origin = seoOrigin(env.STOREFRONT_SEO_ORIGIN), url = new URL(request.url)
   if (!origin || url.origin !== origin || !['GET', 'HEAD'].includes(request.method)) return null
@@ -716,8 +788,11 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const canonicalPath = normalized === '/index.html' ? '/' : normalized === '/help' ? '/help/' : normalized
   if (path !== canonicalPath) return secureResponse(request, new Response(null, { status: 308, headers: { Location: canonicalPath + url.search, 'Cache-Control': 'no-store' } }))
   if (path === '/sitemap.xml') {
+    const priced = await priceUpdates(env, products)
+    const latestPrice = [...priced.values()].sort().at(-1)
     const entries = [
-      { path: '/' }, { path: pricingPath }, { path: '/about' }, { path: '/price-history' }, ...products.map(product => ({ path: product.path })),
+      { path: '/', updated: latestPrice }, { path: pricingPath, updated: latestPrice }, { path: '/about' }, { path: '/price-history', updated: latestPrice },
+      ...products.map(product => ({ path: product.path, updated: priced.get(product.path) })),
       { path: '/help/', updated: publicArticles.reduce((latest, article) => article.updated && article.updated > latest ? article.updated : latest, publicHelpUpdated) },
       ...publicArticles.map(article => ({ path: '/help/' + article.slug, updated: article.updated ?? publicHelpUpdated })),
     ]
