@@ -33,7 +33,7 @@ PUBLIC_HOSTS = {
 BINARY_ASSETS = {'public/email-logo.png', 'public/email-shop.png', 'src/assets/hero.png'}
 # Reviewed artwork bytes; changed files must be reviewed again.
 REVIEWED_BINARY_ASSETS = {
-    'public/harbor/purchase-guide.mp4': 'a5fce9a2c84599885a26166ebef76e52891ae89952b72e5574fa859c5fdc355b',
+    'public/harbor/purchase-guide.mp4': '0057391d7eee25b18925c1cf0e237e6b2ef39ae6eeab29f32dd440bdad57ff2f',
     'public/harbor/boats.webp': '860fca0408ca39fde3535edfafd5cb6aa21b6edd34f2bcaf2b30bd70ca5713be',
     'public/harbor/coast.webp': 'd5f77f56ea20980a029b51367dfb8f44d157b4fca6c916a946441d7c044a4a74',
     'public/harbor/watercolor.webp': '9e71815588a23cc09c644df41a9167a50e07ba2ed991278b6cc2fa2e010c430b',
