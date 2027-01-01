@@ -25,6 +25,7 @@ test('reference site publishes only standalone documents and styles', () => {
     'reference/reference.css',
   ])
   assert.match(read('site/_headers'), /default-src 'none'/)
+  assert.match(read('site/_headers'), /Cache-Control: public, no-transform\b/)
   for (const page of ['site/reference/pro/index.html', 'site/reference/codex-credits/index.html']) {
     const html = read(page)
     assert.doesNotMatch(html, /<(?:script|form|input|iframe|video)\b|\/api\/|\/orders\b/i)
