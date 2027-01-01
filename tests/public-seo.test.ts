@@ -1077,13 +1077,12 @@ test('Codex tutorials expose searchable examples, topic links, local illustratio
   assert.equal(images.size, 8)
 })
 
-test('a throttled catalog refresh keeps public pages indexable from the last good snapshot without a purchase bootstrap', async t => {
+test('a throttled refresh keeps home and product pages indexable for a short window, without prices, offers or bootstrap', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   let allow = true
   s.env.SEO_CATALOG_LIMITER = { limit: async () => ({ success: allow }) }
-  const first = await s.get('/product/chatgpt')
-  assert.doesNotMatch(first.headers.get('X-Robots-Tag') ?? '', /noindex/)
-  bootstrap(await first.text())
+  s.db.prepare("UPDATE catalog_plans SET price_cents=12345 WHERE id='plus'").run()
+  bootstrap(await (await s.get('/product/chatgpt')).text())
   allow = false
   const now = Date.now()
   t.mock.method(Date, 'now', () => now + 60_000)
@@ -1093,9 +1092,42 @@ test('a throttled catalog refresh keeps public pages indexable from the last goo
   const html = await stale.text()
   assert.match(html, /rel="canonical" href="https:\/\/shop.example.invalid\/product\/chatgpt"/)
   assert.doesNotMatch(html, /id="storefront-public-catalog"/)
-  assert.equal((await s.get('/pricing')).status, 200)
-  t.mock.method(Date, 'now', () => now + 7 * 60 * 60 * 1000)
+  assert.doesNotMatch(html, /¥123\.45/)
+  for (const item of jsonLd(html)) assert.equal(item.offers, undefined)
+  const home = await s.get('/')
+  assert.match(home.headers.get('X-Robots-Tag')!, /index, follow/)
+  assert.doesNotMatch(await home.text(), /暂不可购买/)
+  // Price- and listing-bearing documents still require a confirmed catalog.
+  assert.equal((await s.get('/pricing')).status, 503)
+  assert.equal((await s.get('/sitemap.xml')).status, 503)
+  assert.notEqual((await s.get('/llms.txt')).status, 200)
+  t.mock.method(Date, 'now', () => now + 11 * 60 * 1000)
   assert.match((await s.get('/product/chatgpt')).headers.get('X-Robots-Tag')!, /noindex/)
+})
+
+test('a product missing from a stale snapshot is never answered with 404', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  let allow = true
+  s.env.SEO_CATALOG_LIMITER = { limit: async () => ({ success: allow }) }
+  s.db.prepare("UPDATE catalog_plans SET delisted=1 WHERE product_id='codex-credits'").run()
+  assert.equal((await s.get('/product/codex-credits')).status, 404)
+  s.db.prepare("UPDATE catalog_plans SET delisted=0 WHERE product_id='codex-credits'").run()
+  allow = false
+  const now = Date.now()
+  t.mock.method(Date, 'now', () => now + 60_000)
+  const relisted = await s.get('/product/codex-credits')
+  assert.notEqual(relisted.status, 404)
+  assert.match(relisted.headers.get('X-Robots-Tag')!, /noindex/)
+})
+
+test('sitemap price dates are read once per cache window, not per request', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.prepare('INSERT INTO public_price_history(plan,observed,cents) VALUES (?,?,?)').run('plus', Date.UTC(2026, 11, 30), 13900)
+  const database = s.env.INTEREST_DB
+  let reads = 0
+  s.env.INTEREST_DB = { ...database, prepare(sql: string) { if (sql.includes('public_price_history')) reads++; return database.prepare(sql) }, batch: database.batch.bind(database) }
+  for (let i = 0; i < 10; i++) assert.equal((await s.get('/sitemap.xml')).status, 200)
+  assert.equal(reads, 1)
 })
 
 test('sitemap dates priced pages from the latest recorded list-price change', async t => {
