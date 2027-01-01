@@ -42,6 +42,46 @@ test('home first paint uses the live harbor hero and subscription cards without 
   assert.doesNotMatch(root, /正在加载商店|role="status"/)
 })
 
+test('partner first paint keeps the harbor design and each shop catalog isolated and noindex', async t => {
+  const s = await customerFixture(); t.after(() => s.db.close())
+  const a = await s.agent('甲店'), b = await s.agent('乙店')
+  const assign = s.db.prepare('UPDATE partners SET slug=? WHERE id=?')
+  assign.run('ABC123', a.id); assign.run('demo-b', b.id)
+  const quote = s.db.prepare("INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES (?,'plus',11111,?)")
+  quote.run(a.id, 15678); quote.run(b.id, 23456)
+  const brand = await s.request('/api/partner/branding', {
+    name: '甲店 <新>', pageTitle: '甲站标题', description: '第一行\n第二行', logo: '', version: 0,
+  }, a.cookie)
+  assert.equal(brand.status, 200)
+  const env = storefrontEnv(s.env)
+  for (const [base, name, price, excluded] of [
+    ['/r/ABC123', '甲店 &lt;新&gt;', '156.78', '234.56'],
+    ['/s/demo-b', '乙店', '234.56', '156.78'],
+  ]) {
+    const response = await worker.fetch(new Request(origin + base + '?utm_source=fixture'), env)
+    const html = await response.text()
+    assert.match(response.headers.get('X-Robots-Tag') ?? '', /noindex, nofollow/)
+    assert.equal(response.headers.get('Cache-Control'), 'no-store')
+    assert.doesNotMatch(html, /rel="canonical"|storefront-public-catalog|11111|111\.11|正在加载商店/)
+    const root = initialRoot(html)
+    assert.ok(root.includes(`<h1 id="harbor-title">${name}</h1>`))
+    assert.ok(root.includes(`href="${base}/product/chatgpt?utm_source=fixture#plan-plus"`))
+    assert.ok(root.includes(`href="${base}/orders?utm_source=fixture"`))
+    assert.ok(root.includes(`href="${base}/help/?utm_source=fixture"`))
+    assert.ok(root.includes('¥' + price))
+    assert.ok(!root.includes(excluded))
+  }
+  const denied = await worker.fetch(new Request(origin + '/r/ABC123'), {
+    ...env, SEO_CATALOG_LIMITER: { limit: async () => ({ success: false }) },
+  })
+  assert.equal(denied.status, 200)
+  assert.match(denied.headers.get('X-Robots-Tag') ?? '', /noindex/)
+  assert.doesNotMatch(await denied.text(), /data-storefront-home|156\.78|234\.56/)
+  s.db.prepare('UPDATE partners SET active=0 WHERE id=?').run(b.id)
+  const inactive = await worker.fetch(new Request(origin + '/s/demo-b'), env)
+  assert.doesNotMatch(await inactive.text(), /data-storefront-home|234\.56/)
+})
+
 test('Muse advertises its hero image before application scripts and catalog refreshes', async t => {
   const s = await customerFixture(); t.after(() => s.db.close())
   addServiceFixtures(s)

@@ -12,7 +12,8 @@ import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidan
 import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 import { searchPage } from './search-pages.ts'
-import { harborHomeCopy, renderHarborCodex, renderHarborHomeFold } from '../shared/harbor-home-fold.ts'
+import { harborHomeCopy, harborShopHref, renderHarborCodex, renderHarborHomeFold, renderHarborHomeSections } from '../shared/harbor-home-fold.ts'
+import { partnerHarborSections, renderPartnerMoreProducts } from '../shared/harbor-partner-catalog.ts'
 import { publicHomeHeader } from './public-home-header.ts'
 
 export type SeoEnv = Env & {
@@ -330,6 +331,8 @@ function shopScope(pathname: string) {
 // React replaces the initial view for browsers. All clients receive the same HTML.
 const startupRecovery = '<p class="storefront-startup-recovery"><a href="' + pricingPath + '">价格表</a> · <a href="/help/">购买指南</a> · <a href="/about">关于我们</a> · <a href="/help/after-sales">售后与退款说明</a>。页面加载遇到问题时，可以<a href="">重新加载</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后可查看完整商店。</p></noscript>'
 const startupShell = (brand: string) => `<main class="storefront-startup" data-storefront-startup aria-labelledby="storefront-startup-title"><p class="storefront-startup-brand">${escape(brand)}</p><p id="storefront-startup-title" class="storefront-startup-title" role="status">正在加载页面…</p><div class="storefront-startup-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i><i></i></div></div>${startupRecovery}</main>`
+const harborAssets = '<link rel="preload" as="image" href="/harbor/watercolor-mobile.webp" media="(max-width: 760px)" fetchpriority="high"><link rel="preload" as="image" href="/harbor/watercolor.webp" media="(min-width: 761px)" fetchpriority="high"><link rel="stylesheet" href="/storefront-home-first-paint.css"><script src="/storefront-home-appearance.js"></script>'
+const withHarborAssets = (html: string) => html.replace(/<script type="module"(?=[^]*<\/head>)|<\/head>/, match => harborAssets + match)
 
 function homeStartupShell(branding: NonNullable<PublicCatalog['platformBranding']>, products: PublicProduct[], checkoutEnabled: boolean, blogHome?: string) {
   const subscription = products.find(product => product.path === '/product/chatgpt')
@@ -348,7 +351,7 @@ function homeStartupShell(branding: NonNullable<PublicCatalog['platformBranding'
     return `<li><a href="${escape(product.path)}">${escape(product.name)}</a>${status ? '（' + status + '）' : ''}</li>`
   }).join('')
   return `<div class="store-layout store-polished shop-home harbor-home" data-harbor="true" data-storefront-startup data-storefront-home>
-    ${publicHomeHeader(branding, hasSubscription, hasCodex, blogHome)}
+    ${publicHomeHeader(branding, { hasPlans: hasSubscription, hasCodex, blog: blogHome })}
     <main id="main-content" tabindex="-1" class="surface home-polished">
       <div id="home"><div class="tiles">
         ${renderHarborHomeFold({ ...harborHomeCopy(products, branding), offers: subscription?.offers ?? [], checkoutEnabled })}
@@ -757,8 +760,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
       '<link rel="preload" as="style" crossorigin href="$1" data-app-style>')
   }
   const startupStyle = critical ? '' : '<link rel="stylesheet" href="/storefront-startup.css">'
-  const homeAssets = product ? '' : '<link rel="preload" as="image" href="/harbor/watercolor-mobile.webp" media="(max-width: 760px)" fetchpriority="high"><link rel="preload" as="image" href="/harbor/watercolor.webp" media="(min-width: 761px)" fetchpriority="high"><link rel="stylesheet" href="/storefront-home-first-paint.css"><script src="/storefront-home-appearance.js"></script>'
-  html = html.replace(/<script type="module"(?=[^]*<\/head>)|<\/head>/, match => homeAssets + match)
+  html = (product ? html : withHarborAssets(html))
     .replace(/<html\b/, `<html data-public-seo="true" data-public-origin="${escape(origin)}"${blog ? ` data-public-blog="${escape(blog.home)}"` : ''}`)
     .replace(/<title>[^]*?<\/title>/, () => `<title>${escape(title)}</title>`)
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(description)}">`)
@@ -766,6 +768,67 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     .replace('</head>', () => `${imagePreload}<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}${startupStyle}${earlyProduct ? '' : bootstrap}</head>`)
     .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(branding, products, checkoutEnabled, blog?.home)}</div>${earlyProduct ? bootstrap : ''}`)
   return htmlResponse(request, html)
+}
+
+type ScopedPublicCatalog = PublicCatalog & {
+  partner?: { slug: string; name: string; logo?: string; pageTitle?: string; headline?: string; description?: string }
+  productOrder?: string[]
+}
+
+async function scopedHomeCatalog(env: SeoEnv, origin: string, slug: string): Promise<ScopedPublicCatalog | undefined> {
+  // No tenant catalog is cached or serialized to the browser. The shopper
+  // still makes the normal scoped catalog request when the app starts.
+  const limiter = env.SEO_CATALOG_LIMITER
+  if (!limiter) return
+  const source = new URL('/api/catalog', origin)
+  source.searchParams.set('partner', slug)
+  let cancelDeadline: (() => void) | undefined
+  const read = async () => {
+    if (!(await limiter.limit({ key: 'partner-first-paint:' + slug })).success) return
+    const response = await commerce(new Request(source), { ...env, INTEREST_DB: readOnlyDatabase(env.INTEREST_DB) })
+    if (!response.ok) return
+    const catalog = await response.json() as ScopedPublicCatalog
+    return catalog.partner?.slug === slug && Array.isArray(catalog.plans) ? catalog : undefined
+  }
+  try {
+    const deadline = new Promise<undefined>(resolve => {
+      const timer = setTimeout(() => resolve(undefined), 750)
+      cancelDeadline = () => clearTimeout(timer)
+    })
+    return await Promise.race([read(), deadline])
+  } catch { return undefined }
+  finally { cancelDeadline?.() }
+}
+
+function partnerHomeShell(html: string, catalog: ScopedPublicCatalog, scope: { base: string; query: string }) {
+  const brand = catalog.partner!
+  const products = publicProducts(catalog)
+  const chat = products.find(product => product.path === '/product/chatgpt')
+  const hasCodex = products.some(product => ['/product/codex-credits', '/product/codex-sms'].includes(product.path))
+  const checkoutEnabled = catalog.checkoutEnabled === true
+  const order = catalog.productOrder ?? []
+  const more = renderPartnerMoreProducts(products, order, { scope, checkoutEnabled })
+  const { hero, subscription } = renderHarborHomeSections({
+    ...harborHomeCopy(products, brand, brand.name), offers: chat?.offers ?? [], checkoutEnabled, scope,
+  })
+  const sections: Record<string, string> = {
+    chatgpt: subscription,
+    codex: renderHarborCodex(products, scope),
+    'more-products': more.visible ? `<section id="more-products" aria-labelledby="t-services" tabindex="-1">${more.content}</section>` : '',
+  }
+  const home = `<div class="store-layout store-polished shop-home harbor-home" data-harbor="true" data-storefront-startup data-storefront-home>
+    ${publicHomeHeader(brand, { hasPlans: Boolean(chat), hasCodex, hasMore: more.visible, scope })}
+    <main id="main-content" tabindex="-1" class="surface home-polished">
+      <div id="home"><div class="tiles" data-partner-catalog>
+        ${hero}${partnerHarborSections(products, order).map(id => sections[id]).join('')}
+        <nav class="harbor-scoped-links" aria-label="帮助与订单"><a href="${escape(harborShopHref(scope, '/help/'))}">帮助中心</a> · <a href="${escape(harborShopHref(scope, '/orders'))}">我的订单</a></nav>
+      </div></div>
+    </main>
+  </div>`
+  return withHarborAssets(html)
+    .replace(/<title>[^]*?<\/title>/, () => `<title>${escape(brand.pageTitle || brand.name)}</title>`)
+    .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(brand.description || 'AI 订阅、语言学习与工具服务，在这里按需选择。')}">`)
+    .replace('<div id="root"></div>', () => `<div id="root">${home}</div>`)
 }
 
 // Orders can restore public metadata when navigating back to the shop.
@@ -779,7 +842,11 @@ export async function noindexNavigationShell(request: Request, env: SeoEnv, resp
     : catalogFallback && (['/', '/index.html'].includes(url.pathname) || /^\/product\/[a-z0-9_-]+\/?$/i.test(url.pathname)) ? 'data-public-help'
     : null
   if (!marker) return response
-  const html = (await response.text()).replace(/<html\b/, `<html ${marker}="true" data-public-origin="${escape(url.origin)}"`)
+  let html = (await response.text()).replace(/<html\b/, `<html ${marker}="true" data-public-origin="${escape(url.origin)}"`)
+  if (scope?.path === '/' && html.includes('<div id="root"></div>')) {
+    const catalog = await scopedHomeCatalog(env, url.origin, scope.slug)
+    if (catalog?.partner) html = partnerHomeShell(html, catalog, { base: scope.base, query: url.search })
+  }
   const headers = new Headers(response.headers)
   for (const key of ['ETag', 'Content-Length', 'Last-Modified', 'Content-Encoding']) headers.delete(key)
   headers.set('Cache-Control', 'no-store')

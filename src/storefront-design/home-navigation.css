@@ -191,6 +191,8 @@ body:has(.store-layout[data-harbor]) .live-success-summary .t-success-check {
   [data-harbor] .shop-header .brand > :is(svg,.shop-brand-avatar),
   .harbor-home .shop-header .shop-orders svg,
   .harbor-home .shop-header .shop-actions .shop-support { display: none; }
+  [data-harbor] .shop-header .brand[data-show-logo]::before { content: none; }
+  [data-harbor] .shop-header .brand[data-show-logo] > .shop-brand-avatar { display: inline-flex; }
   .harbor-home .shop-header #shop-nav .harbor-support { display: inline-flex; }
   .harbor-home .shop-header .shop-actions { gap: 0; }
   .harbor-home .shop-header .shop-actions .shop-menu { min-height: 44px; padding: 0 7px; }

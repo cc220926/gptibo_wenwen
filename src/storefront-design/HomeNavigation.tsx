@@ -4,7 +4,7 @@ import './home-navigation.css'
 
 type Props = {
   goHome?: (section: string) => void
-  helpHref?: string; blogHref?: string; orders: number; dark: boolean; hasPlans: boolean; hasCodex: boolean
+  helpHref?: string; blogHref?: string; orders: number; dark: boolean; hasPlans: boolean; hasCodex: boolean; hasMore: boolean
   onSupport(): void; onHelp(): void; onSearch(): void; onOrders(): void; onTheme(): void; onEnglish(): void
 }
 
@@ -52,7 +52,7 @@ export function HomeNavigation(props: Props) {
       <button aria-current={!props.goHome ? 'page' : undefined} onClick={() => jump('home')}>全部商品</button>
       {props.hasPlans && <button className="desktop-only category-nav" onClick={() => jump('chatgpt')}>ChatGPT 订阅</button>}
       {props.hasCodex && <button className="category-nav" onClick={() => jump('codex')}>Codex</button>}
-      <button className="category-nav" onClick={() => jump('more-products')}>更多服务</button>
+      {props.hasMore && <button className="category-nav" onClick={() => jump('more-products')}>更多服务</button>}
       <button className="desktop-only nav-orders" onClick={props.onOrders}>我的订单{props.orders > 0 && <span>{props.orders}</span>}</button>
       {props.helpHref ? <a href={props.helpHref}>帮助中心</a> : <button onClick={props.onHelp}>帮助中心</button>}
       {props.blogHref && <a href={props.blogHref}>教程笔记</a>}

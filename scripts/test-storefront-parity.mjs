@@ -29,22 +29,34 @@ test('Built storefront discovers all initial styles before application modules',
   assert.ok(lastStyle >= 0 && lastStyle < firstModule)
 })
 
-for (const [width, height, colorScheme] of [[390, 844, 'dark'], [1440, 900, 'light']]) {
-  test(`Public home matches the harbor layout before and after app startup at ${width}px`, { timeout: 20000 }, async t => {
+for (const [width, height, colorScheme, shopPath, slug] of [
+  [390, 844, 'dark', '/', ''], [1440, 900, 'light', '/', ''],
+  [390, 844, 'dark', '/r/ABC123', 'ABC123'], [1440, 900, 'light', '/s/harbor-test', 'harbor-test'],
+]) {
+  test(`Home at ${shopPath} matches the harbor layout before and after app startup at ${width}px`, { timeout: 20000 }, async t => {
     const fixture = await customerFixture()
     t.after(() => fixture.db.close())
     fixture.db.exec("UPDATE platform_branding SET name='文文的AI充电站', headline='给你的 AI 充个电', description='ChatGPT 订阅与 Codex 点数服务' WHERE id=1")
     fixture.db.exec("UPDATE catalog_plans SET enabled=1 WHERE product_id='chatgpt'")
+    if (slug) {
+      const { id, cookie } = await fixture.agent('水彩子站')
+      fixture.db.prepare('UPDATE partners SET slug=? WHERE id=?').run(slug, id)
+      fixture.db.prepare("INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES (?,'pro-5x',30000,56789)").run(id)
+      const branding = await fixture.request('/api/partner/branding', {
+        name: '水彩子站', pageTitle: '专属报价', description: '第一行选购说明\n第二行店铺介绍', logo: '', version: 0,
+      }, cookie)
+      assert.equal(branding.status, 200)
+    }
     const env = {
       ...fixture.env, STOREFRONT_SEO_ORIGIN: origin, SEO_CATALOG_LIMITER: { limit: async () => ({ success: true }) },
       ASSETS: { fetch: async () => new Response(html, { headers: { 'Content-Type': 'text/html' } }) },
     }
     const get = pathname => worker.fetch(new Request(origin + pathname), env)
-    assert.equal((await get('/')).status, 200)
-    const response = await get('/')
+    assert.equal((await get(shopPath)).status, 200)
+    const response = await get(shopPath)
     const firstPaint = await response.text()
     assert.doesNotMatch(firstPaint, /id="storefront-public-catalog"/, 'exercise the warm HTML cache without embedded data')
-    const catalog = await (await get('/api/catalog')).json()
+    const catalog = await (await get('/api/catalog' + (slug ? '?partner=' + slug : ''))).json()
     const entry = firstPaint.match(/<script type="module"[^>]*src="([^"]+)"/)?.[1]
     assert.ok(entry)
     const context = await browser.newContext({
@@ -68,25 +80,29 @@ for (const [width, height, colorScheme] of [[390, 844, 'dark'], [1440, 900, 'lig
       })
       const page = await context.newPage()
       page.setDefaultTimeout(8000)
-      await page.goto(origin, { waitUntil: 'commit' })
+      await page.goto(origin + shopPath, { waitUntil: 'commit' })
       const first = page.locator('[data-storefront-home]')
       const live = page.locator('#storefront-design')
-      const plus = 'a[href="/product/chatgpt#plan-plus"]'
-      const selectors = ['.harbor-hero', '#harbor-title', '.coast-trust', plus]
+      const plan = slug ? `a[href="${shopPath}/product/chatgpt#plan-pro-5x"]` : 'a[href="/product/chatgpt#plan-plus"]'
+      const selectors = ['.harbor-hero', '#harbor-title', '.coast-trust', plan]
       const geometry = scope => Promise.all(selectors.map(selector => scope.locator(selector).boundingBox()))
       const backdrop = scope => scope.locator('.harbor-scene').evaluate(node => getComputedStyle(node).backgroundImage)
-      await first.locator(plus).waitFor()
+      await first.locator(plan).waitFor()
       assert.equal(await page.locator('html').getAttribute('data-storefront-theme'), colorScheme)
       assert.equal(await page.getByText('正在加载商店…').count(), 0)
-      assert.equal(await first.locator('a[href="/pricing"]').count(), 1)
+      if (slug) {
+        assert.equal(await first.locator('#harbor-title').innerText(), '水彩子站')
+        assert.equal(await first.locator('a[href="/pricing"], a[href="/orders"], a[href="/help/"]').count(), 0)
+        assert.match(response.headers.get('X-Robots-Tag'), /noindex, nofollow/)
+      } else assert.equal(await first.locator('a[href="/pricing"]').count(), 1)
       const initial = await geometry(first)
       const initialArt = await backdrop(first)
       assert.match(initialArt, width < 761 ? /watercolor-mobile\.webp/ : /watercolor\.webp/)
-      const initialPrice = await first.locator(plus + ' em').innerText()
+      const initialPrice = await first.locator(plan + ' em').innerText()
       script.resolve()
-      await live.locator(plus).waitFor()
+      await live.locator(plan).waitFor()
       assert.equal(await first.count(), 0)
-      assert.equal(await live.locator(plus + ' em').innerText(), initialPrice)
+      assert.equal(await live.locator(plan + ' em').innerText(), initialPrice)
       assert.equal(await backdrop(live), initialArt)
       const ready = await geometry(live)
       for (const [index, selector] of selectors.entries()) {
@@ -200,7 +216,7 @@ for (const scenario of [
   },
   {
     route: '/product/codex-credits', plans: credits, selected: '.plan-option.is-selected #plan-codex-credits-250',
-    price: '.summary-total .total-price', amount: '¥98.50', buy: '.summary-cta',
+    price: '.summary-total .total-price', amount: '¥98.5', buy: '.summary-cta',
   },
 ]) {
   check('Pausing a selected offer keeps its price and disables checkout ' + scenario.route, scenario,
@@ -919,31 +935,20 @@ check('English partner deck follows added and removed offers', { locale: 'en', p
     }
   })
 
-async function assertFront(card) {
-  assert.deepEqual(await card.evaluate(node => [
-    getComputedStyle(node.querySelector('.tier')).opacity, getComputedStyle(node).pointerEvents,
-  ]), ['1', 'auto'])
-}
 async function assertProDetail(page) {
   await page.locator('#detail input[value="pro-5x"]:checked').waitFor()
   assert.equal(new URL(page.url()).hash, '#plan-pro-5x')
 }
 
-check('Keyboard preview survives pointer leave and mouse press on the preview', {}, async page => {
-  await page.locator('#chatgpt .hero-copy').hover()
-  await page.locator('.lineup a[href$="#plan-plus"]').focus()
+check('Partner keyboard selection opens the scoped harbor subscription detail', {}, async page => {
+  await page.locator('#home-plans a[href$="#plan-plus"]').focus()
   await page.keyboard.press('Tab')
-  const pro = page.locator('.lineup a[href$="#plan-pro-5x"]')
-  const card = page.locator('.plan-stage .card[data-plan="pro-5x"]')
-  await assertFront(card)
+  const pro = page.locator('#home-plans a[href$="#plan-pro-5x"]')
   await page.mouse.move(2, 2)
   assert.ok(await pro.evaluate(node => node.matches(':focus-visible')))
-  await assertFront(card)
-  await card.hover()
-  await page.mouse.down()
-  await assertFront(card)
-  await page.mouse.up()
+  await page.keyboard.press('Enter')
   await assertProDetail(page)
+  assert.equal(new URL(page.url()).pathname, '/s/demo/product/chatgpt')
 })
 
 check('The first available card stays visible and clickable without CSS :has()', { plans: [tiers[1]] }, async page => {
@@ -953,8 +958,7 @@ check('The first available card stays visible and clickable without CSS :has()',
       style.textContent = style.textContent.replaceAll(':has(', ':unsupported-has(')
     }
   })
-  const card = page.locator('.plan-stage .card[data-plan="pro-5x"]')
-  await assertFront(card)
+  const card = page.locator('#home-plans a[data-tier=pro-5x]')
   await card.click()
   await assertProDetail(page)
 })
@@ -1166,7 +1170,7 @@ check('Workers partner edits branding on mobile and sees it on the original shop
     assert.equal(await page.locator('.site-header .shop-brand-name').innerText(), '远山商店')
     assert.equal(await page.title(), '远山 · 服务目录')
     assert.equal(await page.locator('meta[name=description]').getAttribute('content'), description)
-    assert.equal(await page.locator('.store-head [data-description]:visible').innerText(), description)
+    assert.equal(await page.locator('.harbor-hero [data-description]:visible').innerText(), description)
     await page.setViewportSize({ width: 1280, height: 900 })
     await openSettings()
     assert.equal(await page.locator('#shop-description').inputValue(), description)
@@ -1188,7 +1192,8 @@ check('Partner header retains support and order access without the secondary lin
     await page.locator('#home-plans').waitFor()
     assert.equal(await page.locator('#home .store-head').isVisible(), false)
     await assertNoExtraSections(page)
-    await page.locator('.site-header .support-button').click()
+    await page.locator('.site-header .shop-menu').click()
+    await page.locator('#shop-nav .harbor-support').click()
     const dialog = page.locator('.support-contacts-dialog')
     assert.equal(await dialog.locator('dd').innerText(), 'partner@example.test')
     await page.keyboard.press('Escape')
@@ -1203,37 +1208,36 @@ check('Partner price refresh keeps focus and relisting ChatGPT does not restore 
     const plus = page.locator('#home-plans a[href$="#plan-plus"]')
     await plus.waitFor()
     await assertNoExtraSections(page)
-    assert.ok(await page.locator('.site-header .support-button').isVisible())
+    assert.ok(await page.locator('.site-header .shop-support').isVisible())
     assert.equal(await page.locator('#home h1').textContent(), 'Demo')
     await plus.focus()
     assert.ok(await plus.evaluate(node => node.matches(':focus')))
     catalog.plans[0].price_cents = 14100
     await refresh()
-    await page.locator('#home-plans').getByText('¥141/月', { exact: true }).waitFor()
+    await page.locator('#home-plans a[data-tier=plus] em').filter({ hasText: '¥141' }).waitFor()
     assert.ok(await plus.evaluate(node => node.matches(':focus')))
     catalog.plans = credits
     await refresh()
     await page.locator('#chatgpt').waitFor({ state: 'hidden' })
-    assert.ok(await page.locator('.store-head [data-store-contact]').isVisible())
+    assert.ok(await page.locator('.harbor-hero').isVisible())
     assert.ok(await page.locator('#codex').isVisible())
     catalog.plans = [tiers[1], ...credits]
     await refresh()
     await page.locator('#home-plans').waitFor()
     await assertNoExtraSections(page)
     assert.equal(await page.locator('#home-plans a:visible').count(), 1)
-    await assertFront(page.locator('.plan-stage .card[data-plan="pro-5x"]'))
+    await page.locator('#home-plans a[data-tier=pro-5x]:visible').waitFor()
   })
 
-check('A paused single-plan partner shows the status on the pass and keeps the actual price in the list',
+check('A paused single-plan partner keeps the actual price and sale status on its harbor card',
   { plans: [tiers[3]] }, async (page, catalog, refresh) => {
     await page.setViewportSize({ width: 320, height: 740 })
-    await page.locator('.plan-stage.single-plan').waitFor()
+    const card = page.locator('#home-plans a:visible')
+    await card.waitFor()
     catalog.checkoutEnabled = false
     await refresh()
-    const card = page.locator('.plan-stage .card:visible')
     await card.getByText('暂未开放', { exact: true }).waitFor()
-    assert.equal(await page.locator('#home-plans a:visible em').textContent(), '¥3,200/月\n暂未开放')
-    assert.equal(await page.locator('.hero .fine').innerText(), '暂未开放')
+    assert.equal(await card.locator('em').textContent(), '¥3,200/月')
     await card.click()
     await page.locator('#opts input[value="pro-25x"]:checked').waitFor()
     assert.ok(await page.locator('.lnav [data-buy]').isDisabled())
@@ -1339,7 +1343,9 @@ async function checkSms(scope, locale) {
 }
 
 async function openSearch(page) {
-  await page.locator('.header-search').click()
+  const button = page.locator('.header-search')
+  if (!(await button.isVisible())) await page.locator('.site-header .shop-menu').click()
+  await button.click()
   const search = page.locator('.design-catalog-dialog')
   await search.locator('.store-search input').waitFor()
   return search
@@ -1351,8 +1357,8 @@ for (const [shop, locale, width] of [[mainShop, 'zh-CN', 1200], [mainShop, 'en',
       await page.setViewportSize({ width, height: 844 })
       const chinese = locale === 'zh-CN'
       const home = page.locator(chinese ? '#home' : 'main .store-home')
-      const accountCard = chinese ? '.tile-wide' : '.store-product:has(' + contactAction + ')'
-      const smsCard = (chinese ? '.codex-item' : '.store-product') + ':has(' + externalAction + ')'
+      const accountCard = (chinese ? '.harbor-partner-card' : '.store-product') + ':has(' + contactAction + ')'
+      const smsCard = chinese ? '.harbor-tools:has(' + externalAction + ')' : '.store-product:has(' + externalAction + ')'
       if (chinese && !shop.partner) {
         // The primary catalog links to detail pages. The other layouts use inline controls.
         await home.locator('.account-link').click()

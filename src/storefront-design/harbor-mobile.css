@@ -57,19 +57,19 @@
   .harbor-heading,.harbor-heading h2 { font-size:21px; gap:8px; }
   .harbor-heading button { font-size:12.5px; }
   .harbor-plans { gap:10px 9px; grid-template-columns:repeat(auto-fit,minmax(29%,1fr)); }
-  .harbor-plans a:first-child { display:flex; justify-content:center; gap:5px; min-height:140px; padding:16px 17px; align-items:flex-start; }
-  .harbor-plans a:first-child b { font-size:24px; }
+  .harbor-plans a[data-tier=plus] { display:flex; justify-content:center; gap:5px; min-height:140px; padding:16px 17px; align-items:flex-start; }
+  .harbor-plans a[data-tier=plus] b { font-size:24px; }
   .harbor-plans b i { font-size:11px; padding:2px 7px; }
-  .harbor-plans a:first-child em { font-size:37px; margin-top:11px; }
+  .harbor-plans a[data-tier=plus] em { font-size:37px; margin-top:11px; }
   .harbor-plans small { font-size:11px; margin-left:2px; }
-  .harbor-plans a:first-child .vessel { left:auto; right:16px; top:-18px; width:112px; translate:none; }
+  .harbor-plans a[data-tier=plus] .vessel { left:auto; right:16px; top:-18px; width:112px; translate:none; }
   .plan-cta { position:absolute; bottom:17px; right:17px; padding:9px 15px; font-size:13px; border-radius:9px; }
-  .harbor-plans a:not(:first-child) { padding:13px 1px 14px; gap:0; align-items:center; text-align:center; }
+  .harbor-plans a:not([data-tier=plus]) { padding:13px 1px 14px; gap:0; align-items:center; text-align:center; }
   .harbor-plans b { font-size:clamp(17px,5vw,23px); }
-  .harbor-plans a:not(:first-child) .plan-use { font-size:clamp(10px,2.88vw,14px); margin:4px 0 0; letter-spacing:-.02em; }
-  .harbor-plans a:not(:first-child) .vessel { position:relative; inset:auto; width:min(85%,85px); margin:-7px auto -3px; }
-  .harbor-plans a:not(:first-child) em { margin:0; font-size:clamp(19px,5.6vw,28px); white-space:nowrap; }
-  .harbor-plans a:not(:first-child) small { font-size:10px; }
+  .harbor-plans a:not([data-tier=plus]) .plan-use { font-size:clamp(10px,2.88vw,14px); margin:4px 0 0; letter-spacing:-.02em; }
+  .harbor-plans a:not([data-tier=plus]) .vessel { position:relative; inset:auto; width:min(85%,85px); margin:-7px auto -3px; }
+  .harbor-plans a:not([data-tier=plus]) em { margin:0; font-size:clamp(19px,5.6vw,28px); white-space:nowrap; }
+  .harbor-plans a:not([data-tier=plus]) small { font-size:10px; }
   .harbor-flow ol { font-size:clamp(10.5px,2.95vw,14px); margin-top:17px; justify-content:space-between; }
   .harbor-flow li+li::before { margin:0 1.5vw 0 0; width:4vw; }
   .harbor-flow span { font-size:1.12em; margin-right:3px; }
@@ -100,9 +100,9 @@
   .surface.home-polished { --shop-width:calc(100% - 24px); }
   .harbor-heading,.harbor-heading h2 { font-size:19px; }
   .harbor-plans { gap:8px 5px; }
-  .harbor-plans a:first-child { padding:14px 12px; min-height:131px; }
-  .harbor-plans a:first-child b { font-size:21px; }
-  .harbor-plans a:first-child .vessel { right:9px; width:102px; }
+  .harbor-plans a[data-tier=plus] { padding:14px 12px; min-height:131px; }
+  .harbor-plans a[data-tier=plus] b { font-size:21px; }
+  .harbor-plans a[data-tier=plus] .vessel { right:9px; width:102px; }
   .plan-cta { right:12px; font-size:12px; padding-inline:10px; }
   .harbor-tools a { padding-left:9px; }
   .codex-item::after { width:39%; top:63%; }

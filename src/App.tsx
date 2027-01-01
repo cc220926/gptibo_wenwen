@@ -203,11 +203,14 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     return () => { controller.abort(); stop(); setSalesCount(undefined) }
   }, [showChatgptSales])
   const browsingProducts = page === 'store' || page.startsWith('product/')
-  const harborShop = platformBrand && locale === 'zh-CN'
+  const harborShop = store.catalogReady && locale === 'zh-CN'
   const greenShop = harborShop && browsingProducts
-  const infoId = greenShop && page === 'store' ? infoFromHash(planFragment) : undefined
+  const infoId = platformBrand && greenShop && page === 'store' ? infoFromHash(planFragment) : undefined
   const design = store.catalogReady && locale === 'zh-CN' && !infoId && (page === 'store' || (page === 'product/chatgpt' && showPurchase))
-  const mainShopHome = greenShop && page === 'store' && !infoId
+  const harborHome = greenShop && page === 'store' && !infoId
+  const mainShopHome = platformBrand && harborHome
+  const hasMoreServices = platformBrand || UPCOMING_PRODUCTS.some(p => !store.hiddenProductIds.includes(p.id)) ||
+    publicProducts({ plans: store.catalog, hiddenProductIds: store.hiddenProductIds }).some(p => !['chatgpt', 'codex-credits', 'codex-sms'].includes(p.id))
   const [rejectedQuote, setRejectedQuote] = useState<PlanSelection>()
   const [purchaseDraft, setPurchaseDraft] = useState<{ plan: PlanId; price: number; purchaseNote?: string; supportsWarranty?: boolean; productId?: string; productName?: string; planName?: string; deliveryType?: 'stock' | 'manual' | 'muse' }>(() => ({ plan: plan.id, price: plan.price }))
   const customId = page.startsWith('product/custom-') ? page.slice('product/'.length) : null
@@ -437,12 +440,13 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     }
   }
   const serviceInfo = infoId ?? (salesMode === 'contact' ? 'gpt-plus' : salesMode === 'external' ? 'codex-sms' : undefined)
-  return <div data-harbor={harborShop || undefined} className={'store-layout store-polished' + (greenShop ? ' shop-home' : '') + (greenShop && !mainShopHome ? ' shop-detail' : '') + (mainShopHome ? ' harbor-home' : '')}>
+  return <div data-harbor={harborShop || undefined} className={'store-layout store-polished' + (greenShop ? ' shop-home' : '') + (greenShop && !harborHome ? ' shop-detail' : '') + (harborHome ? ' harbor-home' : '')}>
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>{t('跳转至内容')}</a>
     <header ref={headerRef} className={harborShop ? 'site-header shop-header' : 'site-header'}><div className="header-inner">
-      <button className="brand" onClick={() => navigate('store')} aria-label={brandName + (locale === 'en' ? ' home' : ' 首页')}><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></button>
+      <button className="brand" data-show-logo={partnerShop && Boolean(brandLogo) || undefined} onClick={() => navigate('store')} aria-label={brandName + (locale === 'en' ? ' home' : ' 首页')}><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></button>
       {harborShop ? <HomeNavigation
-        goHome={mainShopHome ? undefined : id => navigate('store', '#' + id)}
+        goHome={harborHome ? undefined : id => navigate('store', '#' + id)}
+        hasMore={hasMoreServices}
         hasCodex={store.catalog.some(item => !item.delisted && (item.product_id === 'codex-credits' || item.product_id === 'codex-sms') && !store.hiddenProductIds.includes(item.product_id))}
         helpHref={helpHref} blogHref={blogHref} orders={orders.length} dark={dark}
         hasPlans={!store.hiddenProductIds.includes('chatgpt') && store.catalog.some(p => p.product_id === 'chatgpt' && !p.delisted)}
@@ -459,7 +463,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     </div></header>
     {design ? <div id="main-content" tabIndex={-1}>
       {store.error && <div className="storage-warning" role="alert">{store.error} <Button onClick={() => void store.refresh()}>重试</Button></div>}
-      <StorefrontDesign detail={isDetail} partner={partnerShop} productOrder={store.productOrder} helpHref={helpHref} checkoutEnabled={store.checkoutEnabled} offers={store.catalog} hidden={store.hiddenProductIds} selected={isDetail ? plan.id : 'plus'} canBuy={store.ready && !store.busy && store.checkoutEnabled && plan.enabled && !productHidden} name={brandName} branding={branding} contacts={store.supportContacts} completed={platformBrand && !store.testingEnabled ? store.completedOrdersByProduct.chatgpt : undefined} blog={blogHref} homeActivity={homeActivity} salesCount={showChatgptSales ? salesCount : undefined} navigate={navigate} select={selectPlan} buy={beginPurchase} action={designAction} />
+      <StorefrontDesign detail={isDetail} partner={partnerShop} productOrder={store.productOrder} helpHref={helpHref} checkoutEnabled={store.checkoutEnabled} offers={store.catalog} hidden={store.hiddenProductIds} selected={isDetail ? plan.id : 'plus'} canBuy={store.ready && !store.busy && store.checkoutEnabled && plan.enabled && !productHidden} name={brandName} branding={branding} completed={platformBrand && !store.testingEnabled ? store.completedOrdersByProduct.chatgpt : undefined} blog={blogHref} homeActivity={homeActivity} salesCount={showChatgptSales ? salesCount : undefined} navigate={navigate} select={selectPlan} buy={beginPurchase} action={designAction} />
     </div> : <>
     <main id="main-content" tabIndex={-1}>
       {store.error && <div className="storage-warning" role="alert">{t(store.error)} <Button variant="ghost" onClick={() => void store.refresh()}>{t('重试')}</Button></div>}
@@ -504,14 +508,14 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       </> : page === 'orders' ? <OrdersWorkspace
         orders={orders} filtered={filtered} ready={store.ready} testingEnabled={store.testingEnabled} recoveryEmail={store.recoveryEmail}
         query={query} filter={filter} onQuery={setQuery} onFilter={setFilter}
-        onInvoice={harborShop ? openInvoice : undefined} onSupport={harborShop ? openSupport : undefined}
+        onInvoice={platformBrand && harborShop ? openInvoice : undefined} onSupport={harborShop ? openSupport : undefined}
         onRecover={() => setRecoveryOpen(true)} onBrowse={() => navigate('store')}
         onOpen={id => { setConversionAttempt(undefined); setEmailOpen(false); setActiveId(id); setCheckoutOpen(true) }}
       /> : <section className="empty-orders page-width"><h1>未找到这个商品</h1><p>返回商品列表，查看当前可用的服务。</p><Button onClick={() => navigate('store')}>查看全部商品</Button></section>}
     </main>
     {showPurchase && <div className={summaryInView ? 'mobile-purchase-bar is-covered' : 'mobile-purchase-bar'} inert={summaryInView || undefined}><div><strong>¥{Math.floor(plan.price)}<small>.{plan.price.toFixed(2).split('.')[1]}</small></strong><span>{product.name} {plan.name} · {plan.renewalOnly ? '仅续费' : isCredits ? '一次性点数' : isEmailProduct ? '一次购买' : isXGift ? '一次购买' : '按月订阅'}</span>{product.id === 'chatgpt' && barMetric?.enabled && barPresence}</div><Button disabled={store.busy || !store.ready || !plan.enabled || !store.checkoutEnabled} onClick={beginPurchase}>{!store.ready ? '读取中' : !plan.enabled ? '暂停售卖' : !store.checkoutEnabled ? '暂未开放' : plan.renewalOnly ? '立即续费' : '立即购买'} <ArrowRight size={15} /></Button>{product.id === 'chatgpt' && !barMetric?.enabled && barPresence}</div>}
     </>}
-    {!(design && !partnerShop) && <footer className="site-footer page-width"><div className="footer-top"><div className="brand footer-brand"><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {brandName} · {t('独立服务商')}</span><div>{helpHref && <a href={helpHref}>{t('购买指南')}</a>}{platformBrand && helpHref && <a href="/pricing">{t('价格表')}</a>}{blogHref && <a href={blogHref}>{t('教程笔记')}</a>}<button onClick={() => setNoticeOpen(true)}>{t('服务须知')}</button><button onClick={openSupport}>{t('联系支持')}</button><button className="footer-language" lang={locale === 'en' ? 'zh-CN' : 'en'} aria-label={locale === 'en' ? '切换为简体中文' : 'Switch to English'} onClick={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}>{locale === 'en' ? '简体中文' : 'English'}</button></div></div></footer>}
+    {!design && <footer className="site-footer page-width"><div className="footer-top"><div className="brand footer-brand"><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {brandName} · {t('独立服务商')}</span><div>{helpHref && <a href={helpHref}>{t('购买指南')}</a>}{platformBrand && helpHref && <a href="/pricing">{t('价格表')}</a>}{blogHref && <a href={blogHref}>{t('教程笔记')}</a>}<button onClick={() => setNoticeOpen(true)}>{t('服务须知')}</button><button onClick={openSupport}>{t('联系支持')}</button><button className="footer-language" lang={locale === 'en' ? 'zh-CN' : 'en'} aria-label={locale === 'en' ? '切换为简体中文' : 'Switch to English'} onClick={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}>{locale === 'en' ? '简体中文' : 'English'}</button></div></div></footer>}
     <Dialog open={catalogOpen} onOpenChange={setCatalogOpen}><DialogContent className="design-catalog-dialog storefront-catalog-sheet" initialFocus={() => document.querySelector<HTMLInputElement>('.design-catalog-dialog .store-search input')}>
         <DialogHeader><DialogTitle>{t('搜索商品')}</DialogTitle><DialogDescription>{t('输入商品名称或按品类筛选。')}</DialogDescription></DialogHeader>
         <ProductCatalog showAppleId={platformBrand} polishedLayout searchView onlyCatalogOffers={partnerShop} checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={() => { setCatalogOpen(false); setHelpOpen(true) }} onOrders={() => { setCatalogOpen(false); navigate('orders') }} onNavigate={next => { setCatalogOpen(false); navigate(next) }} onAccountContact={() => { setCatalogOpen(false); openAccountSupport() }} onGeminiContact={platformBrand ? () => { setCatalogOpen(false); openGeminiSupport() } : undefined} onClaudeContact={platformBrand ? () => { setCatalogOpen(false); openClaudeSupport() } : undefined} />
