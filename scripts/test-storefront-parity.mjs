@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { appleIdPurchaseUrl } from '../src/lib/apple-id.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
+import { customerFixture } from '../tests/customer-fixture.ts'
+import worker from '../worker/storefront-entry.ts'
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const html = await readFile(path.join(dist, 'index.html'), 'utf8')
@@ -26,6 +28,78 @@ test('Built storefront discovers all initial styles before application modules',
   const lastStyle = html.lastIndexOf('<link rel="stylesheet"')
   assert.ok(lastStyle >= 0 && lastStyle < firstModule)
 })
+
+for (const [width, height, colorScheme] of [[390, 844, 'dark'], [1440, 900, 'light']]) {
+  test(`Public home matches the harbor layout before and after app startup at ${width}px`, { timeout: 20000 }, async t => {
+    const fixture = await customerFixture()
+    t.after(() => fixture.db.close())
+    fixture.db.exec("UPDATE platform_branding SET name='文文的AI充电站', headline='给你的 AI 充个电', description='ChatGPT 订阅与 Codex 点数服务' WHERE id=1")
+    fixture.db.exec("UPDATE catalog_plans SET enabled=1 WHERE product_id='chatgpt'")
+    const env = {
+      ...fixture.env, STOREFRONT_SEO_ORIGIN: origin, SEO_CATALOG_LIMITER: { limit: async () => ({ success: true }) },
+      ASSETS: { fetch: async () => new Response(html, { headers: { 'Content-Type': 'text/html' } }) },
+    }
+    const get = pathname => worker.fetch(new Request(origin + pathname), env)
+    assert.equal((await get('/')).status, 200)
+    const response = await get('/')
+    const firstPaint = await response.text()
+    assert.doesNotMatch(firstPaint, /id="storefront-public-catalog"/, 'exercise the warm HTML cache without embedded data')
+    const catalog = await (await get('/api/catalog')).json()
+    const entry = firstPaint.match(/<script type="module"[^>]*src="([^"]+)"/)?.[1]
+    assert.ok(entry)
+    const context = await browser.newContext({
+      locale: 'zh-CN', viewport: { width, height }, colorScheme, reducedMotion: 'reduce', serviceWorkers: 'block',
+    })
+    t.after(() => context.close())
+    const script = Promise.withResolvers()
+    try {
+      await context.route('**/*', async route => {
+        const request = route.request()
+        const url = new URL(request.url())
+        if (url.origin !== origin) return route.abort()
+        if (request.isNavigationRequest()) return route.fulfill({ body: firstPaint, headers: Object.fromEntries(response.headers) })
+        if (url.pathname.startsWith('/api/')) return route.fulfill({
+          json: url.pathname === '/api/catalog' ? catalog : { orders: [], recoveryEmail: null, total: null },
+        })
+        if (url.pathname === entry) await script.promise
+        const file = path.resolve(dist, '.' + url.pathname)
+        if (!file.startsWith(dist)) return route.abort()
+        return route.fulfill({ path: file }).catch(() => route.abort())
+      })
+      const page = await context.newPage()
+      page.setDefaultTimeout(8000)
+      await page.goto(origin, { waitUntil: 'commit' })
+      const first = page.locator('[data-storefront-home]')
+      const live = page.locator('#storefront-design')
+      const plus = 'a[href="/product/chatgpt#plan-plus"]'
+      const selectors = ['.harbor-hero', '#harbor-title', '.coast-trust', plus]
+      const geometry = scope => Promise.all(selectors.map(selector => scope.locator(selector).boundingBox()))
+      const backdrop = scope => scope.locator('.harbor-scene').evaluate(node => getComputedStyle(node).backgroundImage)
+      await first.locator(plus).waitFor()
+      assert.equal(await page.locator('html').getAttribute('data-storefront-theme'), colorScheme)
+      assert.equal(await page.getByText('正在加载商店…').count(), 0)
+      assert.equal(await first.locator('a[href="/pricing"]').count(), 1)
+      const initial = await geometry(first)
+      const initialArt = await backdrop(first)
+      assert.match(initialArt, width < 761 ? /watercolor-mobile\.webp/ : /watercolor\.webp/)
+      const initialPrice = await first.locator(plus + ' em').innerText()
+      script.resolve()
+      await live.locator(plus).waitFor()
+      assert.equal(await first.count(), 0)
+      assert.equal(await live.locator(plus + ' em').innerText(), initialPrice)
+      assert.equal(await backdrop(live), initialArt)
+      const ready = await geometry(live)
+      for (const [index, selector] of selectors.entries()) {
+        assert.ok(initial[index] && ready[index], selector)
+        for (const axis of ['x', 'y', 'width', 'height']) {
+          assert.ok(Math.abs(ready[index][axis] - initial[index][axis]) <= 2, `${selector} ${axis}: ${initial[index][axis]} → ${ready[index][axis]}`)
+        }
+      }
+    } finally {
+      script.resolve()
+    }
+  })
+}
 
 function offer(id, name, price_cents) {
   const product_id = id.startsWith('codex-') ? 'codex-credits' : 'chatgpt'

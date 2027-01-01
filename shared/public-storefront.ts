@@ -10,7 +10,7 @@ export type PublicOffer = {
 export type PublicCatalog = {
   plans: PublicOffer[]; hiddenProductIds?: readonly string[]
   checkoutEnabled?: boolean
-  platformBranding?: { name: string; pageTitle: string; headline: string; description: string } | null
+  platformBranding?: { name: string; logo?: string; pageTitle: string; headline: string; description: string } | null
 }
 export type PublicProduct = { id: string; path: string; name: string; description: string; offers: PublicOffer[] }
 const descriptions: Record<string, string> = {

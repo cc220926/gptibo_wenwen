@@ -3,12 +3,35 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
+import { parse, list } from 'postcss'
+
+const shadowHomeStyles = [
+  'surface', 'simple-catalog', 'harbor-motion', 'harbor-mobile',
+]
+
+function homeFirstPaintCss() {
+  const scope = ':where([data-storefront-home])'
+  const source = shadowHomeStyles.map(name =>
+    readFileSync(new URL('./src/storefront-design/' + name + '.css', import.meta.url), 'utf8'),
+  ).join('\n')
+  const css = parse(source)
+  css.walkRules(rule => {
+    if (rule.parent?.type === 'atrule' && rule.parent.name === 'keyframes') return
+    if (rule.selector === ':host') { rule.remove(); return }
+    rule.selector = list.comma(rule.selector).map(selector => scope + ' ' + selector).join(',')
+  })
+  const fallback = readFileSync(new URL('./src/storefront-design/harbor-first-paint.css', import.meta.url), 'utf8')
+  return css.toString() + '\n' + fallback
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), {
     name: 'storefront-critical-styles',
     apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'storefront-home-first-paint.css', source: homeFirstPaintCss() })
+    },
     transformIndexHtml: {
       order: 'post',
       handler(html) {

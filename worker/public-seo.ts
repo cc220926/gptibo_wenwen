@@ -12,6 +12,8 @@ import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidan
 import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 import { searchPage } from './search-pages.ts'
+import { harborHomeCopy, renderHarborCodex, renderHarborHomeFold } from '../shared/harbor-home-fold.ts'
+import { publicHomeHeader } from './public-home-header.ts'
 
 export type SeoEnv = Env & {
   STOREFRONT_BLOG_GUIDES?: string
@@ -329,9 +331,11 @@ function shopScope(pathname: string) {
 const startupRecovery = '<p class="storefront-startup-recovery"><a href="' + pricingPath + '">价格表</a> · <a href="/help/">购买指南</a> · <a href="/about">关于我们</a> · <a href="/help/after-sales">售后与退款说明</a>。页面加载遇到问题时，可以<a href="">重新加载</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后可查看完整商店。</p></noscript>'
 const startupShell = (brand: string) => `<main class="storefront-startup" data-storefront-startup aria-labelledby="storefront-startup-title"><p class="storefront-startup-brand">${escape(brand)}</p><p id="storefront-startup-title" class="storefront-startup-title" role="status">正在加载页面…</p><div class="storefront-startup-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i><i></i></div></div>${startupRecovery}</main>`
 
-function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnabled: boolean) {
-  const hasSubscription = products.some(product => product.path === '/product/chatgpt')
+function homeStartupShell(branding: NonNullable<PublicCatalog['platformBranding']>, products: PublicProduct[], checkoutEnabled: boolean, blogHome?: string) {
+  const subscription = products.find(product => product.path === '/product/chatgpt')
+  const hasSubscription = Boolean(subscription)
   const hasCredits = products.some(product => product.path === '/product/codex-credits')
+  const hasCodex = hasCredits || products.some(product => product.path === '/product/codex-sms')
   const subjects = [hasSubscription && 'ChatGPT 订阅', hasCredits && 'Codex 点数'].filter(Boolean).join('与 ')
   const summary = [
     hasSubscription && 'ChatGPT 订阅按所选套餐开通到你自己的账号。',
@@ -343,21 +347,29 @@ function homeStartupShell(brand: string, products: PublicProduct[], checkoutEnab
     const status = purchaseNote(product) ?? (available ? '' : '暂不可购买')
     return `<li><a href="${escape(product.path)}">${escape(product.name)}</a>${status ? '（' + status + '）' : ''}</li>`
   }).join('')
-  return `<main class="storefront-startup storefront-product-startup" data-storefront-startup aria-labelledby="storefront-startup-title">
-    <p class="storefront-startup-brand">${escape(brand)} · 独立第三方服务商</p>
-    <h1 class="storefront-startup-title" id="storefront-startup-title">${subjects ? subjects + '服务' : '数字商品与服务'}</h1>
-    <p class="storefront-startup-summary">${summary}</p>
-    ${links ? `<nav aria-label="商品目录"><ul class="storefront-startup-offers">${links}</ul></nav>` : '<p>目前没有已上架的商品。</p>'}
-    <p class="storefront-startup-status" role="status">正在加载商店…</p>
-    ${startupRecovery}
-    ${homeStartupFacts(hasSubscription, hasSubscription || hasCredits)}
-  </main>`
+  return `<div class="store-layout store-polished shop-home harbor-home" data-harbor="true" data-storefront-startup data-storefront-home>
+    ${publicHomeHeader(branding, hasSubscription, hasCodex, blogHome)}
+    <main id="main-content" tabindex="-1" class="surface home-polished">
+      <div id="home"><div class="tiles">
+        ${renderHarborHomeFold({ ...harborHomeCopy(products, branding), offers: subscription?.offers ?? [], checkoutEnabled })}
+        ${renderHarborCodex(products)}
+        <section id="more-products" aria-labelledby="t-services" tabindex="-1">
+          <h2 class="harbor-heading" id="t-services">更多服务</h2>
+          ${links ? `<nav aria-label="商品目录"><ul class="storefront-startup-offers">${links}</ul></nav>` : '<p>目前没有已上架的商品。</p>'}
+        </section>
+        <section id="home-directory" aria-labelledby="home-directory-title">
+          <h2 class="harbor-heading" id="home-directory-title">${subjects ? subjects + '服务' : '数字商品与服务'}</h2>
+          <p class="storefront-startup-summary">${summary}</p>
+          ${startupRecovery}
+          ${homeStartupFacts(hasSubscription, hasSubscription || hasCredits)}
+        </section>
+      </div></div>
+    </main>
+  </div>`
 }
 
 // Server-rendered purchase facts for crawlers that do not run the storefront
-// bundle. Deliberately no prices or product table in the loading view (prices
-// live on the standalone /pricing page); only commitments the store already
-// states elsewhere are repeated.
+// bundle. Only commitments the store already states elsewhere are repeated.
 function homeStartupFacts(subscription: boolean, topUp: boolean) {
   const facts = [
     '人民币标价，支付宝付款，最终金额以结算页为准。',
@@ -741,12 +753,14 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
       '<link rel="preload" as="style" crossorigin href="$1" data-app-style>')
   }
   const startupStyle = critical ? '' : '<link rel="stylesheet" href="/storefront-startup.css">'
-  html = html.replace(/<html\b/, `<html data-public-seo="true" data-public-origin="${escape(origin)}"${blog ? ` data-public-blog="${escape(blog.home)}"` : ''}`)
+  const homeAssets = product ? '' : '<link rel="preload" as="image" href="/harbor/watercolor-mobile.webp" media="(max-width: 760px)" fetchpriority="high"><link rel="preload" as="image" href="/harbor/watercolor.webp" media="(min-width: 761px)" fetchpriority="high"><link rel="stylesheet" href="/storefront-home-first-paint.css"><script src="/storefront-home-appearance.js"></script>'
+  html = html.replace(/<script type="module"(?=[^]*<\/head>)|<\/head>/, match => homeAssets + match)
+    .replace(/<html\b/, `<html data-public-seo="true" data-public-origin="${escape(origin)}"${blog ? ` data-public-blog="${escape(blog.home)}"` : ''}`)
     .replace(/<title>[^]*?<\/title>/, () => `<title>${escape(title)}</title>`)
     .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${escape(description)}">`)
     .replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="index, follow">')
     .replace('</head>', () => `${imagePreload}<link rel="canonical" href="${escape(origin + canonicalPath)}">${shareTags}${startupStyle}${earlyProduct ? '' : bootstrap}</head>`)
-    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(brand, products, checkoutEnabled)}</div>${earlyProduct ? bootstrap : ''}`)
+    .replace('<div id="root"></div>', () => `<div id="root">${product ? productStartupShell(brand, product, checkoutEnabled) : homeStartupShell(branding, products, checkoutEnabled, blog?.home)}</div>${earlyProduct ? bootstrap : ''}`)
   return htmlResponse(request, html)
 }
 

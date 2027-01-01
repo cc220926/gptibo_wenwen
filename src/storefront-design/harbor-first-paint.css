@@ -1,0 +1,36 @@
+/* Light-DOM adjustments for the shared shadow-root design. */
+[data-storefront-home] .brand,
+[data-storefront-home] .shop-header a { text-decoration: none; }
+[data-storefront-home] .home-sun,
+:root[data-storefront-theme="dark"] [data-storefront-home] .home-moon { display: none; }
+:root[data-storefront-theme="dark"] [data-storefront-home] .home-sun { display: block; }
+[data-storefront-home] .motion-switch { cursor: default; }
+[data-storefront-home] .coast-trust > a { line-height: 1.47; }
+[data-storefront-home] .harbor-openai {
+  background: currentColor !important;
+  mask: url(/brands/openai.svg) center / contain no-repeat;
+}
+[data-storefront-home] #home .tiles .plan-guide {
+  margin-left: auto;
+  color: var(--ink-2);
+  font: 500 14px/1.5 var(--font);
+}
+[data-storefront-home] #home-directory { padding-bottom: 30px; }
+[data-storefront-home] #more-products .storefront-startup-offers { max-width: none; }
+[data-storefront-home] #more-products .storefront-startup-offers a,
+[data-storefront-home] #home-directory .storefront-startup-recovery a { color: var(--link); text-decoration: underline; }
+[data-storefront-home] #home-directory .storefront-startup-facts,
+[data-storefront-home] #home-directory .storefront-startup-facts h2,
+[data-storefront-home] #home-directory .storefront-startup-recovery { color: var(--ink-2); }
+
+@media (max-width: 979px) {
+  [data-storefront-home] .shop-header .shop-actions a { padding: 0 6px; font-size: 13px; }
+  [data-storefront-home] .shop-header .shop-actions .shop-orders { padding-inline: 12px; font-size: 12px; }
+}
+@media (max-width: 760px) {
+  [data-storefront-home] #home .tiles .plan-guide { font-size: 12.5px; }
+}
+@media (max-width: 365px) {
+  [data-storefront-home] .shop-header .shop-actions a { padding-inline: 3px; }
+  [data-storefront-home] .shop-header .shop-actions .shop-orders { padding-inline: 7px; }
+}

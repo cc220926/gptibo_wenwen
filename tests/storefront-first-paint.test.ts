@@ -28,6 +28,20 @@ function addServiceFixtures(s: Awaited<ReturnType<typeof customerFixture>>) {
   }
 }
 
+test('home first paint uses the live harbor hero and subscription cards without a loading message', async t => {
+  const s = await customerFixture(); t.after(() => s.db.close())
+  s.db.exec("UPDATE platform_branding SET headline='实际首页标题', description='实际首页简介' WHERE id=1")
+  s.db.exec("UPDATE catalog_plans SET price_cents=12345,enabled=1 WHERE id='plus'")
+  const html = await (await worker.fetch(new Request(origin + '/'), storefrontEnv(s.env))).text()
+  const root = initialRoot(html)
+  assert.match(root, /class="[^"]*harbor-home/)
+  assert.match(root, /class="harbor-hero"/)
+  assert.match(root, /<h1[^>]+>实际首页标题<\/h1>/)
+  assert.match(root, /<p data-description>实际首页简介<\/p>/)
+  assert.match(root, /href="\/product\/chatgpt#plan-plus"[^>]*>[\s\S]*?<em>¥123\.45<small>\/月<\/small><\/em>/)
+  assert.doesNotMatch(root, /正在加载商店|role="status"/)
+})
+
 test('Muse advertises its hero image before application scripts and catalog refreshes', async t => {
   const s = await customerFixture(); t.after(() => s.db.close())
   addServiceFixtures(s)
@@ -39,7 +53,7 @@ test('Muse advertises its hero image before application scripts and catalog refr
   assert.match(artwork, /viewBox="0 0 1200 900"/)
   for (const path of ['/', '/product/chatgpt', '/product/gpt-plus', '/product/codex-sms', '/product/unknown']) {
     const other = await (await worker.fetch(new Request(origin + path), env)).text()
-    assert.doesNotMatch(other, /rel="preload" as="image"/, path)
+    assert.doesNotMatch(other, /rel="preload" as="image" href="\/images\/muse-ai-promo\.svg"/, path)
   }
 })
 
@@ -65,8 +79,8 @@ for (const { path, title, guide, offer, summary } of pages) {
       const root = initialRoot(html)
       assert.doesNotMatch(root, /<table\b|public-seo-fallback|<th\b|>可选购<|>暂停售卖</, 'A visible product table before the application loads is a regression')
       assert.match(root, /data-storefront-startup/)
-      assert.match(root, /role="status"/)
       if (title) {
+        assert.match(root, /role="status"/)
         assert.deepEqual([...root.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map(match => match[1]), [title])
         assert.ok(root.includes('href="/help/' + guide + '"'))
         if (offer) assert.ok(root.includes('<li>' + offer + ' · ¥'))
@@ -81,7 +95,9 @@ for (const { path, title, guide, offer, summary } of pages) {
           assert.equal(root.includes(`href="${SMS_PURCHASE_URL}" target="_blank" rel="noopener noreferrer"`), path === '/product/codex-sms')
         }
       } else {
-        assert.deepEqual([...root.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map(match => match[1]), ['ChatGPT 订阅与 Codex 点数服务'])
+        assert.deepEqual([...root.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map(match => match[1]), ['给你的 AI 充个电'])
+        assert.match(root, /id="home-directory-title">ChatGPT 订阅与 Codex 点数服务<\/h2>/)
+        assert.doesNotMatch(root, /正在加载商店|role="status"/)
         assert.match(root, /ChatGPT 订阅[^。]*自己的账号/)
         assert.match(root, /Codex 点数包[^。]*一次性[^。]*用量/)
         assert.match(root, /独立.*服务/)
@@ -90,7 +106,7 @@ for (const { path, title, guide, offer, summary } of pages) {
         assert.match(root, /Codex 接码<\/a>（本站缺货，可前往外站）/)
         assert.match(root, /ChatGPT Plus 成品账号<\/a>（联系客服购买，人工发货）/)
       }
-      assert.doesNotMatch(root, /<(form|button)\b/)
+      assert.doesNotMatch(root, /<form\b|<button\b(?![^>]*\bdisabled\b)/)
       assert.match(root, /href=""[^>]*>重新加载<\/a>/, 'Reload works even when the application script fails')
       assert.match(root, /href="\/help\/"/)
       assert.match(root, /<a href="\/pricing">价格表<\/a>/, 'Crawlers can reach the server-rendered price list from the loading view')
@@ -124,7 +140,7 @@ for (const [hidden, heading, excluded] of [
     const s = await customerFixture(); t.after(() => s.db.close())
     s.db.prepare('UPDATE platform_product_visibility SET hidden_product_ids=? WHERE id=1').run(JSON.stringify(hidden))
     const root = initialRoot(await (await worker.fetch(new Request(origin + '/'), storefrontEnv(s.env))).text())
-    assert.ok(root.includes('>' + heading + '</h1>'))
+    assert.ok(root.includes('id="home-directory-title">' + heading + '</h2>'))
     assert.doesNotMatch(root, new RegExp(excluded))
     assert.match(root, /独立.*服务/)
   })

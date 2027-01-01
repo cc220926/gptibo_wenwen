@@ -1,0 +1,27 @@
+:host { all: initial; display: block; }
+.surface {
+  color-scheme: var(--store-scheme, light);
+  --white: var(--store-paper);
+  --mist: var(--store-canvas);
+  --ink: var(--store-ink);
+  --ink-2: var(--store-muted);
+  --ink-3: var(--store-muted);
+  --hair: var(--store-rule);
+  --blue: var(--store-blue);
+  --blue-hover: var(--store-pressed);
+  --link: var(--store-blue);
+  --night: #000;
+  --night-ink: #f5f5f7;
+  --night-ink-2: #b5b5bc;
+  --font: var(--store-type);
+}
+* { box-sizing: border-box; }
+
+.surface { margin: 0; background: var(--white); color: var(--ink); font-family: var(--font); font-size: 17px; line-height: 1.47; letter-spacing: -.01em; -webkit-font-smoothing: antialiased; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { font: inherit; color: inherit; }
+svg { display: block; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap { width: min(1040px, calc(100% - 48px)); margin: 0 auto; }

@@ -8,6 +8,7 @@ import type { CatalogPlan } from '@/lib/api'
 import type { PlanId } from '@/lib/demo-orders'
 import { publicProducts, type PublicProduct } from '../../shared/public-storefront'
 import { normalizeProductOrder } from '../../shared/product-order'
+import { harborHomeCopy, harborMoney as money, renderHarborCodex, renderHarborHomeFold } from '../../shared/harbor-home-fold'
 import { UPCOMING_PRODUCTS } from '@/lib/products'
 import type { StoreBranding } from '../../shared/store-branding'
 import type { SupportContacts } from '../../shared/support-contacts'
@@ -22,6 +23,7 @@ import serviceCss from './simple-service.css?inline'
 import productCss from './product-detail.css?inline'
 import subscriptionMarkup from './subscription-detail.html?raw'
 import subscriptionCss from './subscription-detail.css?inline'
+import surfaceCss from './surface.css?inline'
 import css from './storefront.css?inline'
 import passCss from './membership.css?inline'
 import mainShopCss from './main-shop.css?inline'
@@ -37,7 +39,6 @@ type Props = {
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId, manual?: boolean) => void; buy: () => void; action: (action: string) => void
 }
 
-const money = (cents: number) => '¥' + (cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })
 const preview = import.meta.env.DEV && document.documentElement.dataset.designPreview === 'true'
 
 function bindLinks(root: ShadowRoot, props: Props) {
@@ -186,7 +187,7 @@ function setupSubscription(template: DocumentFragment) {
 function setupMainShop(template: DocumentFragment) {
   setupSubscription(template)
   const tiles = template.querySelector('.tiles')!
-  tiles.innerHTML = simpleCatalog
+  tiles.innerHTML = renderHarborHomeFold() + renderHarborCodex() + simpleCatalog
   const chiclets = template.querySelector('.chiclets')!
   for (const heading of tiles.querySelectorAll<HTMLElement>('[data-brand]')) {
     const source = chiclets.querySelector('.mark-' + heading.dataset.brand)!
@@ -254,9 +255,9 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
       one('.count').setAttribute('aria-label', '累计开通成功 ' + count + ' 单')
     }
   } else {
-    const subjects = [chat && 'ChatGPT 订阅', product('codex-credits') && 'Codex 点数'].filter(Boolean)
-    one('#harbor-title').textContent = headline || '给你的 AI 充个电'
-    one('[data-description]').textContent = description || (subjects.length ? subjects.join('与 ') + '服务' : '数字商品与服务')
+    const copy = harborHomeCopy(products, props.branding)
+    one('#harbor-title').textContent = copy.headline
+    one('[data-description]').textContent = copy.description
     one('#t-trust').hidden = !chat || count === undefined
     one('[data-count]').textContent = count?.toLocaleString('zh-CN') ?? ''
   }
@@ -416,7 +417,7 @@ export function StorefrontDesign(props: Props) {
     const root = host.current!.shadowRoot ?? host.current!.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
     const homeStyles = latest.current.props.partner ? [] : [simpleCss, harborMotion, serviceCss, productCss, subscriptionCss, harborMobile]
-    style.textContent = [css, orderActivityCss, appleIdCss, mainShopCss, passCss, ...homeStyles].join('\n')
+    style.textContent = [surfaceCss, css, orderActivityCss, appleIdCss, mainShopCss, passCss, ...homeStyles].join('\n')
     const surface = document.createElement('div')
     surface.className = latest.current.props.partner ? 'surface partner-surface' : 'surface'
     // Only the checked-in template is parsed as markup. Store values are bound as text.

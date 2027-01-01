@@ -928,7 +928,7 @@ test('home startup keeps purchase facts and product startup lists live prices', 
   const s = await fixture(); t.after(() => s.db.close())
   s.db.prepare("UPDATE catalog_plans SET price_cents=135000, enabled=1 WHERE id='pro-20x'").run()
   const home = await (await s.get('/')).text()
-  const startup = home.match(/<div id="root">([^]*?)<\/main><\/div>/)?.[1] ?? ''
+  const startup = home.match(/<div id="root">([^]*?)<\/main>/)?.[1] ?? ''
   assert.ok(startup, 'startup shell must render')
   assert.match(startup, /<h2 id="storefront-startup-facts-title">购买须知<\/h2>/)
   assert.match(startup, /多数订单 3 分钟内完成/)
@@ -937,9 +937,8 @@ test('home startup keeps purchase facts and product startup lists live prices', 
   assert.match(startup, /30 天订阅质保/)
   assert.match(startup, /增值税普通发票/)
   assert.match(startup, /与 OpenAI 没有授权/)
-  assert.doesNotMatch(startup, /¥|<table\b/, 'prices stay on /pricing, not in the loading view')
-  // The loading status stays above the added facts.
-  assert.ok(startup.indexOf('正在加载商店') < startup.indexOf('购买须知'))
+  assert.match(startup, /<em>¥1,350<small>\/月<\/small><\/em>/)
+  assert.doesNotMatch(startup, /正在加载商店|<table\b/)
   const product = await (await s.get('/product/chatgpt')).text()
   assert.match(product, /<li>[^<¥]*（官方 Pro 200） · ¥1350<\/li>/)
   assert.match(await (await s.get('/llms.txt')).text(), /（官方 Pro 200）：¥1350/)
@@ -958,7 +957,7 @@ test('home startup facts omit the subscription warranty when ChatGPT subscriptio
   const s = await fixture(); t.after(() => s.db.close())
   s.db.prepare("UPDATE platform_product_visibility SET hidden_product_ids=? WHERE id=1").run(JSON.stringify(['chatgpt']))
   const home = await (await s.get('/')).text()
-  const startup = home.match(/<div id="root">([^]*?)<\/main><\/div>/)?.[1] ?? ''
+  const startup = home.match(/<div id="root">([^]*?)<\/main>/)?.[1] ?? ''
   assert.doesNotMatch(startup, /href="\/product\/chatgpt"/, 'fixture must hide the ChatGPT subscription')
   assert.match(startup, /购买须知/)
   assert.doesNotMatch(startup, /30 天订阅质保/)
