@@ -126,38 +126,35 @@ for (const locale of ['zh-CN', 'en']) {
     assert.equal(await page.locator('.announcement-dialog:visible').count(), 0)
   })
 }
-check('Main Chinese home keeps the inline announcement', { partner: false, announcement: notice }, async page => {
-  await page.locator('.home-notice summary').click()
-  assert.equal(await page.locator('.home-notice p').innerText(), notice.content)
-  assert.equal(await page.locator('.announcement-dialog:visible').count(), 0)
+check('Main Chinese home opens the configured notice only on request', { partner: false, announcement: notice }, async page => {
+  const dialog = page.getByRole('dialog', { name: notice.title })
+  await page.locator('#home-plans').waitFor()
+  assert.equal(await dialog.count(), 0)
+  await page.locator('.hero-actions [data-action=notice]').click()
+  assert.equal(await dialog.locator('.announcement-content').innerText(), notice.content)
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
 })
 
 check('Main shop aligns the four live prices, and keeps the purchase notice when plans disappear',
   { partner: false, announcement: { ...notice, title: '购前须知｜下单前请仔细阅读' }, plans: [...tiers, ...credits] },
   async (page, catalog, refresh) => {
     const offers = page.locator('#home-plans a:visible')
-    const noticeToggle = page.locator('.home-notice summary')
+    const noticeToggle = page.locator('.hero-actions [data-action=notice]')
     await offers.first().waitFor()
     assert.equal(await page.locator('#home .plan-stage, #home .terminal').count(), 0)
-    const positions = () => offers.evaluateAll(nodes => nodes.map(node => {
-      const { y, right } = node.querySelector('em').getBoundingClientRect()
-      return { y, right }
+    const positions = () => offers.locator('em').evaluateAll(nodes => nodes.map(node => {
+      const { y, left } = node.getBoundingClientRect()
+      return { y, left }
     }))
     const desktop = await positions()
     assert.equal(desktop.length, 4)
-    assert.equal(new Set(desktop.map(p => p.y)).size, 4)
-    assert.equal(new Set(desktop.map(p => p.right)).size, 1)
-    const headline = await page.locator('#t-gpt').boundingBox()
-    const panel = await page.locator('#home-plans').boundingBox()
-    assert.ok(headline.x + headline.width <= panel.x)
-    assert.equal(await noticeToggle.innerText(), catalog.announcement.title)
-    await page.locator('.pitch [data-compare]').click()
-    assert.equal(new Set((await positions()).map(p => p.y)).size, 1)
-    await page.locator('.compare-heading [data-compare]').click()
+    assert.equal(new Set(desktop.map(p => p.y)).size, 1)
+    assert.equal(new Set(desktop.map(p => p.left)).size, 4)
     await page.setViewportSize({ width: 390, height: 844 })
     const mobile = await positions()
-    assert.equal(new Set(mobile.map(p => p.y)).size, 4)
-    assert.equal(new Set(mobile.map(p => p.right)).size, 1)
+    assert.equal(new Set(mobile.map(p => p.y)).size, 2)
+    assert.equal(new Set(mobile.map(p => p.left)).size, 2)
     const plus = offers.first()
     await plus.focus()
     catalog.plans[0].price_cents = 13200
@@ -169,15 +166,18 @@ check('Main shop aligns the four live prices, and keeps the purchase notice when
     assert.equal(await plus.locator('em').textContent(), '¥132/月')
     assert.ok(await plus.evaluate(el => el.matches(':focus')))
     assert.equal(await offers.nth(1).locator('strong').textContent(), '暂停售卖')
+    const dialog = page.getByRole('dialog', { name: catalog.announcement.title })
     await noticeToggle.click()
-    assert.match(await noticeToggle.innerText(), /下单前请仔细阅读/)
-    assert.equal(await page.locator('.home-notice p').innerText(), notice.content)
+    assert.equal(await dialog.locator('.announcement-content').innerText(), notice.content)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
     catalog.plans = credits
     await refresh()
     await page.locator('#chatgpt').waitFor({ state: 'hidden' })
     assert.equal(await offers.count(), 0)
-    assert.equal(await noticeToggle.innerText(), catalog.announcement.title)
-    assert.equal(await page.locator('.home-notice p').innerText(), notice.content)
+    await noticeToggle.click()
+    assert.equal(await dialog.locator('.announcement-content').innerText(), notice.content)
+    await page.keyboard.press('Escape')
     await page.locator('#codex .codex-item:visible').waitFor()
   })
 
@@ -194,8 +194,9 @@ check('Mobile home opens navigation, comparison, and the selected plan', { partn
   await nav.getByText('套餐价格').click()
   await nav.waitFor({ state: 'hidden' })
   assert.ok(await page.locator('#home-plans').evaluate(node => node.matches(':focus')))
-  await page.locator('.pitch [data-compare]').click()
-  const compare = page.locator('.comparing #home-plans')
+  await page.locator('.plan-guide').click()
+  await page.locator('#plan-tips a[href="/help/plus-vs-pro"]').waitFor()
+  const compare = page.locator('#home-plans')
   const rows = await compare.locator('em').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().y))
   assert.equal(new Set(rows).size, 2)
   await compare.locator('a[href$="#plan-pro-25x"]').click()
@@ -829,28 +830,55 @@ const branding = {
   headline: 'AI 订阅与数字工具服务',
   description: '为个人和团队提供 ChatGPT Plus、Pro 及其他数字工具，可随时查看订单进度。',
 }
-check('Main shop keeps the merchant intro above the product navigation across catalog refreshes',
+check('Main shop keeps one visible catalog heading and the merchant meta description across refreshes',
   { partner: false, platformBranding: branding }, async (page, catalog, refresh) => {
-    const heading = page.locator('#home .store-head')
-    async function checkPosition() {
-      assert.equal(await heading.locator('h2').innerText(), branding.headline)
-      assert.equal(await heading.locator('[data-description]').innerText(), branding.description)
-      // Read both rectangles in the same layout frame, including just after a resize.
-      const { bottom, top } = await heading.evaluate(intro => ({
-        bottom: intro.getBoundingClientRect().bottom,
-        top: intro.parentElement.querySelector('.chiclets').getBoundingClientRect().top,
-      }))
-      assert.ok(bottom <= top, 'Merchant intro should precede product navigation: ' + bottom + ' > ' + top)
+    const hero = page.locator('#home h1')
+    async function checkHeading(subject) {
+      await hero.waitFor()
+      assert.equal(await page.locator('h1:visible').count(), 1)
+      assert.equal(await hero.locator('[data-subjects]').innerText(), subject)
+      assert.equal(await page.locator('meta[name=description]').getAttribute('content'), branding.description)
+      assert.equal(await page.locator('.store-head, .harbor-extra, .trust, .footer, .site-footer').count(), 0)
+      assert.equal(await page.getByText(branding.headline).count(), 0)
+      assert.equal(await page.locator('footer.harbor-footer').count(), 1)
+      const heading = await hero.boundingBox()
+      const nav = await page.locator('.chiclets').boundingBox()
+      assert.ok(heading.y + heading.height <= nav.y)
     }
-    await checkPosition()
+    await checkHeading('ChatGPT 订阅服务')
     await page.setViewportSize({ width: 390, height: 844 })
-    await checkPosition()
+    await checkHeading('ChatGPT 订阅服务')
     for (const plans of [credits, tiers]) {
       catalog.plans = plans
       await refresh()
       await page.locator('#chatgpt').waitFor({ state: plans === tiers ? 'visible' : 'hidden' })
-      await checkPosition()
+      await checkHeading(plans === credits ? 'Codex 点数服务' : 'ChatGPT 订阅服务')
     }
+  })
+
+check('Main shop keeps feedback, policy and public links available without the previous footer',
+  { partner: false, plans: [...tiers, ...credits] }, async page => {
+    const footer = page.locator('.harbor-footer')
+    await footer.waitFor()
+    for (const path of ['/help/', '/help/plus-vs-pro', '/pricing', '/about', '/orders']) {
+      assert.ok(await footer.locator('a[href="' + path + '"]').first().isVisible())
+    }
+    assert.equal(await page.locator('.feedback-card').count(), 6)
+    assert.equal(await page.locator('#shotImg').getAttribute('src'), null)
+    await page.locator('.feedback-card').first().click()
+    await page.locator('#shot[open]').waitFor()
+    assert.ok(await page.locator('#shotImg').evaluate(img => img.decode().then(() => img.naturalWidth > 0)))
+    await page.keyboard.press('Escape')
+    await footer.locator('[data-terms]').click()
+    await page.locator('#service-terms[open]').waitFor()
+    assert.match(await page.locator('#service-terms').innerText(), /30 天质保/)
+    await page.keyboard.press('Escape')
+    await page.locator('#home-plans a').first().click()
+    await page.locator('#detail').waitFor()
+    assert.equal(await page.locator('footer:visible').count(), 1)
+    await page.locator('.detail-crumb a').click()
+    await page.locator('#home').waitFor()
+    assert.equal(await page.locator('footer:visible').count(), 1)
   })
 
 async function assertNoExtraSections(page) {

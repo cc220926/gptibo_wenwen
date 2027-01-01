@@ -9,8 +9,6 @@
   --blue-hover: var(--shop-title);
   --link: var(--shop-highlight);
 }
-.surface:not(.home-polished) .footer { line-height: 1.65; overflow-wrap: anywhere; }
-.surface:not(.home-polished) .footer > .wrap { width: min(1120px, 100% - 80px); }
 #detail :is(#choose,#steps,#faq) { scroll-margin-top: 0; }
 #detail .plan-title, #detail .summary-total {
   display: flex;
@@ -65,7 +63,6 @@
   #detail .facts { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }
 }
 @media (max-width: 899px) {
-  .surface:not(.home-polished) .footer > .wrap { width: min(620px, 100% - 40px); }
   #detail .faq-sec { padding: 32px 0; }
   #detail .faq-sec h2 { font-size: 24px; }
   #detail .faq { margin-top: 20px; }
@@ -79,7 +76,6 @@
   #detail .bag-in { width: min(620px, 100% - 32px); min-height: 66px; }
   #detail .bag-txt span { display: none; }
   #detail .bag .pill { background: var(--shop-fill); color: var(--shop-paper) !important; border-radius: 11px; min-height: 44px; font-weight: 600; }
-  .surface:not(.home-polished) .footer { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 600px) {
   #detail .plan-title h2 { font-size: 19px; }

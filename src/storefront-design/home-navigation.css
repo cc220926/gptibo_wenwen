@@ -90,24 +90,6 @@
   font-weight: 600;
 }
 .shop-header :where(#shop-nav,.shop-actions) :is(a,button):hover { color: var(--shop-highlight); background: var(--shop-cloud); }
-.harbor-footer {
-  text-align: center;
-  color: var(--shop-muted);
-  padding: 0 10px;
-  font-size: 13px;
-}
-.harbor-footer nav { display: flex; justify-content: center; gap: 26px; margin-bottom: 5px; }
-.harbor-footer :is(button,a) { display: inline-flex; align-items: center; min-height: 42px; font-weight: 550; font-size: 15px; color: var(--shop-text); }
-.harbor-footer :is(button,a):hover { color: var(--shop-highlight); }
-.harbor-footer::after {
-  content: "";
-  display: block;
-  margin: 0 -10px;
-  height: clamp(54px,10vw,125px);
-  background: url('/harbor/waves.webp') center bottom / 100% 100% no-repeat;
-  mask-image: linear-gradient(transparent,black 35%);
-  filter: var(--harbor-night,none);
-}
 @media (min-width: 980px) {
   .shop-header #shop-nav > :first-child { margin-left: auto; }
   .shop-header #shop-nav .mobile-only, .shop-header .shop-actions :is(.shop-menu,.mobile-only) { display: none; }
@@ -137,8 +119,6 @@
   }
   .shop-header #shop-nav[data-open="false"], .shop-header #shop-nav .desktop-only, .shop-header .desktop-only { display: none; }
   .shop-header #shop-nav :is(a,button,.header-search) { margin: 0; min-height: 44px; box-shadow: none; }
-  .harbor-footer { padding-top: 2px; font-size: 12px; }
-  .harbor-footer :is(button,a) { font-size: 14px; }
 }
 @media (max-width: 365px) {
   .shop-header .header-inner .brand { font-size: 14px; }

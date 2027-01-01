@@ -5,8 +5,7 @@
     <span class="wake"></span>
     <span class="swell"></span>
   </span>
-  <h2 id="harbor-title">给你的 AI 充个电</h2>
-  <p>自己的账号，直接开通或续费。</p>
+  <h1 id="harbor-title">给你的 AI 充个电<span data-subjects></span></h1>
   <div class="hero-actions">
     <a href="#/chatgpt" data-chatgpt-link data-scroll="steps">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3 16 10 5 17Z"/></svg>
@@ -30,9 +29,10 @@
       </div>
     </div>
     <div hidden class="harbor-answer" id="plan-tips">
-      <b>按最近一周的使用量选</b>
+      <b>在自己的账号上开通或续费</b>
       <p>平时写作、查资料或偶尔写代码，可以先选 Plus。经常连续编程、碰到用量上限，再考虑 Pro 5×。如果一周还没过完就经常用完额度，再比较 Pro 10× 和 25×。</p>
       <p>倍数不能直接换算成消息条数。下单前请核对套餐详情和账号要求。</p>
+      <a href="/help/plus-vs-pro">对比 Plus 和 Pro →</a>
     </div>
     <nav class="harbor-plans" id="home-plans" aria-label="选择 ChatGPT 套餐" tabindex="-1">
       <a href="#/chatgpt?plan=plus"><b>Plus</b><span class="plan-use">日常问答与写作</span><span class="vessel" aria-hidden="true"></span><em></em><strong></strong></a>
@@ -47,7 +47,7 @@
         <li><span>03</span>提交资料</li><li><span>04</span>查看进度</li>
       </ol>
     </a>
-    <div class="harbor-assurances" role="group" aria-label="购买与售后">
+    <div class="harbor-assurances" id="service-protection" tabindex="-1" role="group" aria-label="购买与售后">
       <button type="button" aria-controls="order-tips" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h14v7M9 8h6M9 12h2M5 21h5"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>订单可查
       </button>
@@ -71,7 +71,8 @@
     </div>
     <div hidden class="harbor-answer" id="support-tips">
       <p>进度未更新时，请先查原订单，避免重复付款。需要退款或申请售后时，从原订单提交申请，具体范围以所选套餐的购买须知为准。</p>
-      <a href="#/" data-action="orders">去订单页 →</a>
+      <button type="button" data-terms aria-haspopup="dialog">查看质保与退款条款 →</button>
+      <a href="#/" data-action="orders">申请售后 →</a>
     </div>
     <div hidden class="harbor-answer" id="privacy-tips">
       <b>分享登录凭据有账号风险</b>
@@ -106,3 +107,40 @@
     <a class="account-link" data-brand="chatgpt" href="#info-gpt-plus">ChatGPT Plus 成品号<span data-account-price></span></a>
   </div>
 </section>
+
+<section class="feedback" aria-labelledby="t-voices">
+  <div class="harbor-heading">
+    <h2 id="t-voices" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 3v-4a3 3 0 0 1-2-3V8a4 4 0 0 1 4-4Z"/><path d="M7 9h9M7 13h5"/></svg>用户反馈
+    </h2>
+    <span id="t-trust" tabindex="-1" hidden>已开通 <b data-count></b> 单</span>
+    <div class="feedback-controls">
+      <button type="button" aria-label="上一条反馈" aria-controls="why" data-scroll-by="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button type="button" aria-label="下一条反馈" aria-controls="why" data-scroll-by="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+  </div>
+  <div id="why" class="feedback-list" aria-label="聊天记录节选" role="group">
+    <button class="feedback-card" type="button" data-cap="讲解操作后，用户认可服务，并表达推荐意向。历史微信沟通记录。" data-image="/feedback/storefront/service-feedback.jpg" aria-haspopup="dialog">
+      <q>你这个服务太棒了。</q><span>服务反馈</span><small>查看截图 ↗</small>
+    </button>
+    <button class="feedback-card" type="button" data-cap="用户表示当天再次向朋友推荐。对话包含转介绍返现说明，未展示朋友成交。" data-image="/feedback/storefront/friend-referral.jpg" aria-haspopup="dialog">
+      <q>我今天又给你介绍了一个</q><span>朋友转介绍</span><small>查看截图 ↗</small>
+    </button>
+    <button class="feedback-card" type="button" data-cap="用户后来再次联系，询问续费。转账金额已遮挡。" data-image="/feedback/storefront/renewal-inquiry.jpg" aria-haspopup="dialog">
+      <q>哈喽我想续费一下！</q><span>续费咨询</span><small>查看截图 ↗</small>
+    </button>
+    <button class="feedback-card" type="button" data-cap="用户确认刚充好，客服在用户确认完成后继续追问情况。" data-image="/feedback/storefront/recharge-confirmed.jpg" aria-haspopup="dialog">
+      <q>没事了刚充好</q><span>充值反馈</span><small>查看截图 ↗</small>
+    </button>
+    <button class="feedback-card" type="button" data-cap="经过沟通处理后，用户确认可以使用并致谢；双方也提到开通过程曲折。" data-image="/feedback/storefront/activation-followup.jpg" aria-haspopup="dialog">
+      <q>可以了，可以了，谢谢</q><span>开通反馈</span><small>查看截图 ↗</small>
+    </button>
+    <button class="feedback-card" type="button" data-cap="订阅尚未到期，客服引导申请退款，随后告知已退。截图未展示用户确认到账。" data-image="/feedback/storefront/refund-conversation.jpg" aria-haspopup="dialog">
+      <q>好</q><span>退款沟通</span><small>查看截图 ↗</small>
+    </button>
+  </div>
+</section>
+<dialog class="harbor-dialog" id="shot" aria-labelledby="shotTitle" aria-describedby="shotCap">
+  <form method="dialog"><h2 id="shotTitle"></h2><button aria-label="关闭截图" autofocus>×</button></form>
+  <img alt="" id="shotImg"><p id="shotCap"></p>
+</dialog>

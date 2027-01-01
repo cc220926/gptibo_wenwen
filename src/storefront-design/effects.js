@@ -73,6 +73,10 @@ export function startEffects(root, get) {
     setPlan(event.target.value, true)
   })
   const scrollTo = (id, smooth = true) => {
+    if (id === 'ticket' && !get().partner) {
+      $('#service-terms').showModal()
+      return
+    }
     const element = id === 'codex' && !get().partner
       ? $('#codex .codex-item:not([hidden])')
       : root.getElementById(id)
@@ -175,6 +179,44 @@ export function startEffects(root, get) {
     on(window, 'pointercancel', release, { capture: true })
     on(window, 'blur', release)
 
+    const list = $('#why')
+    const [prev, next] = $$('.feedback-controls button')
+    const updateArrows = () => {
+      prev.disabled = list.scrollLeft <= 1
+      next.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1
+    }
+    for (const button of [prev, next]) {
+      on(button, 'click', () => {
+        const [first, second] = list.children
+        const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left
+        list.scrollBy({ left: Number(button.dataset.scrollBy) * step, behavior: reduced() ? 'instant' : 'smooth' })
+      })
+    }
+    on(list, 'scroll', updateArrows, { passive: true })
+    const resize = new ResizeObserver(updateArrows)
+    resize.observe(list)
+    observers.push(resize)
+    updateArrows()
+
+    const shot = $('#shot')
+    const terms = $('#service-terms')
+    for (const item of $$('.feedback-card')) {
+      on(item, 'click', () => {
+        $('#shotTitle').textContent = item.querySelector('span').textContent
+        $('#shotImg').src = item.dataset.image
+        $('#shotCap').textContent = item.dataset.cap
+        shot.showModal()
+      })
+    }
+    for (const button of $$('[data-terms]')) on(button, 'click', () => terms.showModal())
+    for (const dialog of [shot, terms]) {
+      on(dialog, 'click', event => {
+        if (event.target !== dialog) return
+        const rect = dialog.getBoundingClientRect()
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close()
+      })
+    }
+
     // Only one explanation is open at a time within each row.
     for (const row of $$('.membership .harbor-heading, .harbor-assurances')) {
       const buttons = [...row.querySelectorAll('button[aria-controls]')]
@@ -194,20 +236,16 @@ export function startEffects(root, get) {
     const state = get()
     const detail = state.detail
     const changed = $('#home').hidden !== detail
-    if (changed && !state.partner) {
-      const footer = $('.footer')
-      if (detail) $('#detail').after(footer)
-      else $('.harbor-extra').append(footer)
-    }
     $('#home').hidden = detail
     $('#detail').hidden = !detail
     if (changed) {
+      for (const dialog of $$('dialog[open]')) dialog.close()
       previewPlan?.(null)
       watchPurchaseOptions()
       const page = detail ? $('#detail') : $('#home')
       page.classList.remove('enter'); void page.offsetWidth; page.classList.add('enter')
     }
-    $('#crumb').textContent = detail ? 'ChatGPT' : '商店'
+    if (state.partner) $('#crumb').textContent = detail ? 'ChatGPT' : '商店'
     if (detail) {
       const tier = location.hash.slice(1).replace(/^plan-/, '')
       const found = Object.hasOwn(PLANS, tier) && (!state.partner || Object.hasOwn(state.prices, tier))
@@ -216,7 +254,7 @@ export function startEffects(root, get) {
       setPlan(selected)
     }
     const fragment = location.hash.slice(1)
-    const anchor = ({ help: detail ? 'faq' : 'help', 'store-help':'help', 'how-it-works':'steps', subscriptions:'choose' })[fragment] ?? fragment
+    const anchor = ({ 't-help': 'help', help: detail ? 'faq' : 'help', 'store-help':'help', 'how-it-works':'steps', subscriptions:'choose' })[fragment] ?? fragment
     if (anchor && !anchor.startsWith('plan-')) frame(() => scrollTo(anchor, changed))
   }
   on(window, 'hashchange', present)
@@ -243,7 +281,6 @@ export function startEffects(root, get) {
     if (el.dataset.action && !el.dataset.action.startsWith('product/') && el.dataset.action !== 'orders') {
       event.preventDefault(); get().action(el.dataset.action); return
     }
-    if (el.dataset.scrollBy) { $('#why').scrollBy({ left: Number(el.dataset.scrollBy) * 320, behavior: reduced() ? 'instant' : 'smooth' }); return }
     const target = el.dataset.jump || el.dataset.scroll
     if (el.tagName === 'A' && el.dataset.page && el.origin === location.origin && !el.target && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault()
@@ -290,7 +327,12 @@ export function startEffects(root, get) {
   // support is online 9:00–23:00 Beijing time
   const bjHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', hour12: false }).format(new Date()))
   const online = bjHour >= 9 && bjHour < 23
-  $$('[data-status]').forEach(el => { el.classList.toggle('on', online); el.querySelector('[data-status-text]').textContent = online ? '客服在线，一般 10 分钟内回复' : '客服已下线，明早 9:00 起回复；可以先自助下单' })
+  for (const el of $$('[data-status]')) {
+    el.classList.toggle('on', online)
+    const label = el.querySelector('[data-status-text]')
+    if (get().partner) label.textContent = online ? '客服在线，一般 10 分钟内回复' : '客服已下线，明早 9:00 起回复；可以先自助下单'
+    else label.textContent = online ? '客服在线 · 9:00–23:00' : '客服时间 · 9:00–23:00'
+  }
   // count-up when the number comes into view
   const counter = $('[data-count]')
   if (!calm && counter) {
@@ -299,10 +341,6 @@ export function startEffects(root, get) {
       const f = now => { const k = Math.min(1, (now - t0) / dur), ease = 1 - Math.pow(1 - k, 3); counter.textContent = Math.round(Number(counter.dataset.count) * ease); if (k < 1) frame(f) }; frame(f) }), { threshold: .6 }).observe(counter)
   }
   if (!calm) { const ob = observer(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); ob.unobserve(e.target) } }), { threshold: .35 }); [$('.rail'), $('#ticket')].forEach(el => el && ob.observe(el)) }
-  // customer screenshots open full size
-  const shot = $('#shot')
-  $$('.voice').forEach(v => on(v, 'click', () => { $('#shotImg').src = v.querySelector('img').src; $('#shotImg').alt = v.dataset.cap; $('#shotCap').textContent = v.dataset.cap; shot.showModal() }))
-  on(shot, 'click', e => { if (e.target === shot) shot.close() })
   present()
   return {
     present, repaint: () => { if (!flip) paint(get().selected) },
@@ -314,7 +352,7 @@ export function startEffects(root, get) {
       timers.forEach(id => window.clearTimeout(id))
       frames.forEach(id => window.cancelAnimationFrame(id))
       if (flip) { flip.onfinish = null; flip.cancel() }
-      if (shot.open) shot.close()
+      for (const dialog of $$('dialog[open]')) dialog.close()
     },
   }
 }

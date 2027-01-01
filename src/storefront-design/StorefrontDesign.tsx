@@ -16,6 +16,7 @@ import markup from './storefront.html?raw'
 import simpleCatalog from './simple-catalog.html?raw'
 import simpleCss from './simple-catalog.css?inline'
 import harborMotion from './harbor-motion.css?inline'
+import harborFooter from './harbor-footer.html?raw'
 import serviceCss from './simple-service.css?inline'
 import productCss from './product-detail.css?inline'
 import subscriptionMarkup from './subscription-detail.html?raw'
@@ -57,6 +58,8 @@ function bindLinks(root: ShadowRoot, props: Props) {
       const route = page ? 'product/' + page : 'store'
       link.href = storefrontHref(action === 'recover' ? 'orders' : route) + (tier ? '#plan-' + tier : section ? '#' + section : '')
       link.dataset.page = route
+    } else if (!props.partner && hash === '/help/' && !props.helpHref) {
+      link.dataset.action = 'help'
     } else if (props.partner && hash.startsWith('/help/')) {
       if (props.helpHref) {
         const url = new URL(props.helpHref, location.href)
@@ -207,19 +210,11 @@ function setupMainShop(template: DocumentFragment) {
     heading.prepend(mark)
   }
 
-  // Keep support, warranty and feedback reachable without extending the catalog.
-  const extra = document.createElement('details')
-  extra.className = 'harbor-extra'
-  const summary = document.createElement('summary')
-  summary.textContent = '服务说明与用户反馈'
-  template.querySelector('.trust .flow')!.removeAttribute('id')
-  template.getElementById('t-voices')!.tabIndex = -1
-  const support = template.querySelector<HTMLElement>('[data-store-contact]')!
-  support.dataset.action = 'support'
-  support.setAttribute('aria-haspopup', 'dialog')
-  extra.append(summary, template.querySelector('.store-head')!, template.querySelector('.trust')!,
-    template.querySelector('.voices')!, template.getElementById('help')!, template.querySelector('.footer')!)
-  tiles.after(extra)
+  // Share category icons and routes with partner shops, but build a single main storefront.
+  template.getElementById('home')!.replaceChildren(tiles)
+  const footer = document.createElement('template')
+  footer.innerHTML = harborFooter
+  template.querySelector('.footer')!.replaceWith(footer.content)
 }
 
 function renderData(root: ShadowRoot, props: Props, state: DesignState) {
@@ -241,25 +236,21 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const activity = one('.order-activity-slot')
   const anchor = one(chat ? '.membership' : '#home .chiclets')
   if (activity.previousElementSibling !== anchor) anchor.after(activity)
-  if (props.partner) one('.store-head').hidden = Boolean(chat && !headline && !description)
-  else {
-    one('[data-default-headline]').textContent = props.name
-    one('.harbor-hero p').hidden = !chat
-  }
-  const title = one('[data-headline]')
-  title.textContent = headline || ''
-  title.hidden = !headline
-  one('[data-default-headline]').hidden = Boolean(headline)
-  const intro = one('[data-description]')
-  intro.textContent = description || ''
-  intro.hidden = !description
-  for (const node of all('[data-wechat]')) node.textContent = state.wechat
-  one('[data-contact=wechat]').textContent = '微信 ' + (state.wechat || '—')
-  one('[data-contact=qq]').textContent = 'QQ ' + (props.contacts?.qq || '—')
-  one('[data-contact=wechat]').hidden = !state.wechat
-  one('[data-contact=qq]').hidden = !props.contacts?.qq
-  one('.wx button').textContent = state.wechat ? '复制微信号' : '联系支持'
   if (props.partner) {
+    one('.store-head').hidden = Boolean(chat && !headline && !description)
+    const title = one('[data-headline]')
+    title.textContent = headline || ''
+    title.hidden = !headline
+    one('[data-default-headline]').hidden = Boolean(headline)
+    const intro = one('[data-description]')
+    intro.textContent = description || ''
+    intro.hidden = !description
+    for (const node of all('[data-wechat]')) node.textContent = state.wechat
+    one('[data-contact=wechat]').textContent = '微信 ' + (state.wechat || '—')
+    one('[data-contact=qq]').textContent = 'QQ ' + (props.contacts?.qq || '—')
+    one('[data-contact=wechat]').hidden = !state.wechat
+    one('[data-contact=qq]').hidden = !props.contacts?.qq
+    one('.wx button').textContent = state.wechat ? '复制微信号' : '联系支持'
     one('#service-protection').setAttribute('aria-label', '售后说明')
     const supportLink = one<HTMLAnchorElement>('.ask a')
     supportLink.firstChild!.textContent = state.wechat ? '复制客服微信 ' : '联系支持'
@@ -269,14 +260,20 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     if (props.blog) link.href = props.blog
   }
   const count = Number.isSafeInteger(props.completed) ? props.completed : undefined
-  const counter = one('[data-count]')
-  if (count !== undefined && counter.dataset.count !== String(count)) {
-    counter.dataset.count = String(count)
-    counter.textContent = String(count)
-    one('.count').setAttribute('aria-label', '累计开通成功 ' + count + ' 单')
+  if (props.partner) {
+    one('.trust').hidden = !chat
+    one('.trust-head').hidden = count === undefined
+    if (count !== undefined) {
+      one('[data-count]').dataset.count = String(count)
+      one('[data-count]').textContent = String(count)
+      one('.count').setAttribute('aria-label', '累计开通成功 ' + count + ' 单')
+    }
+  } else {
+    const subjects = [chat && 'ChatGPT 订阅', product('codex-credits') && 'Codex 点数'].filter(Boolean)
+    one('[data-subjects]').textContent = subjects.length ? subjects.join('与 ') + '服务' : '数字商品与服务'
+    one('#t-trust').hidden = !chat || count === undefined
+    one('[data-count]').textContent = count?.toLocaleString('zh-CN') ?? ''
   }
-  one('.trust-head').hidden = count === undefined
-  one('.trust').hidden = props.partner && !chat
   for (const id of ['chatgpt','muse','codex']) {
     const visible = id === 'codex' ? product('codex-credits') || product('codex-sms') : product(id)
     one('#' + id).hidden = !visible
@@ -347,7 +344,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   const coverageLabel = tiers.every(tier => covered.some(p => p.id === tier.id))
     ? 'Plus / Pro' : covered.map(p => p.name).join(' / ')
   for (const label of all('[data-warranty-plans]')) label.textContent = coverageLabel
-  one('#ticket').hidden = !hasCoverage
+  if (props.partner) one('#ticket').hidden = !hasCoverage
   one('[data-warranty-covered]').hidden = !selectedCovered
   one('[data-warranty-excluded]').hidden = selectedCovered
   one('[data-warranty-footnote]').hidden = !(props.detail ? selectedCovered : hasCoverage)
@@ -355,7 +352,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     one('.facts li:nth-child(3) b').textContent = '不支持订阅质保'
     one('.facts li:nth-child(3) span').textContent = '购买前请确认所选套餐的售后范围。'
   } else {
-    one('.facts li:nth-child(3) b').innerHTML = '30 天质保<sup>1</sup>'
+    one('.facts li:nth-child(3) b').innerHTML = props.partner ? '30 天质保<sup>1</sup>' : '30 天质保'
     one('.facts li:nth-child(3) span').textContent = '质保订阅本身，从充值成功时起算。'
   }
   one(props.partner ? '.tile-wide' : '.account-link').hidden = !product('gpt-plus')
