@@ -27,7 +27,16 @@ function pathPage(current: StorefrontLocation) {
   return 'store'
 }
 
+// Only the main shop's former information overlays have public product URLs.
+function legacyAssistedPage({ pathname, hash }: StorefrontLocation) {
+  if (pathname !== '/') return
+  if (hash === '#info-gpt-plus') return 'product/gpt-plus'
+  if (hash === '#info-codex-sms') return 'product/codex-sms'
+}
+
 export function readStorefrontPage(current: StorefrontLocation = location) {
+  const assisted = legacyAssistedPage(current)
+  if (assisted) return assisted
   const hash = current.hash.slice(1)
   if (hash === 'orders') return 'orders'
   if (['product', 'products'].includes(hash)) return 'store'
@@ -39,6 +48,8 @@ export function readStorefrontPage(current: StorefrontLocation = location) {
 
 // Replace known legacy routes while leaving ordinary section anchors intact.
 export function canonicalStorefrontUrl(current: StorefrontLocation = location) {
+  const assisted = legacyAssistedPage(current)
+  if (assisted) return storefrontHref(assisted, current)
   const legacy = ['#product', '#products', '#orders'].includes(current.hash) || /^#product\/[a-z0-9_-]+$/i.test(current.hash)
   const section = ['#help', '#subscriptions', '#how-it-works'].includes(current.hash) && pathPage(current) === 'store'
   if (!legacy && !section) return null

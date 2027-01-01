@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 60" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="foam" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".84"/>
+      <stop offset="1" stop-color="#78c5ff" stop-opacity=".08"/>
+    </linearGradient>
+    <linearGradient id="deep" x2="0" y2="1">
+      <stop stop-color="#aad9ff"/>
+      <stop offset="1" stop-color="#087ad6" stop-opacity=".46"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#f5fcff" stroke-width="1.3">
+    <path fill="url(#foam)" d="M-10 23Q43 -5 104 16T233 20T376 19T514 18T669 16T815 16T948 19V66H-10Z"/>
+    <path fill="url(#deep)" d="M-10 43Q48 11 115 36T263 32T423 37T567 31T730 36T897 30L930 32V66H-10Z"/>
+  </g>
+</svg>

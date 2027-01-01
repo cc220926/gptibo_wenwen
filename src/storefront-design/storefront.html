@@ -22,13 +22,6 @@
     <button class="chiclet chiclet-orders" type="button" data-action="orders"><span class="mark mark-orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></span>我的订单<small>查进度</small></button>
   </nav>
 
-  <details class="wrap home-notice" hidden>
-    <summary>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9h5l10-5v16L9 15H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM9 9v6m-4 0 1.5 6h3L8 15m14-5v4"/></svg>
-      <span></span>
-    </summary>
-    <p></p>
-  </details>
   <div class="tiles">
     <section class="tile-full subscription-feature" id="chatgpt" aria-labelledby="t-gpt">
       <div class="membership">
@@ -117,11 +110,11 @@
     <div class="wrap">
       <div class="trust-head">
         <p class="count" aria-label="累计开通成功"><span data-count>—</span><small>单</small></p>
-        <div><h2 id="t-trust">累计开通成功。</h2><p>数字来自本站订单记录。下面是我们怎么做事的，写清楚了再请你付款。</p></div>
+        <div><h2 id="t-trust">累计开通成功。</h2><p data-partner-label="数字来自本站订单记录。下面是我们怎么做事的，写清楚了再请你付款。">数据来自本站订单记录。</p></div>
       </div>
 
       <div class="flow" id="flow">
-        <h3 class="flow-title">你的钱和账号，每一步在哪。</h3>
+        <h3 class="flow-title" data-partner-label="你的钱和账号，每一步在哪。">开通与售后</h3>
         <ol class="rail">
           <li><span class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg></span><b>付款</b><p>支付宝付款。订单号和付款记录都在「我的订单」里。</p></li>
           <li><span class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span><b>确认充值账号</b><p>给自己的 ChatGPT 账号充值时，需要在原订单提供该账号的完整 Session。</p></li>
@@ -152,26 +145,12 @@
     </div>
   </section>
 
-  <section data-platform-only class="section voices" aria-labelledby="t-voices">
-    <div class="wrap"><h2 id="t-voices">客户在微信里怎么说。</h2><p class="voices-sub">真实聊天截图节选，金额已遮挡。点开看原图。</p></div>
-    <div class="scroller" id="why">
-      <button class="voice" type="button" data-cap="讲解操作后，用户认可服务，并表达推荐意向。历史微信沟通记录。"><img loading="lazy" decoding="async" fetchpriority="low" src="/feedback/storefront/service-feedback.jpg" alt=""><q>你这个服务太棒了。</q><span>服务反馈</span></button>
-      <button class="voice" type="button" data-cap="用户表示当天再次向朋友推荐。对话包含转介绍返现说明，未展示朋友成交。"><img loading="lazy" decoding="async" fetchpriority="low" src="/feedback/storefront/friend-referral.jpg" alt=""><q>我今天又给你介绍了一个</q><span>朋友转介绍</span></button>
-      <button class="voice" type="button" data-cap="用户后来再次联系，询问续费。转账金额已遮挡。"><img loading="lazy" decoding="async" fetchpriority="low" src="/feedback/storefront/renewal-inquiry.jpg" alt=""><q>哈喽我想续费一下！</q><span>续费咨询</span></button>
-      <button class="voice" type="button" data-cap="用户确认刚充好，客服在用户确认完成后继续追问情况。"><img loading="lazy" decoding="async" fetchpriority="low" src="/feedback/storefront/recharge-confirmed.jpg" alt=""><q>没事了刚充好</q><span>充值反馈</span></button>
-      <button class="voice" type="button" data-cap="经过沟通处理后，用户确认可以使用并致谢；双方也提到开通过程曲折。"><img loading="lazy" decoding="async" fetchpriority="low" src="/feedback/storefront/activation-followup.jpg" alt=""><q>可以了，可以了，谢谢</q><span>开通反馈</span></button>
-      <button class="voice" type="button" data-cap="订阅尚未到期，客服引导申请退款，随后告知已退。截图未展示用户确认到账。"><img loading="lazy" decoding="async" fetchpriority="low" src="/feedback/storefront/refund-conversation.jpg" alt=""><q>好</q><span>退款沟通</span></button>
-    </div>
-    <div class="scroll-ctrl"><button type="button" aria-label="上一张" data-scroll-by="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><button type="button" aria-label="下一张" data-scroll-by="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button></div>
-  </section>
-  <dialog class="shot" id="shot"><img alt="" id="shotImg"><p id="shotCap"></p><form method="dialog"><button class="pill pill-m" type="submit">关闭</button></form></dialog>
-
   <section class="section" id="help" aria-labelledby="t-help">
     <div class="wrap">
-      <h2 id="t-help">需要帮助？<span>两种方式。</span></h2>
+      <h2 id="t-help" data-partner-label="需要帮助？两种方式。">帮助与客服</h2>
       <div class="help">
         <div class="help-card"><h3>先看看帮助中心</h3><p>Plus 和 Pro 怎么选、怎么找回订单、没到账怎么办，都写好了。</p><a class="more" href="/help/">打开帮助中心</a></div>
-        <div class="help-card"><h3 data-partner-label="联系店铺客服">直接问微信客服</h3><p data-platform-only><span class="status" data-platform-only data-status><i></i><span data-status-text>工作时间 9:00–23:00</span></span><br>工作时间一般 10 分钟内回复。</p><div class="wx"><strong><span data-wechat></span></strong><button class="pill pill-m pill-ghost" type="button" data-copy-wx style="font-size:14px;padding:8px 16px;min-height:36px">复制微信号</button></div></div>
+        <div class="help-card"><h3 data-partner-label="联系店铺客服">直接问微信客服</h3><p data-platform-only><span class="status" data-platform-only data-status><i></i><span data-status-text>工作时间 9:00–23:00</span></span></p><div class="wx"><strong><span data-wechat></span></strong><button class="pill pill-m pill-ghost" type="button" data-copy-wx style="font-size:14px;padding:8px 16px;min-height:36px">复制微信号</button></div></div>
       </div>
     </div>
   </section>

@@ -57,7 +57,6 @@
 #home .terminal { border-radius: 14px; width: min(420px, 100%); }
 #home .trust { padding: 56px 0; }
 #home .section { padding: 52px 0; }
-#home .voices { padding-bottom: 0; }
 #home .help-card { min-width: 0; overflow-wrap: anywhere; }
 #home .tile .sub { text-wrap: balance; }
 
@@ -148,7 +147,6 @@
   #home .codex-pair { padding-bottom: 14px; margin-top: 20px; gap: 14px; }
   #home .codex-item { padding: 20px; border-radius: 14px; }
   #home .trust, #home .section { padding: 38px 0; }
-  #home .voices { padding-bottom: 0; }
   #home .help-card { padding: 24px; }
 }
 @media (min-width: 901px) and (max-height: 850px) {
@@ -157,7 +155,6 @@
 @media (max-width: 734px) {
   .surface:not(.partner-surface) #home .store-head { padding: 14px 0 0; gap: 0; }
   .surface:not(.partner-surface) #home .store-intro p { font-size: .8125rem; line-height: 1.45; }
-  .surface:not(.partner-surface) #home .chiclets { padding-block: 0 5px; }
 }
 @media (max-width: 375px) {
   #home .tile-wide h2 { font-size: 1.5rem; }

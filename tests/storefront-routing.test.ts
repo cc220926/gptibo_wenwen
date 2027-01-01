@@ -60,3 +60,15 @@ test('buyer API selection stays with the referral shop through product and order
  for(const path of ['/','/orders','/join']) assert.deepEqual(storefrontScopeHeaders(current(path)), {})
  assert.deepEqual(storefrontScopeHeaders(current('/r/bad')), {'X-Storefront-Shop':'!'})
 })
+
+test('V10 assisted bookmarks resolve to published product paths and preserve attribution', () => {
+  for (const id of ['gpt-plus', 'codex-sms']) {
+    const link = current('/', '#info-' + id, '?source=referral')
+    assert.equal(readStorefrontPage(link), 'product/' + id)
+    assert.equal(canonicalStorefrontUrl(link), '/product/' + id + '?source=referral')
+    assert.equal(canonicalStorefrontUrl(current('/orders', link.hash)), null)
+    assert.equal(canonicalStorefrontUrl(current('/s/demo', link.hash)), null)
+  }
+  assert.equal(canonicalStorefrontUrl(current('/', '#info-claude-api')), null)
+  assert.equal(canonicalStorefrontUrl(current('/', '#info-gemini-pro')), null)
+})

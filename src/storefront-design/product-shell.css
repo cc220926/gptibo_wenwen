@@ -1,0 +1,60 @@
+.shop-detail {
+  --store-blue: var(--shop-highlight);
+  --store-blue-hover: var(--shop-title);
+}
+.shop-detail .site-footer.page-width { width: min(1120px, 100% - 80px); }
+.shop-detail .site-header { border-bottom: 1px solid var(--shop-rule); }
+.info-quote {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+.info-quote h2 { font-size: 21px; font-weight: 650; line-height: 1.5; }
+.info-quote span, .info-cycles small { color: var(--shop-muted); font-size: 14px; font-weight: 450; }
+.info-quote strong { font-size: 36px; font-weight: 680; letter-spacing: -.045em; }
+.info-quote b { font-size: 18px; font-weight: 620; }
+.info-cycles { display: grid; justify-items: end; }
+.info-cycles b { font-size: 22px; letter-spacing: -.02em; }
+.info-caption { margin: 13px 0 20px; font-size: 13px; line-height: 1.7; color: var(--shop-muted); text-align: center; }
+.shop-product .info-more { width: 100%; justify-content: center; border-top: 1px solid var(--shop-rule); padding-top: 19px; }
+.shop-detail :is(.delivery-guide,.faq-section).page-width {
+  width: min(1120px, 100% - 80px);
+  margin: 0 auto;
+  padding: 48px 0;
+  border-top: 1px solid var(--shop-rule);
+  gap: 40px;
+}
+.shop-detail .delivery-guide article {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  min-height: auto;
+}
+.shop-detail .delivery-guide article small { font-size: 14px; font-weight: 650; color: var(--shop-highlight); }
+.shop-detail .delivery-guide article h3 { font-size: 18px; font-weight: 620; margin: 8px 0 6px; }
+.shop-detail .delivery-guide article p { font-size: 15px; color: var(--shop-muted); line-height: 1.75; }
+.shop-detail #help .section-kicker { display: none; }
+.shop-detail #help .faq-heading h2 { margin: 0; font-size: 30px; font-weight: 650; letter-spacing: -.03em; }
+.shop-detail #help .text-button { color: var(--shop-highlight); font-size: 14px; margin-top: 15px; }
+.shop-detail #help .faq-list button { font-size: 16px; }
+.shop-detail .mobile-purchase-bar { background: var(--shop-paper); box-shadow: 0 -1px 0 var(--shop-rule); border: 0; }
+.shop-detail .mobile-purchase-bar.is-covered { visibility: hidden; }
+.shop-detail .mobile-purchase-bar button { background: var(--shop-fill); color: var(--shop-paper); border-radius: 11px; }
+@media (max-width: 899px) {
+  .shop-detail .site-footer.page-width { width: min(620px, 100% - 40px); }
+  .shop-detail :is(.delivery-guide,.faq-section).page-width { width: min(620px, 100% - 40px); gap: 22px; padding-block: 32px; grid-template-columns: 1fr; }
+  .shop-detail #help .faq-heading h2 { font-size: 24px; }
+}
+@media (max-width: 540px) {
+  .shop-detail .site-footer.page-width, .shop-detail :is(.delivery-guide,.faq-section).page-width { width: calc(100% - 32px); }
+  .info-quote { margin-bottom: 20px; }
+  .info-quote h2 { font-size: 19px; }
+  .info-quote strong { font-size: 30px; }
+  .info-quote b { font-size: 16px; }
+  .info-quote .info-cycles b { font-size: 19px; }
+}

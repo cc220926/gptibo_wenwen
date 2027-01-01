@@ -1,0 +1,152 @@
+/* The same footer and dialogs serve the catalog and the subscription page. */
+.feedback { min-width: 0; margin-top: clamp(20px,2.2vw,36px); }
+#t-voices svg { color: var(--blue); }
+#t-trust { color: var(--ink-2); font-size: clamp(12px,1.05vw,16px); font-weight: 400; letter-spacing: 0; }
+#t-trust b { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+.feedback-controls { display: flex; gap: 8px; margin-left: auto; }
+.feedback-controls button, .harbor-dialog form button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--blue);
+  border: 0;
+  cursor: pointer;
+  font-size: 15px;
+}
+.feedback-controls button:disabled { opacity: .45; cursor: default; }
+.feedback-controls button:hover:enabled { background: var(--harbor-tint); }
+.feedback-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 2 * var(--shop-gap)) / 3);
+  gap: var(--shop-gap);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.feedback-list::-webkit-scrollbar { display: none; }
+.feedback-card {
+  scroll-snap-align: start;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  padding: clamp(18px,1.75vw,27px);
+  background: var(--white);
+  border-radius: var(--shop-radius);
+  cursor: zoom-in;
+  border: 0;
+  outline-offset: -3px;
+  color: var(--ink-2);
+  font-size: clamp(13px,1.05vw,16px);
+}
+.feedback-card:hover { box-shadow: inset 0 0 0 2px var(--harbor-tint); }
+.feedback-card q {
+  grid-column: 1 / -1;
+  color: var(--ink);
+  font-size: clamp(17px,1.42vw,22px);
+  font-weight: 550;
+  quotes: none;
+  margin-bottom: 1.2em;
+}
+.feedback-card q::before {
+  content: "“";
+  display: block;
+  font: 700 52px/1 Georgia,serif;
+  color: var(--blue);
+  height: 28px;
+  margin-left: -2px;
+}
+.feedback-card small { color: var(--blue); font-size: inherit; }
+#support-tips button { margin-right: 1.5em; }
+.harbor-dialog {
+  width: min(460px,92vw);
+  max-height: 86dvh;
+  background: var(--white);
+  color: var(--ink);
+  border: 0;
+  border-radius: 22px;
+  padding: 18px 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.harbor-dialog::backdrop { background: #08162999; backdrop-filter: blur(4px); }
+.harbor-dialog form { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin: 0 0 16px; }
+.harbor-dialog form button { font-size: 24px; background: var(--mist); color: var(--ink); }
+.harbor-dialog h2 { margin: 0; font-size: 22px; }
+.harbor-dialog h3 { margin: 16px 0 4px; font-size: 16px; }
+.harbor-dialog p { margin: 6px 0 0; font-size: 15px; line-height: 1.7; color: var(--ink-2); }
+.harbor-dialog img { width: 100%; max-height: 56dvh; object-fit: contain; border-radius: 10px; }
+.harbor-footer {
+  --footer-width: var(--shop-width,min(1120px,92%));
+  background: var(--mist);
+  padding-top: clamp(30px,3.2vw,52px);
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.harbor-footer::after {
+  content: "";
+  display: block;
+  height: clamp(60px,8vw,124px);
+  background: url('/harbor/waves.webp') center bottom / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent,black 40%);
+  filter: var(--harbor-night,none);
+}
+.harbor-links, .harbor-signature {
+  width: var(--footer-width);
+  margin: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  border-top: 1px solid var(--hair);
+}
+.harbor-links { padding: 32px 6% 26px 0; }
+.harbor-links > * { display: flex; flex-direction: column; align-items: start; }
+.harbor-links strong { font-weight: 620; font-size: 16px; color: var(--ink); margin-bottom: 10px; }
+.harbor-footer :is(a,button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.harbor-footer :is(a,button):hover { color: var(--blue); text-decoration: none; }
+.harbor-contact strong { font-size: 21px; margin-bottom: 8px; overflow-wrap: anywhere; }
+.harbor-contact { max-width: 40%; }
+.harbor-contact [data-status] { display: flex; align-items: center; font-size: 14px; gap: 7px; }
+.harbor-contact i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.harbor-contact .on i { background: #16a66b; }
+.harbor-footer .harbor-contact button { gap: .5em; color: var(--blue); background: var(--harbor-tint); padding: 0 16px; min-height: 42px; border-radius: 22px; margin-top: 16px; font-weight: 570; }
+.harbor-footer .harbor-contact button:hover { color: var(--white); background: var(--blue); }
+.harbor-signature { font-size: 13px; align-items: center; padding-top: 10px; }
+.harbor-signature a { flex-shrink: 0; }
+@media (max-width: 960px) {
+  .feedback-list { grid-auto-columns: calc((100% - var(--shop-gap)) / 2); }
+  .harbor-links { padding-right: 0; }
+}
+@media (max-width: 760px) {
+  .feedback-controls { gap: 5px; }
+  .feedback-controls button { width: 36px; height: 36px; font-size: 13px; }
+  .harbor-dialog { padding: 14px 18px 20px; }
+  .harbor-footer { --footer-width: calc(100% - 36px); font-size: 14px; padding-top: 24px; }
+  .harbor-links { display: grid; grid-template-columns: repeat(3,auto); padding: 22px 0 14px; gap: 20px 6px; }
+  .harbor-links strong { margin-bottom: 4px; font-size: 14px; }
+  .harbor-links :is(a,button) { min-height: 40px; }
+  .harbor-contact { max-width: none; display: grid; grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; }
+  .harbor-contact strong { font-size: 17px; }
+  .harbor-contact [data-status] { font-size: 12px; }
+  .harbor-footer .harbor-contact button { grid-area: 1 / 2 / 3; margin: 0; padding: 0 12px; font-size: 13px; }
+  .harbor-signature { padding-top: 6px; font-size: 12px; }
+  .surface:not(.home-polished) .harbor-footer { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) {
+  .feedback-list { grid-auto-columns: 100%; }
+  .feedback-card { font-size: 13px; }
+}

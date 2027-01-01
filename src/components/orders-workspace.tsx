@@ -24,6 +24,8 @@ type Props = {
   filter: string
   onQuery: (value: string) => void
   onFilter: (value: string) => void
+  onInvoice?: () => void
+  onSupport?: () => void
   onRecover: () => void
   onBrowse: () => void
   onOpen: (id: string) => void
@@ -45,7 +47,7 @@ function OrderRow({ order, testingEnabled, onOpen }: {
   const adjustment = priceAdjustmentText(confirmedPriceAdjustment(order))
   const date = new Date(order.createdAt)
   return <li>
-    <button className="order-row" onClick={() => onOpen(order.id)}>
+    <button data-plan={order.plan} className="order-row" onClick={() => onOpen(order.id)}>
       <ProductMark small productId={product.id} />
       <span className="order-row-main">
         <strong>{order.serviceDelivery?.productName ?? product.name} {order.planName ?? plan?.name ?? '商品'}{plan?.renewalOnly && ' · 续费'}</strong>
@@ -60,7 +62,7 @@ function OrderRow({ order, testingEnabled, onOpen }: {
 
 export function OrdersWorkspace({
   orders, filtered, ready, testingEnabled, recoveryEmail, query, filter,
-  onQuery, onFilter, onRecover, onBrowse, onOpen,
+  onQuery, onFilter, onRecover, onBrowse, onOpen, onInvoice, onSupport,
 }: Props) {
   const hasOrders = orders.length > 0
   return <section className="orders-page page-width" aria-labelledby="orders-title">
@@ -74,6 +76,10 @@ export function OrdersWorkspace({
         <Button variant="ghost" onClick={onBrowse}>浏览商品 <ArrowRight size={15} /></Button>
       </div>
     </div>
+    {onInvoice && <div className="coast-order-tools">
+      <button onClick={onInvoice}>加客服微信开票 <ChevronRight size={14}/></button>
+      <button onClick={onSupport}>联系人工客服 <ChevronRight size={14}/></button>
+    </div>}
     <div className="orders-toolbar">
       <div className="order-filters" role="group" aria-label="筛选订单">
         {filters.map(([value, label]) => <button key={value} aria-pressed={filter === value} className={filter === value ? 'active' : ''} onClick={() => onFilter(value)}>{label}</button>)}
@@ -91,7 +97,7 @@ export function OrdersWorkspace({
       <h2>正在连接订单服务</h2><p>读取服务器记录后显示订单。</p>
     </div> : filtered.length ? <ul className="order-list orders-panel" aria-label="订单记录">
       {filtered.map(order => <OrderRow key={order.id} order={order} testingEnabled={testingEnabled} onOpen={onOpen} />)}
-    </ul> : <div className="empty-orders orders-panel">
+    </ul> : <div className="empty-orders orders-panel" data-empty={!hasOrders || undefined}>
       <div className="empty-icon"><Search size={26} strokeWidth={1.5} aria-hidden="true" /></div>
       <h2>{hasOrders ? '没有找到匹配的订单' : '还没有购买记录'}</h2>
       <p>{hasOrders ? '试试其他订单号，或切换订单状态。' : '下单后，可在这里查看进度与服务结果。'}</p>
