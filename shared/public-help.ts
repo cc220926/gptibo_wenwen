@@ -1,4 +1,4 @@
-import { retentionNotice, sessionRisk } from './privacy.ts'
+import { retentionNotice, sessionAccess, sessionRisk, supportPrivacy } from './privacy.ts'
 import { codexGuides } from './codex-guides.ts'
 import { chatgptGuides } from './chatgpt-guides.ts'
 
@@ -83,7 +83,7 @@ export const publicArticles: readonly PublicArticle[] = [
         checklist: {
           columns: ['使用情况', '接下来怎么做'],
           rows: [
-            ['余额够用，或可以等到重置', '先用已有额度，暂缓购买。'],
+            ['余额够用，或可以等到重置', '现有额度或下次重置后的额度可以覆盖这次任务。'],
             ['使用团队工作区', '先确认工作区能否使用额外点数，以及管理员设置的消费上限。'],
             ['偶尔需要额外用量', '确认当前功能支持额外点数。对照预计缺口，核对整包价格和剩余点数的使用条件。'],
             ['缺口超过当前最大规格', '先核对购买限制和重置时间，不要假定可以连续购买或叠加使用。'],
@@ -136,7 +136,7 @@ export const publicArticles: readonly PublicArticle[] = [
     answer: '本站支持支付宝付款。付款方式不会改变 ChatGPT 的支持地区。中国大陆目前未列入 OpenAI 公布的支持名单，请先核对实际使用地点。',
     keywords: '国内开通 没有信用卡 支付宝 国内怎么买 Plus 国内订阅 大陆购买 地区限制',
     sections: [
-      { title: '付款前先核对地区和订阅状态', paragraphs: ['查看下方 OpenAI 的支持名单。如果你所在的地区不受支持，请暂缓购买。已有订阅时，先查看当前套餐和到期时间，再核对所选规格能否续费。'] },
+      { title: '付款前先核对地区和订阅状态', paragraphs: ['请对照下方的官方支持名单核对实际使用地点。付款不能解除地区限制。已有订阅时，先查看当前套餐和到期时间，再核对所选规格能否续费。'] },
       { title: '在哪里核对价格和进度', paragraphs: ['本站是独立第三方服务商。请在商品页核对人民币报价和购买须知，付款金额以结算页为准。', '付款后打开「我的订单」查看处理进度。订单显示完成后，到同一 ChatGPT 账号核对会员状态。'] },
     ],
     sources: [supportedRegionsSource],
@@ -206,12 +206,13 @@ export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'account-credentials', category: 'account', title: '给自己的 ChatGPT 账号充值，为什么需要 Session？',
     updated: '2027-01-01',
-    answer: '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或者充值 Codex 点数，都需要这个账号的完整 Session。Session 是 ChatGPT 的登录凭据，充值服务用它访问你指定的账号并办理充值。你不用把登录密码发给客服。',
+    answer: '办理自有 ChatGPT 账号的 Plus、Pro 订阅或 Codex 点数充值时，本站及履约服务商需要处理完整 Session，用于核对账号、核验资格和办理充值。',
     keywords: '自有账号 直充 Session 登录凭据 密码 邮箱 客服 充值账号 成品号 接码',
     sections: [
-      { title: '提交前需要了解什么？', paragraphs: [sessionRisk, retentionNotice] },
+      { title: '谁能访问账号？', paragraphs: [sessionAccess, supportPrivacy] },
+      { title: '充值资料会保存多久？', paragraphs: [retentionNotice] },
       { title: '怎么确认充到哪个账号？', paragraphs: ['付款确认后，打开原订单的「连接你的账号」。确认充值前，请核对「充值目标账号」显示的邮箱。下单时填写的收件邮箱用来接收订单通知，两者可以不同。'] },
-      { title: '买成品号或接码也需要 Session 吗？', paragraphs: [separateDelivery, '请勿向客服或外站发送登录凭据。'] },
+      { title: '买成品号或接码也需要 Session 吗？', paragraphs: [separateDelivery] },
     ],
   },
   {
@@ -235,8 +236,8 @@ export const publicArticles: readonly PublicArticle[] = [
     answer: retentionNotice,
     keywords: '默认不勾选 删除已存资料 取消保存 不保存 保留资料 保存期限 留存 账号资料 数据安全',
     sections: [
-      { title: '保存只用于这笔订单', paragraphs: ['页面出现「加密保存 Session」时，提交前可以自行选择。取消勾选后仍可继续提交；如果之后需要重试，再按订单提示提供资料。'] },
-      { title: '提交后如何撤回保存？', paragraphs: ['打开原订单，点「删除已存资料」并确认。删除后无法恢复本站重试副本，订单、付款和已发出的任务不变。同步中可稍后再试。找不到入口时请联系订单客服。', sessionRisk] },
+      { title: '不保存时，资料怎么处理？', paragraphs: [sessionRisk, '不勾选时，本站不会为之后的重试保留副本。'] },
+      { title: '提交后如何撤回保存？', paragraphs: ['打开原订单，点「删除已存资料」并确认。删除后无法恢复本站重试副本，订单、付款和已发出的任务不变。同步中可稍后再试。找不到入口时请联系订单客服。', supportPrivacy] },
       { title: '保存后资料也可能失效', paragraphs: ['原资料能否继续使用，以订单上显示的状态和按钮为准。如果页面提示资料不可用，请在原订单提交新的 Session。'] },
     ],
   },

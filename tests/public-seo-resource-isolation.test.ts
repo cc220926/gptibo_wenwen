@@ -217,6 +217,10 @@ test('main shop buying links do not spend catalog budget and both products link 
   for (const [product, slug] of [['chatgpt', 'renewal-before-expiry'], ['codex-credits', 'codex-reset']]) {
     const html = await (await s.get('/product/' + product)).text()
     assert.ok(html.includes('href="/help/' + slug + '"'), product)
+    assert.match(html, /本站及履约服务商.*完整 Session/)
+    assert.match(html, /可能访问你的账号/)
+    assert.match(html, /默认不保存重试副本/)
+    assert.doesNotMatch(html, /若不接受风险，请勿下单/)
   }
 })
 
@@ -230,11 +234,14 @@ test('privacy notice and help remain available without catalog reads', async t =
     assert.match(html, /默认不保存重试副本/)
     assert.match(html, /最长 30 天/)
     assert.match(html, /履约服务商/)
+    assert.match(html, /可能访问你的账号/)
+    assert.match(html, /请勿发送 Session、密码或验证码/)
     if (path !== '/privacy') assert.match(html, /href="\/privacy"/)
     else {
       assert.match(html, /删除已存资料/)
       assert.match(html, /本站及履约服务商.*完整 Session/)
-      assert.match(html, /持有者可能访问你的账号/)
+      assert.match(html, /禁止共享登录凭据/)
+      assert.doesNotMatch(html, /OpenAI/i)
       assert.doesNotMatch(html, /建议使用官方订阅渠道|请勿购买相关服务/)
     }
   }

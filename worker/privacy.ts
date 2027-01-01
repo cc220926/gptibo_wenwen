@@ -1,4 +1,4 @@
-import { retentionNotice } from '../shared/privacy.ts'
+import { retentionNotice, sessionAccess, supportPrivacy } from '../shared/privacy.ts'
 
 // Static copy only. No order lookup, catalog, customer identifiers or external scripts.
 export const privacyBody = `<article class="help-article">
@@ -11,9 +11,9 @@ export const privacyBody = `<article class="help-article">
       <p>支付渠道处理收付款，邮件服务商发送通知，基础设施服务商提供网络和数据存储。</p>
     </section>
     <section><h2>充值时如何处理 Session</h2>
-      <p>为自己的 ChatGPT 账号办理订阅或充值 Codex 点数时，本站及履约服务商会处理你提交的完整 Session，用于核验充值资格、核对目标账号和办理本次充值。</p>
-      <p>是否为后续重试保存副本，由你决定。即使不保存，本站及履约服务商仍会在本次充值中处理这些资料。</p>
-      <p>有效的 Session 属于登录凭据，持有者可能访问你的账号。OpenAI 的个人用户条款禁止共享账号凭据。联系客服时，请提供订单号和问题描述，不要发送 Session、密码或验证码。</p>
+      <p>办理个人账号订阅或点数充值时，本站及履约服务商会处理完整 Session，用于核对账号、核验资格和办理充值。</p>
+      <p>${sessionAccess}个人账号使用条款禁止共享登录凭据。</p>
+      <p>你可以决定是否为重试保存副本。即使不保存，办理本次充值仍涉及上述资料处理。</p>
     </section>
     <section><h2>重试资料的选择和期限</h2>
       <p>${retentionNotice}已有订单的副本沿用原到期时间。资料可能提前失效。到期后不再提供重试，定时任务清理过期资料，正在同步时清理可能延后。</p>
@@ -24,6 +24,7 @@ export const privacyBody = `<article class="help-article">
       <p>删除副本不等于撤销账号登录，也无法撤回已发出的请求或清除其他服务商持有的资料。若担心账号安全，请通过官方账号安全设置管理登录设备。<a href="/help/chatgpt-active-sessions">查看登录设备管理指南</a>。</p>
     </section>
     <section><h2>联系与个人信息权利</h2>
+      <p>${supportPrivacy}</p>
       <p>如需查询、更正、复制或删除个人信息、撤回同意、了解合作方和保存期限，或未找到删除按钮，请通过原订单的客服入口或<a href="/">首页</a>的「联系客服」提出申请。我们会核实订单归属并依法处理。</p>
     </section>
   </div>

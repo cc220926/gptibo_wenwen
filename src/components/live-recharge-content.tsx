@@ -1,4 +1,4 @@
-import { retentionNotice, sessionRisk } from '../../shared/privacy'
+import { retentionNotice, sessionRisk, supportPrivacy } from '../../shared/privacy'
 import { useId, useState } from 'react'
 import { ArrowRight, CircleHelp, LoaderCircle, LockKeyhole, MessageCircle, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -49,7 +49,7 @@ export function LiveSessionForm({ session, confirmed, touched, busy = '', preche
             <Checkbox id="live-account-confirmation" checked={confirmed} onCheckedChange={onConfirmChange} disabled={Boolean(busy) || !input.credential} />
             <FieldLabel htmlFor="live-account-confirmation">我已核对账号，并授权本次充值</FieldLabel>
           </Field>
-          <p className="session-privacy">{sessionRisk}<a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p>
+          <p className="session-privacy">{sessionRisk}{supportPrivacy} <a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p>
           {retention && <Field orientation="horizontal" className="live-account-confirmation live-retention-consent">
             <Checkbox id="live-session-retention" checked={retention.checked} onCheckedChange={retention.onChange} disabled={Boolean(busy) || !input.credential} aria-describedby="live-session-retention-note" />
             <div>
