@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codex 点数换算与用量估算 · 文文的 AI 笔记</title>
+  <meta name="description" content="用 250、500 和 1000 点的示例计算每百点成本，再用最近七天的消耗记录估算可用天数。">
+  <link rel="stylesheet" href="/reference.css">
+</head>
+<body>
+  <header>
+    <strong>文文的 AI 笔记</strong>
+    <nav aria-label="资料页">
+      <a href="/">Pro 档位</a>
+      <a href="/codex-credits/" aria-current="page">Codex 点数</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Codex 点数换算</h1>
+    <p>把总价除以点数，再乘以 100，就能比较不同规格的每百点成本。下表使用固定示例，实际费用以账单为准。</p>
+    <table aria-label="人民币成本换算示例">
+      <thead><tr><th scope="col">点数</th><th scope="col">示例总价</th><th scope="col">每 100 点</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">250 点</th><td>¥99</td><td>¥39.60</td></tr>
+        <tr><th scope="row">500 点</th><td>¥199</td><td>¥39.80</td></tr>
+        <tr><th scope="row">1000 点</th><td>¥400</td><td>¥40.00</td></tr>
+      </tbody>
+    </table>
+    <h2>250 点能用多久？</h2>
+    <p>假设最近 7 天实际扣了 350 点，平均每天消耗 50 点。按相同的用量估算，<strong>250 ÷ 50 = 5 天</strong>。换用其他模型或处理更长的任务时，可以重新计算日均消耗。</p>
+    <h2>点数、订阅额度和 API 余额有什么区别？</h2>
+    <p>订阅额度会按周期恢复。额外点数可补充符合条件的用量，无法延长订阅期限或增加 API 余额。核对消耗时，先确认任务使用的计费方式，再查看对应的用量记录。</p>
+  </main>
+  <footer>资料来源 · OpenAI 帮助中心<br><cite lang="en">ChatGPT rate card for Plus, Pro, and Business</cite></footer>
+</body>
+</html>
