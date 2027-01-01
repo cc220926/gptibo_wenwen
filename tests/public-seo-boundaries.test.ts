@@ -122,6 +122,19 @@ test('SPA navigation updates owned share tags and quotes, removes them on orders
   navigate('product/codex-sms')
   assert.match(share, /本站缺货.*外站/)
   assert.doesNotMatch(share, /"offers"|InStock|自动交付/)
+  catalog.plans.push(
+    offer({ id: 'codex-credits-1000', product_id: 'codex-credits', name: '1000 点' }),
+    offer({ id: 'codex-credits-250', product_id: 'codex-credits', name: '250 点' }),
+    offer({ id: 'codex-credits-500', product_id: 'codex-credits', name: '500 点', enabled: 0 }),
+  )
+  navigate('product/codex-credits')
+  assert.equal(document.title, 'Codex 点数充值价格 · 250 / 1000 点 · 商店')
+  assert.ok(share.includes('property="og:title" content="' + document.title + '"'))
+  catalog.checkoutEnabled = false
+  navigate('product/codex-credits')
+  assert.equal(document.title, 'Codex 点数充值 · 商店')
+  assert.doesNotMatch(share, /1000 点|250 点|InStock/)
+  catalog.checkoutEnabled = true
   catalog.hiddenProductIds = ['codex-sms']
   navigate('product/codex-sms')
   assert.equal(share, '')

@@ -553,8 +553,10 @@ test('public buying guidance distinguishes payment, fulfilment, warranty, locati
     assert.ok(page.includes('充值成功') && page.includes('30 天') && page.includes('封号'))
   }
   const domesticGuide = await read('/help/open-plus-in-china')
-  assert.match(domesticGuide, /class="help-article-answer">可以。/)
-  assert.ok(domesticGuide.includes('datetime="2026-11-24"'))
+  assert.match(domesticGuide, /class="help-article-answer">[^<]*支付宝[^<]*支持地区/)
+  assert.ok(domesticGuide.includes(regions.href))
+  assert.doesNotMatch(domesticGuide, /3 分钟/)
+  assert.ok(domesticGuide.includes('datetime="2027-01-01"'))
 })
 
 function articleCopy(html: string) {
@@ -759,8 +761,8 @@ test('blog links appear only on the main store and only when a valid blog origin
 test('revised buying guides preserve canonical URLs and report their own review dates', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   const guides = [
-    { slug: 'plus-vs-pro', product: 'chatgpt', detail: '先看最近一周的使用量', updated: '2026-12-27' },
-    { slug: 'codex-credits', product: 'codex-credits', detail: '250 点还是 500 点', updated: '2026-12-27' },
+    { slug: 'plus-vs-pro', product: 'chatgpt', detail: 'Pro 200（本站 Pro 10×）', updated: '2027-01-01' },
+    { slug: 'codex-credits', product: 'codex-credits', detail: '250、500 和 1000 点对比', updated: '2027-01-01' },
   ]
   const sitemap = await (await s.get('/sitemap.xml')).text()
   for (const { slug, product, detail, updated } of guides) {
@@ -793,16 +795,17 @@ test('subscription help has distinct canonical pages, official sources and curre
     const html = await (await s.get(path)).text()
     assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), slug)
     assert.match(html, /id="help-article-sources"/, slug)
-    assert.equal(sitemap.split('<loc>' + origin + path + '</loc><lastmod>2026-12-27</lastmod>').length, 2, slug)
+    const updated = ['codex-credits', 'plus-vs-pro'].includes(slug) ? '2027-01-01' : '2026-12-27'
+    assert.equal(sitemap.split('<loc>' + origin + path + '</loc><lastmod>' + updated + '</lastmod>').length, 2, slug)
   }
 })
 
-test('five buying and billing checklists render as accessible tables and keep the current shop', async t => {
+test('buying and billing checklists render as accessible tables and keep the current shop', async t => {
   const s = await fixture(); t.after(() => s.db.close())
   const partner = await s.agent('Guides')
   s.db.prepare("UPDATE partners SET slug='ABC123' WHERE id=?").run(partner.id)
   const checklists = [
-    ['codex-credits', 'codex-reset', '251 至 500 点'],
+    ['codex-credits', 'codex-reset', '501 至 1000 点'],
     ['codex-top-up-or-upgrade', 'codex-credits', '周额度恢复日期'],
     ['plus-rmb-price', 'duplicate-subscription', '银行最终入账'],
     ['plus-to-pro', 'renewal-before-expiry', '旧套餐抵扣'],
@@ -817,7 +820,7 @@ test('five buying and billing checklists render as accessible tables and keep th
       const table = html.match(/<table class="help-checklist" aria-label="[^"]+">([^]*?)<\/table>/)?.[1]
       assert.ok(table && table.includes(detail), slug)
       assert.equal(table.match(/<th scope="col">/g)?.length, 2)
-      assert.equal(table.match(/<th scope="row">/g)?.length, 4)
+      assert.equal(table.match(/<th scope="row">/g)?.length, slug === 'codex-credits' ? 5 : 4)
       assert.ok(html.includes(`href="${base}/help/${next}">${target.title}</a>`), slug)
       if (base) assert.doesNotMatch(html, /href="\/(pricing|help\/|product\/)/)
       else assert.equal(jsonLd(html).find(data => data['@type'] === 'FAQPage').mainEntity[0].acceptedAnswer.text,
@@ -935,7 +938,8 @@ test('home startup keeps purchase facts and product startup lists live prices', 
   const startup = home.match(/<div id="root">([^]*?)<\/main>/)?.[1] ?? ''
   assert.ok(startup, 'startup shell must render')
   assert.match(startup, /<h2 id="storefront-startup-facts-title">购买须知<\/h2>/)
-  assert.match(startup, /多数订单 3 分钟内完成/)
+  assert.doesNotMatch(startup, /3 分钟/)
+  assert.match(startup, /在「我的订单」查看进度/)
   // The warranty line is the canonical text, exclusions included.
   for (const exclusion of ['封号', '多人共享', '反向代理', '违规使用', '主动拒付']) assert.ok(startup.includes(exclusion), exclusion)
   assert.match(startup, /30 天订阅质保/)
@@ -976,6 +980,39 @@ test('price list and search names share one official tier source', async t => {
   const llms = await (await s.get('/llms.txt')).text()
   assert.match(llms, /（官方 Pro 200）：¥/)
   assert.doesNotMatch(llms, /Plus（官方 Plus）/, 'a spec already named after its official plan is not repeated')
+})
+
+test('Codex titles, share metadata and unit prices follow the available packs', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.exec(`UPDATE catalog_plans SET enabled=1, price_cents=CASE id WHEN 'codex-credits-250' THEN 9900 ELSE 19900 END
+    WHERE id IN ('codex-credits-250','codex-credits-500');
+    INSERT INTO catalog_plans(id,product_id,name,price_cents,enabled,updated_at) VALUES
+      ('codex-credits-1000','codex-credits','1000 点',40000,1,0),
+      ('codex-credits-150','codex-credits','150 点',6012,0,0)`)
+  const read = async (path: string) => (await s.get(path)).text()
+  const product = await read('/product/codex-credits')
+  const title = product.match(/<title>(.*?)<\/title>/)?.[1]
+  assert.ok(title?.startsWith('Codex 点数充值价格 · 250 / 500 / 1000 点 · '))
+  assert.ok(product.includes(`property="og:title" content="${title}"`))
+  assert.match(product, /<li>1000 点 · ¥400<\/li>/)
+  const pricing = await read('/pricing')
+  assert.match(pricing, /<th scope="col">每 100 点<\/th>/)
+  for (const [points, unit] of [[250, '39.60'], [500, '39.80'], [1000, '40']]) {
+    const row = pricing.split('<tr>').find(row => row.includes('#plan-codex-credits-' + points))
+    assert.ok(row?.split('</tr>')[0].includes('¥' + unit + '</td>'), String(points))
+  }
+  assert.doesNotMatch(pricing, /#plan-codex-credits-150|¥40[.]08/)
+  assert.match(pricing, /两份 500 点合计 ¥398。一份 1000 点比两份 500 点贵 ¥2/)
+  assert.match(pricing, /href="\/help\/codex-top-up-or-upgrade"/)
+
+  s.db.exec("UPDATE catalog_plans SET enabled=(id='codex-credits-150') WHERE product_id='codex-credits'")
+  const now = Date.now()
+  t.mock.method(Date, 'now', () => now + 16000)
+  assert.match(await read('/product/codex-credits'), /<title>Codex 点数充值价格 · 150 点 · /)
+  const changed = await read('/pricing')
+  assert.match(changed, /¥40[.]08<\/td>/)
+  assert.doesNotMatch(changed, /两份 500 点|两份 250 点|#plan-codex-credits-1000/)
+  assert.match(changed, /href="\/help\/codex-credits"/)
 })
 
 test('prices and comparisons use current enabled offers, including fractional prices', async t => {
