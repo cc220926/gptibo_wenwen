@@ -21,6 +21,12 @@ const browser = await chromium.launch({
 })
 after(() => browser.close())
 
+test('Built storefront discovers all initial styles before application modules', () => {
+  const firstModule = html.search(/<script type="module"|<link rel="modulepreload"/)
+  const lastStyle = html.lastIndexOf('<link rel="stylesheet"')
+  assert.ok(lastStyle >= 0 && lastStyle < firstModule)
+})
+
 function offer(id, name, price_cents) {
   const product_id = id.startsWith('codex-') ? 'codex-credits' : 'chatgpt'
   return { id, name, product_id, price_cents, enabled: 1, renewal_only: 0, version: 1 }

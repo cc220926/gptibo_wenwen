@@ -14,7 +14,13 @@ export default defineConfig({
       handler(html) {
         const css = ['storefront-theme', 'storefront-startup']
           .map(name => readFileSync(new URL('./public/' + name + '.css', import.meta.url), 'utf8')).join('\n')
-        return html.replace('<link rel="stylesheet" href="/storefront-theme.css" />',
+        // Let phones discover render-blocking CSS before the module request queue.
+        // Swap only adjacent Vite tags, keeping stylesheet order and Worker preload hooks intact.
+        const entry = html.replace(
+          /(\s*<script type="module"[^>]*><\/script>(?:\s*<link rel="modulepreload"[^>]*>)*)((?:\s*<link rel="stylesheet"[^>]*>)+)/,
+          '$2$1',
+        )
+        return entry.replace('<link rel="stylesheet" href="/storefront-theme.css" />',
           () => `<style data-storefront-critical>body{margin:0}\n${css}</style>`)
       },
     },
