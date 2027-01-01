@@ -1,5 +1,6 @@
 import TicketWorkspace, { TicketCreator, TicketDetail } from '@/components/ticket-workspace'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
+import { BrandingSettings } from './BrandingSettings'
 import { StoresWorkspace } from './StoresWorkspace'
 import { AnnouncementSettingsPanel } from '@/components/announcement-settings'
 import { SupportContactsPanel } from '@/components/support-contacts'
@@ -478,11 +479,12 @@ function Workspace({
         stores: data.capabilities?.multiStore === false ? (
           <>
             <div className="partner-section-heading">
-              <div><h2>{data.partner.name}的商店</h2><p>通过专属链接分享商店，管理商品价格与客户联系方式。</p></div>
+              <div><h2>专属商店</h2><p>管理商品、店铺形象和客户联系方式。保存后，顾客通过原链接即可查看。</p></div>
               <CopyButton value={url} label="复制商店链接" />
             </div>
             <WorkspaceTabs label="商店管理" items={[
               { value: 'products', label: '商品管理', content: <ProductManagement endpoint={prefix + '/product-order'} plans={data.plans} readOnly={Boolean(preview)} disabled={loading || Boolean(error)} onSaved={saved} storeUrl={url} /> },
+              { value: 'branding', label: '店铺形象', content: <BrandingSettings endpoint={prefix + '/branding'} revision={revision} readOnly={Boolean(preview)} defaultName={data.partner.name} /> },
               { value: 'contacts', label: '联系方式', content: <SupportContactsPanel endpoint={prefix + '/support-contacts'} revision={revision} title="联系方式" description="客户在你的专属商店点击“联系支持”时显示。" readOnly={Boolean(preview)} /> },
               { value: 'announcement', label: '商店公告', content: <AnnouncementSettingsPanel endpoint={prefix + '/announcement'} revision={revision} readOnly={Boolean(preview)} /> },
             ]} />

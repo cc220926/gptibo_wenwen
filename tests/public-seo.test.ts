@@ -98,6 +98,9 @@ test('partner help uses the shared guides with scoped search, product, and order
   s.db.prepare("UPDATE partners SET slug='ABC123' WHERE id=?").run(partner.id)
   s.db.prepare("INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES (?,'plus',11500,15900)").run(partner.id)
   s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
+  assert.match(await (await s.get('/r/ABC123/help/')).text(), /Scoped Shop/)
+  const settings = { name: '远山 & 星河', pageTitle: '', logo: '', description: '', version: 0 }
+  assert.equal((await s.request('/api/partner/branding', settings, partner.cookie)).status, 200)
   for (const base of ['/r/ABC123', '/s/ABC123']) {
     const shop = await s.get(base)
     assert.match(await shop.text(), /data-scoped-help="true"/)
@@ -109,6 +112,7 @@ test('partner help uses the shared guides with scoped search, product, and order
     assert.match(index.headers.get('X-Robots-Tag') ?? '', /noindex/)
     assert.match(index.headers.get('Content-Security-Policy') ?? '', /form-action 'self'/)
     const indexHtml = await index.text()
+    assert.match(indexHtml, /远山 &amp; 星河/)
     assert.ok(indexHtml.includes(`action="${base}/help/"`))
     for (const guide of publicArticles) {
       const res = await s.get(base + '/help/' + guide.slug)
@@ -117,7 +121,7 @@ test('partner help uses the shared guides with scoped search, product, and order
       assert.match(res.headers.get('X-Robots-Tag') ?? '', /noindex/)
       const html = await res.text()
       assert.ok(html.includes(`href="${base}/orders">查看或找回订单`))
-      assert.ok(html.includes(`class="public-store-brand" href="${base}"`))
+      assert.ok(html.includes(`class="public-store-brand" href="${base}">远山 &amp; 星河</a>`))
       assert.ok(html.includes(`href="${base}/help/" aria-current="location"`))
       assert.ok(html.includes(`href="${base}/help/#help-${guide.category}"`))
       assert.doesNotMatch(html, /href="\/(?:orders|product\/|help\/)|storefront-public-catalog|rel="canonical"/)
