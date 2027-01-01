@@ -65,7 +65,7 @@
   color: white;
   font-weight: 600;
 }
-#home .harbor-hero a:hover { background: #004fca; }
+#home .hero-actions a:hover { background: #004fca; }
 .hero-actions svg { margin-right: .35em; }
 .hero-actions button { background: none; border: none; color: var(--harbor-caption,#39465a); padding: .65em 0; cursor: pointer; }
 .hero-actions button:hover { color: var(--harbor-link-hover,#0753aa); }

@@ -12,7 +12,7 @@
   #home .tiles { padding-top: 0; }
   .home-polished :is(a,button,[tabindex]) { scroll-margin: 62px 0 var(--dock-space); }
   #home .hero-actions, #home .wide-label, .payment-notes,
-  #home .harbor-heading :is(svg,.mark), .harbor-plans strong:empty,
+  #home :is(h2.harbor-heading,.harbor-heading h2) > :is(svg,.mark), .harbor-plans strong:empty,
   .harbor-assurances [aria-controls=privacy-tips], .account-link [data-account-price] { display: none; }
   #home .phone-ui, .home-polished .harbor-quick { display: flex; align-items: center; }
   .harbor-hero {
@@ -42,6 +42,7 @@
     box-shadow: inset 0 1px 0 #ffffff38, 0 3px 8px #00677316;
   }
   #home .mobile-actions a + a { padding-inline: 0; gap: .38em; color: var(--ink); background: transparent; }
+  #home .mobile-actions a + a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .22em; }
   .harbor-hours { margin-top: .78em; gap: .42em; font-size: clamp(10px,2.84vw,15px); font-weight: 500; color: var(--ink); letter-spacing: 0; }
   .harbor-hours span { border-left: 1px solid #7594a7; margin-left: .45em; padding-left: 1em; line-height: 1; }
   #home .tiles .chiclets {
@@ -249,6 +250,7 @@
   [aria-controls=home-feedback]::before { content: none; }
   .harbor-answer { font-size: 14px; padding: 14px; scroll-margin: 66px 0 var(--dock-space); }
   .harbor-help .harbor-answer { margin: 0; border-radius: 0; }
+  .home-polished .feedback { scroll-margin-bottom: var(--dock-space); }
   [aria-controls=home-feedback][aria-expanded=false] + .feedback,
   .home-polished .harbor-footer::after,
   .home-polished .harbor-footer:not([data-expanded]) :is(.harbor-links,.harbor-signature) { display: none; }

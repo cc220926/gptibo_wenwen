@@ -167,8 +167,18 @@ export function startEffects(root, get) {
     }
     placeHelp()
     on(phone, 'change', placeHelp)
+    const revealPanel = id => {
+      if (!phone.matches) return
+      // Leave room for the copyright and About link after the footer links.
+      const block = id === 'harbor-links' ? 'start' : 'nearest'
+      root.getElementById(id).scrollIntoView({ block, behavior: reduced() ? 'instant' : 'smooth' })
+    }
     for (const button of $$('[aria-controls=home-feedback], [aria-controls=harbor-links]')) {
-      on(button, 'click', () => toggleSection(button, button.getAttribute('aria-expanded') !== 'true'))
+      on(button, 'click', () => {
+        const open = button.getAttribute('aria-expanded') !== 'true'
+        toggleSection(button, open)
+        if (open) revealPanel(button.getAttribute('aria-controls'))
+      })
     }
     const dock = $('.harbor-dock')
     const motion = $('.motion-switch')
@@ -261,9 +271,7 @@ export function startEffects(root, get) {
           trigger.setAttribute('aria-expanded', String(expanded))
           panel.hidden = !expanded
         }
-        if (open && phone.matches) {
-          root.getElementById(id).scrollIntoView({ block: 'nearest', behavior: reduced() ? 'instant' : 'smooth' })
-        }
+        if (open) revealPanel(id)
       })
     }
   }

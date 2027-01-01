@@ -22,6 +22,11 @@ export function HomeNavigation(props: Props) {
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const nav = useRef<HTMLElement>(null)
+  const openMenuSupport = () => {
+    // The menu item disappears when the dialog opens. Give it a visible return target.
+    toggle.current?.focus({ preventScroll: true })
+    props.onSupport()
+  }
   useEffect(() => {
     if (!open) return
     const outside = (event: Event) => {
@@ -49,7 +54,7 @@ export function HomeNavigation(props: Props) {
       {props.helpHref ? <a href={props.helpHref}>帮助中心</a> : <button onClick={props.onHelp}>帮助中心</button>}
       {props.blogHref && <a href={props.blogHref}>教程笔记</a>}
       {props.hasPlans && <button className="mobile-only" onClick={() => jump('home-plans')}>套餐价格</button>}
-      {!props.goHome && <button className="harbor-support" aria-haspopup="dialog" onClick={props.onSupport}><Headset size={19}/>联系客服</button>}
+      {!props.goHome && <button className="harbor-support" aria-haspopup="dialog" onClick={openMenuSupport}><Headset size={19}/>联系客服</button>}
       <button className="header-search" aria-label="搜索商品" aria-haspopup="dialog" onClick={props.onSearch}><Search size={20} /><span className="mobile-only">搜索商品</span></button>
       {theme}
       <button className="language-button" lang="en" aria-label="Switch to English" onClick={props.onEnglish}>EN</button>
