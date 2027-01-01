@@ -1,3 +1,4 @@
+import { retentionNotice, sessionRisk } from './privacy.ts'
 // Static editorial text only. Never interpolate catalog or customer data here.
 export const purchaseGuides = new Map([
   ['/product/chatgpt', {
@@ -15,5 +16,5 @@ export const purchaseGuides = new Map([
 export function purchaseGuideMarkup(path: string) {
   const guide = purchaseGuides.get(path)
   if (!guide) return ''
-  return `<section class="purchase-reading"><h2>${guide.title}</h2><p>${guide.text}</p><p>${guide.links.map(([href, label]) => `<a href="${href}">${label}</a>`).join(' · ')}</p></section>`
+  return `<section class="purchase-reading"><h2>${guide.title}</h2><p>${guide.text}</p><p>${sessionRisk}${retentionNotice} <a href="/privacy">隐私政策</a></p><p>${guide.links.map(([href, label]) => `<a href="${href}">${label}</a>`).join(' · ')}</p></section>`
 }

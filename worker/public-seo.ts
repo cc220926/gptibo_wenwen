@@ -1,3 +1,4 @@
+import { privacyBody } from './privacy.ts'
 import { purchaseGuideMarkup } from '../shared/purchase-guides.ts'
 import { escapeHtml as escape, jsonLdTags as ld, openGraphTags as og, storefrontHeadMarkup, type StructuredData } from '../shared/public-seo-tags.ts'
 import { serializePublicBootstrap } from '../shared/public-bootstrap.ts'
@@ -388,7 +389,7 @@ function shopScope(pathname: string) {
   return { base: '/' + kind + '/' + slug, slug, path }
 }
 // React replaces the initial view for browsers. All clients receive the same HTML.
-const startupRecovery = '<p class="storefront-startup-recovery"><a href="' + pricingPath + '">价格表</a> · <a href="/help/">购买指南</a> · <a href="/about">关于我们</a> · <a href="/help/after-sales">售后与退款说明</a>。页面加载遇到问题时，可以<a href="">重新加载</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后可查看完整商店。</p></noscript>'
+const startupRecovery = '<p class="storefront-startup-recovery"><a href="' + pricingPath + '">价格表</a> · <a href="/help/">购买指南</a> · <a href="/about">关于我们</a> · <a href="/privacy">隐私政策</a> · <a href="/help/after-sales">售后与退款说明</a>。页面加载遇到问题时，可以<a href="">重新加载</a>。</p><noscript><p>当前浏览器未启用 JavaScript，启用后可查看完整商店。</p></noscript>'
 const startupShell = (brand: string) => `<main class="storefront-startup" data-storefront-startup aria-labelledby="storefront-startup-title"><p class="storefront-startup-brand">${escape(brand)}</p><p id="storefront-startup-title" class="storefront-startup-title" role="status">正在加载页面…</p><div class="storefront-startup-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i><i></i></div></div>${startupRecovery}</main>`
 const harborAssets = '<link rel="preload" as="image" href="/harbor/watercolor-mobile.webp" media="(max-width: 760px)" fetchpriority="high"><link rel="preload" as="image" href="/harbor/watercolor.webp" media="(min-width: 761px)" fetchpriority="high"><link rel="stylesheet" href="/storefront-home-first-paint.css"><script src="/storefront-home-appearance.js"></script>'
 const withHarborAssets = (html: string) => html.replace(/<script type="module"(?=[^]*<\/head>)|<\/head>/, match => harborAssets + match)
@@ -594,7 +595,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
           ${productHref ? `<a href="${escape(productHref)}">查看商品与教程</a>` : ''}
         </div>
       </section>
-      <p class="public-date">内容核对日期 <time datetime="${updated}">${updated}</time>${base ? '' : ' · <a href="/about#editorial">本站编辑与纠错说明</a>'}</p>
+      <p class="public-date">内容核对日期 <time datetime="${updated}">${updated}</time>${base ? '' : ' · <a href="/about#editorial">本站编辑与纠错说明</a> · <a href="/privacy">隐私政策</a>'}</p>
     </article>
     <aside class="help-article-rail" aria-label="帮助导航">
       <nav class="help-topic" aria-label="浏览帮助分类">
@@ -678,6 +679,10 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   const base = scope?.base ?? ''
   const path = scope?.path ?? url.pathname
   const blog = scope ? null : blogLinks(env)
+  if (!scope && path === '/privacy') {
+    const brand = env.STOREFRONT_SEO_BRAND_NAME?.trim() || '商店'
+    return htmlResponse(request, document('隐私政策 · ' + brand, '订单资料、登录凭据的使用、保存与删除。', '', privacyBody, brand, false, true, ''), 200, false)
+  }
   if (path === '/robots.txt') {
     const body = robotsText(origin)
     return secureResponse(request, new Response(request.method === 'HEAD' ? null : body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }))

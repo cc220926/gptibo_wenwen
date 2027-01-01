@@ -1,3 +1,4 @@
+import { retentionNotice, sessionRisk } from './privacy.ts'
 import { codexGuides } from './codex-guides.ts'
 import { chatgptGuides } from './chatgpt-guides.ts'
 
@@ -204,10 +205,11 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'account-credentials', category: 'account', title: '给自己的 ChatGPT 账号充值，为什么需要 Session？',
-    updated: '2026-12-17',
+    updated: '2027-01-01',
     answer: '给自己的 ChatGPT 账号开通或续费 Plus、Pro，或者充值 Codex 点数，都需要这个账号的完整 Session。Session 是 ChatGPT 的登录凭据，充值服务用它访问你指定的账号并办理充值。你不用把登录密码发给客服。',
     keywords: '自有账号 直充 Session 登录凭据 密码 邮箱 客服 充值账号 成品号 接码',
     sections: [
+      { title: '提交前需要了解什么？', paragraphs: [sessionRisk, retentionNotice] },
       { title: '怎么确认充到哪个账号？', paragraphs: ['付款确认后，打开原订单的「连接你的账号」。确认充值前，请核对「充值目标账号」显示的邮箱。下单时填写的收件邮箱用来接收订单通知，两者可以不同。'] },
       { title: '买成品号或接码也需要 Session 吗？', paragraphs: [separateDelivery, '请勿向客服或外站发送登录凭据。'] },
     ],
@@ -229,10 +231,12 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'save-session', category: 'account', title: '加密保存 Session 有什么用？可以取消吗？',
-    answer: '如果原订单提供加密保存选项，勾选后可在资料仍有效且订单允许时，用原资料重试同一笔订单。你可以在提交前取消勾选。',
-    keywords: '默认勾选 取消保存 不保存 保留资料 保存期限 留存 账号资料 数据安全',
+    updated: '2027-01-01',
+    answer: retentionNotice,
+    keywords: '默认不勾选 删除已存资料 取消保存 不保存 保留资料 保存期限 留存 账号资料 数据安全',
     sections: [
       { title: '保存只用于这笔订单', paragraphs: ['页面出现「加密保存 Session」时，提交前可以自行选择。取消勾选后仍可继续提交；如果之后需要重试，再按订单提示提供资料。'] },
+      { title: '提交后如何撤回保存？', paragraphs: ['打开原订单，点「删除已存资料」并确认。删除后无法恢复本站重试副本，订单、付款和已发出的任务不变。同步中可稍后再试。找不到入口时请联系订单客服。', sessionRisk] },
       { title: '保存后资料也可能失效', paragraphs: ['原资料能否继续使用，以订单上显示的状态和按钮为准。如果页面提示资料不可用，请在原订单提交新的 Session。'] },
     ],
   },

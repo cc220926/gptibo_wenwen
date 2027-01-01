@@ -219,3 +219,19 @@ test('main shop buying links do not spend catalog budget and both products link 
     assert.ok(html.includes('href="/help/' + slug + '"'), product)
   }
 })
+
+test('privacy notice and help remain available without catalog reads', async t => {
+  const s = await setup(false)
+  t.after(() => s.db.close())
+  for (const path of ['/privacy', '/help/save-session', '/help/account-credentials']) {
+    const response = await s.get(path)
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    assert.match(html, /默认不保存重试副本/)
+    assert.match(html, /最长 30 天/)
+    assert.match(html, /履约服务商/)
+    if (path !== '/privacy') assert.match(html, /href="\/privacy"/)
+    else assert.match(html, /删除已存资料/)
+  }
+  assert.deepEqual(s.stats(), { reads: 0, limits: 0 })
+})

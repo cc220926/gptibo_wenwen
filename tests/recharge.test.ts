@@ -173,7 +173,7 @@ test('channel two full_session_required is a definitive non-submission and permi
   const endpoint = `/api/orders/${order.id}/fulfillment`
   await s.query(order.id,buyer);s.setPayment('paid');await s.query(order.id,buyer)
   s.override(path=>path==='/v1/redemptions'?Response.json({error:{code:'full_session_required',retryable:false,message:'PRIVATE-FULL-TOKEN'}},{status:422}):undefined)
-  const denied = await s.call(endpoint, { action: 'submit', key, customerConfirmedEmail: true, retainCredential: true, credential: { mode: 'session', session } }, buyer)
+  const denied = await s.call(endpoint, { action: 'submit', key, customerConfirmedEmail: true, retentionConsent: 'opt-in-v1', retainCredential: true, credential: { mode: 'session', session } }, buyer)
   assert.match(await denied.text(),/完整.*Session/)
   const current=(await(await s.call('/api/orders/'+order.id,undefined,buyer)).json()).order
   assert.equal(current.status,'failed');assert.equal(current.fulfillment.canSubmit,true)
@@ -245,7 +245,7 @@ test('encryption failure before dispatch permits canceling retention on the same
   assert.equal(paid.fulfillment.canRetainCredential, true)
   s.env.CDK_ENCRYPTION_KEY = ''
   const submit = (retainCredential: boolean) => s.call(`/api/orders/${order.id}/fulfillment`, {
-    action: 'submit', key, customerConfirmedEmail: true, retainCredential, credential: { mode: 'session', session },
+    action: 'submit', key, customerConfirmedEmail: true, retentionConsent: 'opt-in-v1', retainCredential, credential: { mode: 'session', session },
   }, buyer)
 
   const unavailable = await submit(true)
@@ -269,7 +269,7 @@ test('disabled Session retention ignores old client opt-ins while allowing ordin
     s.env.RECHARGE_SAVED_CREDENTIALS_ENABLED = flag
     const buyer = await s.buyer(), order = await s.create(buyer)
     await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
-    const r = await s.call(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key: crypto.randomUUID(), customerConfirmedEmail: true, retainCredential: true, credential: { mode: 'session', session } }, buyer)
+    const r = await s.call(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key: crypto.randomUUID(), customerConfirmedEmail: true, retentionConsent: 'opt-in-v1', retainCredential: true, credential: { mode: 'session', session } }, buyer)
     assert.equal(r.status, 200, await r.clone().text())
     assert.equal(s.db.prepare('SELECT COUNT(*) n FROM recharge_saved_credentials').get()!.n, 0)
     const current = (await r.json()).order
@@ -377,7 +377,7 @@ test('unknown submission reuses the original key and bytes even after token expi
   await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
   const raw = JSON.stringify({ user: { email: 'target@example.test' }, accessToken: 'OPAQUE-TOKEN', expires: new Date(Date.now() + 3600000).toISOString() })
   s.override(path => { if (path === '/v1/redemptions') throw new Error('lost request') })
-  assert.equal((await s.call(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key, customerConfirmedEmail: true, retainCredential: true, credential: { mode: 'session', session: raw } }, buyer)).status, 503)
+  assert.equal((await s.call(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key, customerConfirmedEmail: true, retentionConsent: 'opt-in-v1', retainCredential: true, credential: { mode: 'session', session: raw } }, buyer)).status, 503)
   s.db.prepare('UPDATE recharge_saved_credentials SET credential_expires_at=1').run()
   s.override(undefined)
   const response = await s.call(`/api/orders/${order.id}/fulfillment`, { action: 'retry-saved', key, sourceAttemptId: key, customerConfirmedEmail: true }, buyer)
@@ -3964,3 +3964,47 @@ for (const state of ['payment-notice', 'paid', 'expired', 'refund-hold']) {
     assert.equal(s.calls.filter(c => c.path === '/v1/orders').length, 1)
   })
 }
+
+test('an older preselected client can complete a paid submission without creating a retry copy', async t => {
+  const s = setup(t)
+  s.env.RECHARGE_SAVED_CREDENTIALS_ENABLED = 'true'
+  s.env.CDK_ENCRYPTION_KEY = Buffer.alloc(32, 51).toString('base64')
+  const buyer = await s.buyer(), order = await s.create(buyer)
+  await s.query(order.id, buyer)
+  s.setPayment('paid')
+  await s.query(order.id, buyer)
+  const result = await s.call(`/api/orders/${order.id}/fulfillment`, {
+    action: 'submit', key: crypto.randomUUID(), customerConfirmedEmail: true,
+    retainCredential: true, credential: { mode: 'session', session },
+  }, buyer)
+  assert.equal(result.status, 200)
+  assert.equal((await result.json()).order.fulfillment.savedCredential, null)
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM recharge_saved_credentials').get()!.n, 0)
+  assert.equal(s.calls.filter(c => c.path === '/v1/redemptions').length, 1)
+})
+
+for (const phase of ['processing', 'failed']) test('forget only the confirmed retry copy without changing a ' + phase + ' order', async t => {
+  const s = await retainedSetup(t)
+  if (phase === 'failed') await s.failSubscription()
+  const endpoint = `/api/orders/${s.order.id}/fulfillment`
+  const forget = (attemptId = s.key, cookie = s.buyer) => s.call(endpoint, { action: 'forget-saved', attemptId }, cookie)
+  const snapshot = () => s.db.prepare('SELECT id,status,payment_status,version,last_event_id FROM orders WHERE id=?').get(s.order.id)
+  const before = snapshot()
+  const requests = s.calls.length
+  const stranger = (await s.call('/api/orders/client', {})).headers.get('Set-Cookie')!.split(';')[0]
+  assert.equal((await forget(s.key, stranger)).status, 404)
+  assert.equal((await forget('bad')).status, 400)
+  assert.equal((await forget(crypto.randomUUID())).status, 409)
+  s.db.prepare('UPDATE recharge_orders SET lease_until=? WHERE order_id=?').run(Date.now()+60000, s.order.id)
+  assert.equal((await forget()).status, 409)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM recharge_saved_credentials').get()!.n, 1)
+  s.db.prepare('UPDATE recharge_orders SET lease_until=0 WHERE order_id=?').run(s.order.id)
+  for (let n=0; n<2; n++) {
+    const result = await forget()
+    assert.equal(result.status, 200)
+    assert.equal((await result.json()).order.fulfillment.savedCredential, null)
+  }
+  assert.equal(s.db.prepare('SELECT count(*) n FROM recharge_saved_credentials').get()!.n, 0)
+  assert.deepEqual(snapshot(), before)
+  assert.equal(s.calls.length, requests)
+})

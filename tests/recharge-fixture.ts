@@ -107,7 +107,7 @@ export async function retainedSetup(t: Context, rawSession = session) {
   const buyer = await s.buyer(), order = await s.create(buyer)
   await s.query(order.id, buyer); s.setPayment('paid'); await s.query(order.id, buyer)
   const key = crypto.randomUUID()
-  const submit = (raw: string, retain = true, attemptKey = crypto.randomUUID()) => s.call(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key: attemptKey, customerConfirmedEmail: true, retainCredential: retain, credential: { mode: 'session', session: raw } }, buyer)
+  const submit = (raw: string, retain = true, attemptKey = crypto.randomUUID()) => s.call(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key: attemptKey, customerConfirmedEmail: true, retentionConsent: 'opt-in-v1', retainCredential: retain, credential: { mode: 'session', session: raw } }, buyer)
   assert.equal((await submit(rawSession, true, key)).status, 200)
   const read = async () => (await (await s.call('/api/orders/' + order.id, undefined, buyer)).json()).order
   const failSubscription = async () => {

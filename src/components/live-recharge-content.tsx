@@ -1,3 +1,4 @@
+import { retentionNotice, sessionRisk } from '../../shared/privacy'
 import { useId, useState } from 'react'
 import { ArrowRight, CircleHelp, LoaderCircle, LockKeyhole, MessageCircle, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -16,7 +17,7 @@ import { needsRechargeReview, RECHARGE_STAGES, rechargeStage } from '../../share
 import '@/styles/live-checkout.css'
 
 type SessionFormProps = {
-  session: string; confirmed: boolean; touched: boolean; busy?: '' | 'query' | 'check' | 'submit' | 'retry-saved'
+  session: string; confirmed: boolean; touched: boolean; busy?: '' | 'query' | 'check' | 'submit' | 'retry-saved' | 'forget-saved'
   precheckRequired?: boolean; precheck?: SessionPrecheck | null
   retryMode?: 'session' | 'access_token' | null; retryKey?: string | null; failed?: boolean
   retention?: { checked: boolean; onChange: (checked: boolean) => void }
@@ -48,11 +49,12 @@ export function LiveSessionForm({ session, confirmed, touched, busy = '', preche
             <Checkbox id="live-account-confirmation" checked={confirmed} onCheckedChange={onConfirmChange} disabled={Boolean(busy) || !input.credential} />
             <FieldLabel htmlFor="live-account-confirmation">我已核对账号，并授权本次充值</FieldLabel>
           </Field>
+          <p className="session-privacy">{sessionRisk}<a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p>
           {retention && <Field orientation="horizontal" className="live-account-confirmation live-retention-consent">
             <Checkbox id="live-session-retention" checked={retention.checked} onCheckedChange={retention.onChange} disabled={Boolean(busy) || !input.credential} aria-describedby="live-session-retention-note" />
             <div>
               <FieldLabel htmlFor="live-session-retention">加密保存 Session，便于本订单重试</FieldLabel>
-              <p id="live-session-retention-note">最多保存 30 天，仅用于本订单。资料可能提前失效。</p>
+              <p id="live-session-retention-note">{retentionNotice}</p>
             </div>
           </Field>}
           <AsyncButton type="submit" className="primary-action" loading={busy === 'submit' || busy === 'check'} pendingLabel={busy === 'check' ? '正在检测账号' : retryKey ? '正在核对原提交' : '正在提交充值'} disabled={Boolean(busy) || !input.credential || !confirmed}>{retryKey ? '核对原提交' : precheckRequired ? precheck ? '重新检测并充值' : '检测账号并充值' : failed ? '重新提交 Session' : '提交并充值'} <ArrowRight size={16} /></AsyncButton>
