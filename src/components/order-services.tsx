@@ -1,4 +1,4 @@
-import { sessionRisk, retentionNotice } from '../../shared/privacy'
+import { sessionNotice, retentionNotice } from '../../shared/privacy'
 import type { VerificationProof, VerificationState } from '@/lib/order-client'
 import type { ConversionAttempt } from '@/lib/conversion-tracking'
 import { storefrontShopSlug } from '@/lib/storefront-routing'
@@ -106,7 +106,7 @@ export function PurchaseEmail({ conversionAttempt, couponAvailable = false, shop
     {paymentMethods !== undefined && method && <dl className="purchase-fee-summary" aria-live="polite"><div><dt>商品金额</dt><dd>¥{payablePrice.toFixed(2)}</dd></div><div><dt>平台手续费（{feeBps / 100}%）</dt><dd>¥{(feeCents / 100).toFixed(2)}</dd></div><div><dt>实付金额</dt><dd>¥{((Math.round(payablePrice * 100) + feeCents) / 100).toFixed(2)}</dd></div></dl>}
     {chatgptTerms && <div className="purchase-terms">
       <p className="purchase-terms-emphasis"><Info size={17} aria-hidden="true" /><strong>付款后需提交完整 Session。默认不保存重试副本。</strong></p>
-      <details className="purchase-terms-details"><summary>下单须知</summary><div><p>{sessionRisk}{retentionNotice} <a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p><p>请核对 {chatgptTerms.planName} 套餐及金额。付款后按订单指引连接 ChatGPT 账号，在原订单查看进度与结果。等待或超时时请勿重复下单。</p>{chatgptTerms.supportsWarranty === false && <p>该商品不支持售后质保，购买后无法提交售后申请。</p>}{chatgptTerms.purchaseNote?.trim() && <p>{chatgptTerms.purchaseNote}</p>}</div></details>
+      <details className="purchase-terms-details"><summary>下单须知</summary><div><p>{sessionNotice}{retentionNotice} <a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p><p>请核对 {chatgptTerms.planName} 套餐及金额。付款后按订单指引连接 ChatGPT 账号，在原订单查看进度与结果。等待或超时时请勿重复下单。</p>{chatgptTerms.supportsWarranty === false && <p>该商品不支持售后质保，购买后无法提交售后申请。</p>}{chatgptTerms.purchaseNote?.trim() && <p>{chatgptTerms.purchaseNote}</p>}</div></details>
       <label className="purchase-terms-consent"><input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)} disabled={busy} /><span>我已确认套餐、金额及下单须知。</span></label>
     </div>}
     <OrderVerification key={verificationRevision} conversionAttempt={conversionAttempt} onChange={setVerification} />

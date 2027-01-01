@@ -1,4 +1,4 @@
-import { retentionNotice, sessionAccess, sessionRisk, supportPrivacy } from './privacy.ts'
+import { retentionNotice, sessionNotice, supportPrivacy } from './privacy.ts'
 import { codexGuides } from './codex-guides.ts'
 import { chatgptGuides } from './chatgpt-guides.ts'
 
@@ -206,10 +206,10 @@ export const publicArticles: readonly PublicArticle[] = [
   {
     slug: 'account-credentials', category: 'account', title: '给自己的 ChatGPT 账号充值，为什么需要 Session？',
     updated: '2027-01-01',
-    answer: '办理自有 ChatGPT 账号的 Plus、Pro 订阅或 Codex 点数充值时，本站及履约服务商需要处理完整 Session，用于核对账号、核验资格和办理充值。',
+    answer: '办理自有 ChatGPT 账号的 Plus、Pro 订阅或 Codex 点数充值时，本站及履约服务商需要处理完整 Session。提交的 Session 用于核对账号和办理本次充值。',
     keywords: '自有账号 直充 Session 登录凭据 密码 邮箱 客服 充值账号 成品号 接码',
     sections: [
-      { title: '谁能访问账号？', paragraphs: [sessionAccess, supportPrivacy] },
+      { title: '谁能访问账号？', paragraphs: [supportPrivacy] },
       { title: '充值资料会保存多久？', paragraphs: [retentionNotice] },
       { title: '怎么确认充到哪个账号？', paragraphs: ['付款确认后，打开原订单的「连接你的账号」。确认充值前，请核对「充值目标账号」显示的邮箱。下单时填写的收件邮箱用来接收订单通知，两者可以不同。'] },
       { title: '买成品号或接码也需要 Session 吗？', paragraphs: [separateDelivery] },
@@ -226,19 +226,19 @@ export const publicArticles: readonly PublicArticle[] = [
         ['复制时，从开头的 ', { code: '{' }, ' 到结尾的 ', { code: '}' }, ' 都要包含。手机上可以用「全选」，保留页面返回的完整内容。'],
         '如果仍提示核验失败，关闭获取页的自动翻译，暂时停用可能改写页面内容的插件，再刷新并重新复制。也可以换个浏览器重新登录并获取，两步都在同一浏览器完成。',
       ] },
-      { title: '3. 回原订单按提示重试', paragraphs: ['打开「我的订单」，找到已付款的原订单，进入「连接你的账号」。如果显示「更换 Session 后重试」，先点它打开表单。如果表单已展开，直接粘贴新获取的 Session，核对表单显示的账号，再按页面提示提交。', '如果显示「提交待确认」，先点「刷新进度」。仍待确认时，按提示用原资料核对同一次提交，等订单允许更换资料时再提交新的 Session。'] },
+      { title: '3. 回原订单按提示重试', paragraphs: ['打开「我的订单」，找到已付款的原订单，进入「连接你的账号」。如果显示「更换 Session 后重试」，按订单提示打开表单，粘贴新获取的 Session，核对表单显示的账号，再按页面提示提交。', '如果显示「提交待确认」，先点「刷新进度」。仍待确认时，按提示用原资料核对同一次提交，等订单允许更换资料时再提交新的 Session。'] },
       { title: '4. 这些情况请联系客服', paragraphs: ['重新登录并完整复制后仍报错、已付款却找不到重试入口，或刷新后一直显示提交待确认时，在原订单点「联系客服」。提供订单号和报错文字即可。请把 Session 留在订单表单内，截图中也要遮住登录凭据。'] },
     ],
   },
   {
-    slug: 'save-session', category: 'account', title: '加密保存 Session 有什么用？可以取消吗？',
+    slug: 'save-session', category: 'account', title: '充值后会保存 Session 吗？',
     updated: '2027-01-01',
     answer: retentionNotice,
-    keywords: '默认不勾选 删除已存资料 取消保存 不保存 保留资料 保存期限 留存 账号资料 数据安全',
+    keywords: '不保存 Session 资料删除 历史副本 重新提交 充值资料',
     sections: [
-      { title: '不保存时，资料怎么处理？', paragraphs: [sessionRisk, '不勾选时，本站不会为之后的重试保留副本。'] },
-      { title: '提交后如何撤回保存？', paragraphs: ['打开原订单，点「删除已存资料」并确认。删除后无法恢复本站重试副本，订单、付款和已发出的任务不变。同步中可稍后再试。找不到入口时请联系订单客服。', supportPrivacy] },
-      { title: '保存后资料也可能失效', paragraphs: ['原资料能否继续使用，以订单上显示的状态和按钮为准。如果页面提示资料不可用，请在原订单提交新的 Session。'] },
+      { title: '充值资料用于什么？', paragraphs: [sessionNotice, '本站及履约服务商会在处理本次订单时使用这些资料。'] },
+      { title: '之前保存的资料怎么办？', paragraphs: ['本站已取消保存功能。历史副本由系统清理；正在同步的订单会在本次同步结束后清理。订单、支付和售后记录单独保存。'] },
+      { title: '如果需要重试怎么办？', paragraphs: ['在原订单查看处理结果。订单允许重新提交时，按提示提供 Session 继续办理，无需再次付款。如果显示「提交待确认」，先刷新进度；仍未确认时，按原订单提示核对同一次提交。', supportPrivacy] },
     ],
   },
   {

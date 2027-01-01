@@ -1,4 +1,4 @@
-import { retentionNotice, sessionRisk } from '../shared/privacy'
+import { retentionNotice, sessionNotice } from '../shared/privacy'
 import { purchaseGuides } from '../shared/purchase-guides'
 import './styles/watercolor.css'
 import { observePurchaseButton } from './storefront-design/purchase-visibility'
@@ -78,7 +78,7 @@ function ReadingGuide({ path }: { path: string }) {
   const guide = purchaseGuides.get(path)
   if (!guide) return null
   return <section className="purchase-reading"><h2>{guide.title}</h2><p>{guide.text}</p>
-    <p>{sessionRisk}{retentionNotice} <a href="/privacy">隐私政策</a></p>
+    <p>{sessionNotice}{retentionNotice} <a href="/privacy">隐私政策</a></p>
     <p>{guide.links.map(([href, label], i) => <span key={href}>{i > 0 && ' · '}<a href={href}>{label}</a></span>)}</p>
   </section>
 }

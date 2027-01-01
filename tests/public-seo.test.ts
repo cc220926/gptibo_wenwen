@@ -678,7 +678,7 @@ test('public buying guidance distinguishes payment, fulfilment, warranty, locati
   ]) {
     assert.ok(!genericWarning.test(page), path + ' should answer the buying question without the generic warning')
   }
-  assert.match(articleCopy(credentials), /Session\s*是[^。<]{0,20}登录凭据/)
+  assert.match(articleCopy(credentials), /Session 用于核对账号和办理本次充值/)
   const regions = new URL(supportedRegionsSource.href)
   assert.equal(regions.hostname, 'help.openai.com')
   assert.match(regions.pathname, /^\/en\/articles\/7947663-/)

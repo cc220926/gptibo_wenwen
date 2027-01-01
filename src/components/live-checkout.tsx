@@ -8,7 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { LiveSessionForm, LiveRechargeProcessing, LiveRechargeSuccess } from './live-recharge-content'
 import { CheckoutStageTransition } from './checkout-stage-transition'
 import { PaymentCard } from './payment-card'
-import { AsyncButton, PaymentConfirmed, PaymentMessage } from './payment-feedback'
+import { PaymentConfirmed, PaymentMessage } from './payment-feedback'
 import { useOrderSupportGuide } from '@/lib/order-support-guide'
 import { api, errorMessage, RequestError } from '@/lib/api'
 import { requestLane } from '@/lib/request-lane'
@@ -22,7 +22,6 @@ import { needsRechargeReview } from '../../shared/recharge-progress'
 import { confirmedPriceAdjustment, fullyRefunded, rechargePollingStopped } from '@/lib/demo-orders'
 import { priceAdjustmentText } from '../../shared/platform-order-status'
 import { paymentDeadline } from '../../shared/payment-window'
-import { RECHARGE_RETENTION_UNAVAILABLE } from '../../shared/recharge-credential'
 import { publicAlipayQr } from '../../shared/public-payment'
 import '@/styles/live-checkout.css'
 
@@ -30,22 +29,10 @@ type Props = { order: ServerOrder; open: boolean; onUpdated?: () => void; onOrde
 export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders, error, refreshTarget, refreshDisabled, transport = api, initialSession = '' }: Props) {
   const [session, setSession] = useState(initialSession)
   const [confirmed, setConfirmed] = useState(false)
-  const [retainCredential, setRetainCredential] = useState(false)
-  const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null)
-  const [removed, setRemoved] = useState(false)
-  const [removeError, setRemoveError] = useState('')
-  if (!open && (retainCredential || confirmRemoval || removed)) {
-    setRetainCredential(false)
-    setConfirmRemoval(null)
-    setRemoved(false)
-  }
-  const [showReplacement, setShowReplacement] = useState(false)
   const [touched, setTouched] = useState(false)
-  const [busy, setBusy] = useState<'' | 'query' | 'check' | 'submit' | 'retry-saved' | 'forget-saved'>('')
+  const [busy, setBusy] = useState<'' | 'query' | 'check' | 'submit'>('')
   const [precheck, setPrecheck] = useState<SessionPrecheck | null>(null)
   const checkAbort = useRef<AbortController | null>(null)
-  const draftScope = useRef(0)
-  useLayoutEffect(() => () => { draftScope.current++ }, [open])
   useEffect(() => { if (!open) checkAbort.current?.abort() }, [open])
   useEffect(() => () => { checkAbort.current?.abort() }, [])
   const [failure, setFailure] = useState('')
@@ -56,7 +43,6 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
   const submitting = useRef(false)
   const lane = useRef(requestLane())
   const attemptKey = useRef<string | undefined>(undefined)
-  const savedAttemptKey = useRef<{ source: string; key: string } | null>(null)
   const latestOrder = useRef(order)
   useLayoutEffect(() => { latestOrder.current = order }, [order])
   const callbacks = useRef({ onUpdated, onOrderUpdated, transport })
@@ -72,8 +58,6 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
   const review = needsRechargeReview(info.rechargeStatus, info.progressStage)
   const unknown = info.rechargeStatus === 'unknown'
   const canSubmit = info.canSubmit && order.paymentStatus === 'paid' && !paused && !info.financialHold
-  const retentionAvailable = canSubmit && Boolean(info.canRetainCredential) && !unknown && !info.retryKey
-  const saved = canSubmit && info.canRetainCredential ? info.savedCredential : null
   const failed = order.status === 'failed' || info.rechargeStatus === 'rejected'
   const failureTitle = info.failureCode === 'account_has_subscription' ? '当前订阅尚未到期' : info.message?.includes('登录凭据已失效') ? 'Session 已失效' : '充值失败'
   const deadline = paymentDeadline(order.createdAt, info.expiresAt)
@@ -122,55 +106,17 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
     return () => { stop(); controller.abort() }
   }, [watching, order.id])
 
-  async function forgetSaved() {
-    if (!open || !confirmRemoval || submitting.current || busy || confirmRemoval !== info.savedCredential?.attemptId) return
-    submitting.current = true
-    setBusy('forget-saved')
-    setRemoveError('')
-    try {
-      await lane.current.run(async () => {
-        const result = await transport<{ order: ServerOrder }>(`/api/orders/${order.id}/fulfillment`, {
-          action: 'forget-saved', attemptId: confirmRemoval,
-        })
-        callbacks.current.onOrderUpdated?.(result.order)
-        setRemoved(!result.order.fulfillment?.savedCredential)
-        setRetainCredential(false)
-        setConfirmRemoval(null)
-        savedAttemptKey.current = null
-      })
-    } catch (e) {
-      setRemoveError(errorMessage(e))
-    } finally {
-      submitting.current = false
-      setBusy('')
-      callbacks.current.onUpdated?.()
-    }
-  }
-
-  async function run(action: 'query' | 'submit' | 'retry-saved' = 'query') {
+  async function run(action: 'query' | 'submit' = 'query') {
     if (!open || submitting.current || busy) return
     if (action === 'query' ? refreshDisabled : !canSubmit) return
-    if (action === 'retry-saved' && (!saved?.canReuse || (unknown && !info.retryKey))) return
     const currentInput = checkoutSession(session, info.retryMode)
     if (action === 'submit' && (!currentInput.credential || !confirmed)) { setTouched(true); setSubmitFailure(currentInput.problem); return }
     submitting.current = true; setBusy(action); setFailure('')
     const credential = currentInput.credential
-    const saveOnSubmit = action === 'submit' && retentionAvailable && retainCredential
-    const scope = draftScope.current
     if (action !== 'query') { setSubmitFailure(''); setPrecheck(null); setTouched(false) }
     try {
       await lane.current.run(async () => {
-        if (action === 'retry-saved' && saved) {
-          const previous = savedAttemptKey.current
-          const key = info.retryKey ?? (previous?.source === saved.attemptId ? previous.key : crypto.randomUUID())
-          savedAttemptKey.current = { source: saved.attemptId, key }
-          const result = await transport<{ order: ServerOrder }>(`/api/orders/${order.id}/fulfillment`, {
-            action, key, sourceAttemptId: saved.attemptId, customerConfirmedEmail: true,
-          })
-          savedAttemptKey.current = null
-          setSession(''); setConfirmed(false); setShowReplacement(false)
-          callbacks.current.onOrderUpdated?.(result.order)
-        } else if (action === 'submit') {
+        if (action === 'submit') {
           if (['rejected', 'failed', 'cancelled'].includes(info.rechargeStatus ?? '')) attemptKey.current = undefined
           attemptKey.current = info.retryKey ?? attemptKey.current ?? crypto.randomUUID()
           let precheckReceipt: string | undefined
@@ -188,9 +134,9 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
               return
             } finally { if (checkAbort.current === controller) checkAbort.current = null }
           }
-          setBusy('submit'); setSession(''); setConfirmed(false); setRetainCredential(false); setRemoved(false); setConfirmRemoval(null)
+          setBusy('submit'); setSession(''); setConfirmed(false)
           const submittedAt = performance.now()
-          const result = await transport<{ order: ServerOrder }>(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key: attemptKey.current, customerConfirmedEmail: true, credential, precheckReceipt, retainCredential: saveOnSubmit, retentionConsent: saveOnSubmit ? 'opt-in-v1' : undefined })
+          const result = await transport<{ order: ServerOrder }>(`/api/orders/${order.id}/fulfillment`, { action: 'submit', key: attemptKey.current, customerConfirmedEmail: true, credential, precheckReceipt })
           // Dispatch immediately; only the visual handoff has a brief minimum dwell.
           if (precheckReceipt && !matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise(resolve => setTimeout(resolve, Math.max(0, 450 - (performance.now() - submittedAt))))
           callbacks.current.onOrderUpdated?.(result.order)
@@ -206,11 +152,6 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
       if (action === 'query') {
         setFailure(errorMessage(e))
       } else {
-        // Only this local pre-dispatch error confirms the draft can be offered again.
-        if (saveOnSubmit && draftScope.current === scope && e instanceof RequestError && e.status === 503 && e.code === RECHARGE_RETENTION_UNAVAILABLE) {
-          setSession(session)
-          setConfirmed(confirmed)
-        }
         setPrecheck(null)
         setSubmitFailure(errorMessage(e))
       }
@@ -239,29 +180,12 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
       {info.pollStop && (order.status === 'processing' || (order.status === 'session' && unknown)) && <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertTitle>自动查单已暂停</AlertTitle><AlertDescription>请稍后点击「刷新进度」核对充值结果，无需再次付款。</AlertDescription></Alert>}
       <CheckoutStageTransition stage={canSubmit ? 'input' : order.status === 'processing' && !unknown ? 'processing' : 'other'}>{stage => <>
       {stage === 'input' && <>
-        {unknown && busy !== 'submit' ? <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertTitle>提交待确认</AlertTitle><AlertDescription>{submitFailure && <>{submitFailure}<br /></>}充值服务尚未确认收到本次提交，暂不能确认已开始充值。先刷新查询；仍未确认时，{saved?.canReuse ? '可以使用原资料核对同一次提交。' : '粘贴原 Session 核对同一次提交。'}请勿重新付款。</AlertDescription></Alert>
+        {unknown && busy !== 'submit' ? <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertTitle>提交待确认</AlertTitle><AlertDescription>{submitFailure && <>{submitFailure}<br /></>}充值服务尚未确认收到本次提交，暂不能确认已开始充值。先刷新查询；仍未确认时，粘贴原 Session 核对同一次提交。请勿重新付款。</AlertDescription></Alert>
           : failed && busy !== 'submit' ? <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertTitle>{failureTitle}</AlertTitle><AlertDescription>{info.message ?? '请获取新的 Session 后重试。'}{info.failureCode !== 'account_has_subscription' && ' 本订单无需重复付款。'}</AlertDescription></Alert>
           : <PaymentConfirmed>付款已确认，请连接要充值的账号。</PaymentConfirmed>}
-        {saved && <section className="live-saved-credential" aria-label="原资料重试">
-          <p>{unknown
-            ? '上次提交的资料已加密保存，只能核对同一次提交。'
-            : !saved.canReuse
-              ? '保存的资料已不可用，请在本订单提交新的 Session。'
-              : '上次提交的资料已加密保存。使用原资料重试本订单，无需再次付款。'}
-          {info.accountEmailMasked && <> 账号 <strong>{info.accountEmailMasked}</strong>。</>}</p>
-          {saved.canReuse && <div className="live-saved-actions">
-            <AsyncButton className="primary-action" loading={busy === 'retry-saved'} pendingLabel="正在核对原资料" disabled={Boolean(busy)} onClick={() => void run('retry-saved')}>
-              <RefreshCw size={15} aria-hidden="true" />{unknown ? '核对原提交' : '使用原资料重试'}
-            </AsyncButton>
-            <Button variant="outline" disabled={Boolean(busy)} aria-expanded={showReplacement} onClick={() => setShowReplacement(shown => !shown)}>
-              {showReplacement ? '收起 Session 表单' : unknown ? '手动粘贴原 Session' : '更换 Session 后重试'}
-            </Button>
-          </div>}
-        </section>}
-        {(!saved?.canReuse || showReplacement) && <LiveSessionForm
+        {<LiveSessionForm
           session={session} confirmed={confirmed} touched={touched} busy={busy} precheckRequired={info.precheckRequired} precheck={precheck} retryMode={info.retryMode} retryKey={info.retryKey} failed={failed}
-          retention={retentionAvailable ? { checked: retainCredential, onChange: setRetainCredential } : undefined}
-          onSessionChange={value => { setRetainCredential(false); setSession(value); setConfirmed(false); setTouched(false); setPrecheck(null) }}
+          onSessionChange={value => { setSession(value); setConfirmed(false); setTouched(false); setPrecheck(null) }}
           onConfirmChange={setConfirmed} onTouch={() => setTouched(true)} onSubmit={() => void run('submit')} />}
       </>}
 
@@ -272,18 +196,6 @@ export function LiveCheckout({ order, open, onUpdated, onOrderUpdated, onOrders,
       {order.status === 'failed' && !info.canSubmit && <div className="result-body"><div className="result-icon warning"><TriangleAlert size={30} /></div><h3>{failureTitle}</h3><p>{info.message ?? '请联系客服核对。'}</p></div>}
       {!info.canSubmit && !review && info.message && !['failed', 'success'].includes(order.status) && <Alert className="live-notice" role="status"><TriangleAlert aria-hidden="true" /><AlertDescription>{info.message}</AlertDescription></Alert>}
     </>}
-    {info.savedCredential && <section className="live-saved-credential" aria-label="管理已存资料">
-      <p>本站为本订单加密保存了重试资料，到期日为 {new Date(info.savedCredential.retainUntil).toLocaleDateString('zh-CN')}。<a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p>
-      {confirmRemoval === info.savedCredential.attemptId ? <>
-        {removeError && <p role="alert">{removeError}</p>}
-        <p>确认删除本站保存的重试副本？删除后无法恢复，不能再用该副本重试。订单、付款和正在处理的任务不变，删除不会撤回已发给履约方的请求。</p>
-        <div className="live-saved-actions">
-          <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => setConfirmRemoval(null)}>取消</Button>
-          <Button type="button" disabled={Boolean(busy)} onClick={() => void forgetSaved()}>{busy === 'forget-saved' ? '正在删除…' : '确认删除'}</Button>
-        </div>
-      </> : <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => { setRemoveError(''); setConfirmRemoval(info.savedCredential!.attemptId) }}>删除已存资料</Button>}
-    </section>}
-    {removed && !info.savedCredential && <p role="status">本站保存的重试副本已删除，订单仍可查询。</p>}
     {requestError && <div className="live-request-error" role="alert"><p>{requestError}</p></div>}
     {order.status !== 'success' && (order.status !== 'cancelled' || info.paymentExpired) && (refreshTarget ? createPortal(refresh, refreshTarget) : <div className="live-sync">{refresh}</div>)}
   </div>

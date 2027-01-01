@@ -1,4 +1,4 @@
-import { retentionNotice, sessionRisk } from '../../shared/privacy'
+import { retentionNotice, sessionNotice } from '../../shared/privacy'
 import type { RefObject } from 'react'
 import { ArrowRight, Info } from 'lucide-react'
 import { Button } from './ui/button'
@@ -51,7 +51,7 @@ export function PurchaseNotice({ service, plan, purchaseNote, supportsWarranty =
       </DialogHeader>
       <div className="purchase-notice-body">
         <div className="purchase-notice-emphasis"><Info size={16} aria-hidden="true" /><strong>{notice.emphasis}</strong></div>
-        {!service && ['chatgpt','codex-credits'].includes(product.id) && <p>{sessionRisk}{retentionNotice} <a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p>}
+        {!service && ['chatgpt','codex-credits'].includes(product.id) && <p>{sessionNotice}{retentionNotice} <a href="/privacy" target="_blank" rel="noreferrer">隐私政策</a></p>}
         <ol className="purchase-notice-steps">{notice.steps.map(step => <li key={step}>{step}</li>)}</ol>
         {!supportsWarranty && <section className="purchase-notice-product" role="note"><h3>不支持售后质保</h3><p>该商品不支持售后质保，购买后无法提交售后申请。请确认接受此说明后再继续下单；如有疑问，请先联系商店客服。</p></section>}
         {purchaseNote?.trim() && <section className="purchase-notice-product"><h3>购买提醒</h3><p>{purchaseNote}</p></section>}

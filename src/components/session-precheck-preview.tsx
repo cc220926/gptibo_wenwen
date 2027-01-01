@@ -4,17 +4,14 @@ import { LiveCheckout } from './live-checkout'
 import { BrandMark } from './brand'
 import type { ServerOrder } from '@/lib/use-store'
 import type { PlanId } from '@/lib/demo-orders'
-import { RequestError, type api } from '@/lib/api'
+import { type api } from '@/lib/api'
 import type { SessionPrecheck } from './session-precheck'
 import '@/App.css'
 import '@/styles/motion.css'
 import '@/styles/session-precheck-preview.css'
 
 const cases: { id: string; label: string; note: string; state: SessionPrecheck['state']; code: string }[] = [
-  { id: 'saved-retry', label: '使用原资料重试', note: '订阅未到期，保留原订单', state: 'wait', code: 'web_wait_expiry' },
-  { id: 'saved-opt-in', label: '选择保存资料', note: '默认不勾选，可主动选择加密保存', state: 'eligible', code: 'web_wait_expiry' },
-  { id: 'saved-unknown', label: '核对原提交', note: '结果未确认，只核对同一笔提交', state: 'unknown', code: 'check_unavailable' },
-  { id: 'saved-expired', label: '保存资料已失效', note: '仍可提交新的 Session', state: 'expired', code: 'locally_expired' },
+  { id: 'replacement-unknown', label: '核对原提交', note: '粘贴原资料核对同一次提交', state: 'unknown', code: 'check_unavailable' },
   { id: 'replacement-failed', label: '重新提交 Session', note: '失败后重新粘贴资料', state: 'wait', code: 'web_wait_expiry' },
   { id: 'replacement-expired', label: '资料已过期', note: '获取新 Session 后重新提交', state: 'expired', code: 'locally_expired' },
   { id: 'pass', label: '检测通过', note: 'PHP 网页 Plus 升级 Pro', state: 'eligible', code: 'php_web_plus_upgrade' },
@@ -36,12 +33,10 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
   signal?.addEventListener('abort', abort, { once: true })
 })
 function PreviewOrder({ selected }: { selected: typeof cases[number] }) {
-  const unknown = selected.id === 'saved-unknown'
-  const expired = selected.id === 'saved-expired' || selected.id === 'replacement-expired'
-  const saved = ['saved-retry', 'saved-unknown', 'saved-expired'].includes(selected.id)
-  const replacement = selected.id.startsWith('replacement-') || saved
-  const retentionAvailable = saved || selected.id === 'saved-opt-in'
-  const plan: PlanId = replacement || retentionAvailable || selected.id === 'web' || selected.id === 'store' ? 'plus' : 'pro-20x'
+  const unknown = selected.id === 'replacement-unknown'
+  const expired = selected.id === 'replacement-expired'
+  const replacement = selected.id.startsWith('replacement-')
+  const plan: PlanId = replacement || selected.id === 'web' || selected.id === 'store' ? 'plus' : 'pro-20x'
   const [submitted, setSubmitted] = useState(false)
   const [order, setOrder] = useState<ServerOrder>(() => {
     const now = Date.now(), attemptId = crypto.randomUUID()
@@ -49,10 +44,10 @@ function PreviewOrder({ selected }: { selected: typeof cases[number] }) {
       id: 'LOCAL-PREVIEW', plan, planName: plan === 'plus' ? 'Plus' : 'Pro 10×', price: 100, createdAt: now,
       updatedAt: now, version: 1, mode: 'live', status: unknown ? 'processing' : replacement ? 'failed' : 'session', paymentStatus: 'paid',
       fulfillment: {
-        canRetainCredential: retentionAvailable,
-        savedCredential: saved ? { attemptId, savedAt: now, retainUntil: now + 30 * 86400000, expired, canReuse: !expired } : null,
+        canRetainCredential: false,
+        savedCredential: null,
         failureCode: unknown || !replacement ? null : expired ? 'session_invalid' : 'account_has_subscription',
-        precheckRequired: !replacement && !retentionAvailable,
+        precheckRequired: !replacement,
         paymentUrl: null, expiresAt: null, rechargeStatus: unknown ? 'unknown' : replacement ? 'failed' : null,
         retryKey: unknown ? attemptId : null, retryMode: unknown ? 'session' : null, canSubmit: true,
         message: unknown || !replacement ? null : expired
@@ -67,25 +62,9 @@ function PreviewOrder({ selected }: { selected: typeof cases[number] }) {
       await sleep(selected.id === 'timeout' ? 10000 : 1800, signal)
       return { precheck: { state: selected.state, code: selected.code, target: plan, eligibleAt: selected.state === 'wait' ? new Date(Date.now() + (selected.id === 'store' ? 24 : 12) * 3600000).toISOString() : null, receipt: ['eligible', 'deferred'].includes(selected.state) ? 'local-preview-no-authority' : undefined } } as T
     }
-    const request = data as { action?: string; key?: string; sourceAttemptId?: string; retainCredential?: boolean; credential?: unknown } | undefined
-    if (request?.action === 'forget-saved') {
-      return { order: { ...order, fulfillment: { ...order.fulfillment, savedCredential: null } } } as T
-    }
-    if (request?.action === 'retry-saved') {
-      const previous = order.fulfillment?.savedCredential
-      if (!previous?.canReuse || request.sourceAttemptId !== previous.attemptId || !request.key ||
-        (unknown ? request.key !== previous.attemptId : request.key === previous.attemptId) || 'credential' in request)
-        throw new RequestError('演示请求无效，请重新选择场景。', 409)
-    }
-    if (request?.action === 'submit' || request?.action === 'retry-saved') {
+    const request = data as { action?: string } | undefined
+    if (request?.action === 'submit') {
       await sleep(1100, signal); setSubmitted(true)
-      const savedCredential = request.action === 'submit' && request.retainCredential && request.key
-        ? { attemptId: request.key, savedAt: Date.now(), retainUntil: Date.now() + 30 * 86400000, expired: false, canReuse: true }
-        : null
-      if (selected.id === 'saved-opt-in' && request.action === 'submit') return { order: { ...order, status: 'failed', fulfillment: {
-        ...order.fulfillment, savedCredential, canSubmit: true, rechargeStatus: 'failed', failureCode: 'account_has_subscription',
-        message: '该账号已有有效订阅，核对到期后可在原订单继续处理，无需再次付款。',
-      } } } as T
       return { order: { ...order, status: 'processing', fulfillment: {
         ...order.fulfillment, canSubmit: false, rechargeStatus: 'queued', progressStage: 'queued', retryKey: null,
       } } } as T
@@ -94,7 +73,7 @@ function PreviewOrder({ selected }: { selected: typeof cases[number] }) {
   }
   return <div className="precheck-preview-order"><div className="precheck-preview-receipt"><span>完成付款 · 连接账号</span><strong>ChatGPT {order.planName}<ArrowUpRight size={16} /></strong></div>
     <LiveCheckout order={order} open onOrderUpdated={setOrder} onOrders={() => {}} transport={transport} initialSession={replacement ? '' : sample} />
-    <div className="precheck-preview-proof"><ShieldCheck size={14} /><span>{submitted ? '演示请求已处理，未发起真实充值。' : replacement ? '此订单由本地模拟，可体验原资料重试或重新提交。' : '演示账号已填入。勾选确认后，点击按钮体验完整流程。'}</span></div>
+    <div className="precheck-preview-proof"><ShieldCheck size={14} /><span>{submitted ? '演示请求已处理，未发起真实充值。' : replacement ? '此订单由本地模拟，可体验在原订单重新提交。' : '演示账号已填入。勾选确认后，点击按钮体验完整流程。'}</span></div>
   </div>
 }
 export default function SessionPrecheckPreview() {

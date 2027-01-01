@@ -4008,3 +4008,23 @@ for (const phase of ['processing', 'failed']) test('forget only the confirmed re
   assert.deepEqual(snapshot(), before)
   assert.equal(s.calls.length, requests)
 })
+
+test('retirement SQL is repeatable, skips live leases and preserves order, payment and attempt records', async t => {
+  const s = await retainedSetup(t)
+  s.env.RECHARGE_SAVED_CREDENTIALS_ENABLED = 'false'
+  const sql = readFileSync(new URL('../scripts/retire-session-snapshots.sql', import.meta.url), 'utf8')
+  const snapshot = () => ['orders','recharge_orders','recharge_redemptions'].map(table => s.db.prepare('SELECT * FROM '+table).all())
+  const calls = s.calls.length
+  s.db.prepare('UPDATE recharge_orders SET lease_until=?').run(Date.now()+60000)
+  const active = snapshot()
+  s.db.exec(sql)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM recharge_saved_credentials').get()!.n, 1)
+  assert.deepEqual(snapshot(), active)
+  s.db.prepare('UPDATE recharge_orders SET lease_until=0').run()
+  const before = snapshot()
+  s.db.exec(sql)
+  s.db.exec(sql)
+  assert.equal(s.db.prepare('SELECT count(*) n FROM recharge_saved_credentials').get()!.n, 0)
+  assert.deepEqual(snapshot(), before)
+  assert.equal(s.calls.length, calls)
+})
