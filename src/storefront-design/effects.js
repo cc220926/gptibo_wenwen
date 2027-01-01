@@ -63,6 +63,7 @@ export function startEffects(root, get) {
     } else {
       $('[data-plan-crumb]').textContent = 'ChatGPT ' + p.name + ' 充值'
       $('#gCap').textContent = p.lead
+      $('#detail .detail-offer').dataset.tier = id
       $('#detail .total-price').textContent = price
     }
     $('#bagName').textContent = 'ChatGPT ' + p.name
@@ -154,19 +155,6 @@ export function startEffects(root, get) {
   if (!get().partner) {
     const home = $('#home')
     // Reuse the original answers, links and dialogs across both layouts.
-    const help = $('.harbor-help')
-    const privacy = $('#privacy-tips')
-    const placeHelp = () => {
-      if (phone.matches) {
-        $('#more-products').after(help)
-        $('.harbor-safety').after(privacy)
-      } else {
-        $('#flow').after(help)
-        help.append(privacy)
-      }
-    }
-    placeHelp()
-    on(phone, 'change', placeHelp)
     const revealPanel = id => {
       if (!phone.matches) return
       // Leave room for the copyright and About link after the footer links.
@@ -260,7 +248,7 @@ export function startEffects(root, get) {
     }
 
     // A service shortcut and its FAQ row control the same answer.
-    const serviceToggles = $$('.harbor-help button[aria-controls], .harbor-safety button')
+    const serviceToggles = $$('.harbor-help button[aria-controls], .harbor-faq button[aria-controls]:not([aria-controls=home-feedback])')
     for (const group of [[$('.plan-guide')], serviceToggles]) {
       for (const button of group) on(button, 'click', () => {
         const id = button.getAttribute('aria-controls')

@@ -50,13 +50,15 @@ export function SupportContactsPanel({ endpoint, revision = 0, title = '平台�
   </section>
 }
 
-export function SupportContactsDialog({ polishedLayout = false, open, onOpenChange, contacts, name, description, error, onHelp, onRetry }: { polishedLayout?: boolean; open: boolean; onOpenChange: (open: boolean) => void; contacts?: SupportContacts; name: string; description?: string; error?: string; onHelp: () => void; onRetry: () => void }) {
+export function SupportContactsDialog({ invoice, watercolor, polishedLayout = false, open, onOpenChange, contacts, name, description, error, onHelp, onRetry }: { invoice?: boolean; watercolor?: boolean; polishedLayout?: boolean; open: boolean; onOpenChange: (open: boolean) => void; contacts?: SupportContacts; name: string; description?: string; error?: string; onHelp: () => void; onRetry: () => void }) {
   const { t } = useStorefrontI18n()
   const channels = contacts ? [{ key: 'wechat', label: '微信', value: contacts.wechat }, { key: 'qq', label: 'QQ', value: contacts.qq }, { key: 'email', label: '邮箱', value: contacts.email }].filter(item => item.value) : []
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent data-storefront-polished={polishedLayout || undefined} className="support-contacts-dialog motion-dialog">
-    <DialogHeader><DialogTitle>{t('联系支持')}</DialogTitle><DialogDescription>{description ?? (contacts ? name : t('正在读取商店联系方式…'))}</DialogDescription></DialogHeader>
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent data-storefront-polished={polishedLayout || undefined} data-coast={watercolor || undefined} className="support-contacts-dialog motion-dialog">
+    <DialogHeader><DialogTitle>{invoice ? (contacts?.wechat ? '加客服微信开票' : '联系客服开票') : t('联系支持')}</DialogTitle><DialogDescription>{description ?? (contacts ? name : t('正在读取商店联系方式…'))}</DialogDescription></DialogHeader>
+    {watercolor && contacts?.wechat && <WechatCard wechat={contacts.wechat} invoice={invoice} />}
+    {invoice && !contacts?.wechat && <p>请联系商家，提供已完成的订单号并确认开票资料。</p>}
     <div className="support-contact-body">
-      {!contacts ? <><Feedback error={error ? t(error) : undefined} loading={!error} shape="compact" />{error && <Button variant="outline" onClick={onRetry}>{t('重新读取')}</Button>}</> : channels.length ? <dl className="support-contact-list">{channels.map(item => <div className="support-contact-row" key={item.key}>
+      {!contacts ? <><Feedback error={error ? t(error) : undefined} loading={!error} shape="compact" />{error && <Button variant="outline" onClick={onRetry}>{t('重新读取')}</Button>}</> : channels.length ? <dl className="support-contact-list">{channels.filter(item => !watercolor || item.key !== 'wechat').map(item => <div className="support-contact-row" key={item.key}>
         <dt>{t(item.label)}</dt>
         <dd>{item.key === 'email' ? <a href={'mailto:' + encodeURIComponent(item.value)}>{item.value}</a> : item.value}</dd>
         <CopyButton className="support-contact-copy" variant="ghost" size="icon" iconOnly label={t('复制{channel}', { channel: t(item.label) })} title={t('复制{channel}', { channel: t(item.label) })} value={item.value} />
@@ -64,4 +66,21 @@ export function SupportContactsDialog({ polishedLayout = false, open, onOpenChan
     </div>
     <DialogFooter className="support-contact-footer"><Button className="support-help-button" variant="ghost" onClick={() => { onOpenChange(false); onHelp() }}><span>{t('查看常见问题')}</span><ArrowRight data-icon="inline-end" /></Button></DialogFooter>
   </DialogContent></Dialog>
+}
+
+export function WechatCard({ wechat, invoice, orderId }: { wechat: string; invoice?: boolean; orderId?: string }) {
+  return <section className="coast-wechat">
+    <div className="coast-wx-banner">
+      <span>客服微信号</span>
+      <strong>{wechat}</strong>
+      <span>客服时间 9:00 – 23:00</span>
+    </div>
+    <CopyButton className="coast-copy-wechat" value={wechat} label="复制微信号" />
+    <p>打开微信，点右上角「＋」→「添加朋友」，粘贴微信号并搜索。</p>
+    {invoice && <p>添加客服后，请提供已完成的订单号，与客服确认开票资料。</p>}
+    {orderId && <div className="coast-wx-order">
+      <span>当前订单号<strong>{orderId}</strong></span>
+      <CopyButton value={orderId} label="复制订单号" variant="ghost" />
+    </div>}
+  </section>
 }

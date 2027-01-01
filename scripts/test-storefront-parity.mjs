@@ -7,6 +7,7 @@ import path from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { appleIdPurchaseUrl } from '../src/lib/apple-id.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -169,7 +170,7 @@ check('Main Chinese home opens the configured notice only on request', { partner
   const dialog = page.getByRole('dialog', { name: notice.title })
   await page.locator('#home-plans').waitFor()
   assert.equal(await dialog.count(), 0)
-  await page.locator('.hero-actions [data-action=notice]').click()
+  await page.locator('.harbor-help [data-action=notice]').click()
   assert.equal(await dialog.locator('.announcement-content').innerText(), notice.content)
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
@@ -190,12 +191,14 @@ check('Main shop aligns the four live prices, and keeps the purchase notice when
     }))
     const desktop = await positions()
     assert.equal(desktop.length, 4)
-    assert.equal(new Set(desktop.map(p => p.y)).size, 1)
-    assert.equal(new Set(desktop.map(p => p.left)).size, 4)
+    assert.ok(desktop[0].y < desktop[1].y)
+    assert.equal(new Set(desktop.slice(1).map(p => p.y)).size, 1)
+    assert.equal(new Set(desktop.slice(1).map(p => p.left)).size, 3)
     await page.setViewportSize({ width: 390, height: 844 })
     const mobile = await positions()
-    assert.equal(new Set(mobile.map(p => p.y)).size, 2)
-    assert.equal(new Set(mobile.map(p => p.left)).size, 2)
+    assert.ok(mobile[0].y < mobile[1].y)
+    assert.equal(new Set(mobile.slice(1).map(p => p.y)).size, 1)
+    assert.equal(new Set(mobile.slice(1).map(p => p.left)).size, 3)
     const plus = offers.first()
     await plus.focus()
     catalog.plans[0].price_cents = 13200
@@ -893,7 +896,7 @@ check('Main shop keeps one visible catalog heading and the merchant meta descrip
       assert.equal(await page.getByText(branding.headline, { exact: true }).count(), 1)
       assert.equal(await page.locator('footer.harbor-footer').count(), 1)
       const heading = await hero.boundingBox()
-      const nav = await page.locator('.chiclets').boundingBox()
+      const nav = await page.locator('.coast-trust').boundingBox()
       assert.ok(heading.y + heading.height <= nav.y)
     }
     await checkHeading()
@@ -989,7 +992,13 @@ check('Mobile harbor shortcuts share FAQ answers and retain feedback, footer and
     const services = page.locator('.harbor-services a:visible')
     await services.first().scrollIntoViewIfNeeded()
     assert.ok(await services.evaluateAll(links => links.every(link => link.offsetHeight >= 52)))
-    await page.locator('.harbor-assurances [aria-controls=invoice-tips]').click()
+    await page.locator('.coast-trust [data-action=invoice]').click()
+    const support = page.locator('.support-contacts-dialog')
+    await support.waitFor()
+    assert.match(await support.innerText(), /开票/)
+    await page.keyboard.press('Escape')
+    await support.waitFor({ state: 'hidden' })
+    await page.locator('.harbor-question[aria-controls=invoice-tips]').click()
     await page.locator('#invoice-tips').waitFor()
     const faq = page.locator('.harbor-question[aria-controls=invoice-tips]')
     assert.equal(await faq.getAttribute('aria-expanded'), 'true')
@@ -1212,7 +1221,12 @@ for (const [shop, locale, width] of [[mainShop, 'zh-CN', 1200], [mainShop, 'en',
         await home.locator('.account-link').click()
         await checkAccount(page, page.locator('.service-info .detail-offer'), locale, shop.supportContacts)
         await page.locator('.info-more').click()
-        await home.locator('a[href="#info-codex-sms"]').click()
+        const direct = home.locator('a[data-sms-shortcut]')
+        await direct.waitFor()
+        assert.equal(await direct.getAttribute('href'), SMS_PURCHASE_URL)
+        assert.equal(await direct.getAttribute('target'), '_blank')
+        assert.deepEqual((await direct.getAttribute('rel')).split(/\s+/).sort(), ['noopener', 'noreferrer'])
+        await page.goto(origin + '/#info-codex-sms')
         await checkSms(page.locator('.service-info .detail-offer'), locale)
         await page.locator('.info-more').click()
         await home.waitFor()
@@ -1248,7 +1262,7 @@ check('Main product cards open matching details and return to the catalog', main
   await page.keyboard.press('Escape')
   await support.waitFor({ state: 'hidden' })
   for (const [path, title] of [
-    ['#info-gpt-plus', 'ChatGPT Plus 成品号'], ['#info-codex-sms', 'Codex 接码'],
+    ['#info-gpt-plus', 'ChatGPT Plus 成品号'],
     ['#info-claude-api', 'Claude API'], ['#info-gemini-pro', 'Gemini Pro'],
     ['/product/codex-credits', 'Codex 点数'], ['/product/muse', 'MuseAI'],
   ]) {
@@ -1331,3 +1345,23 @@ for (const isolated of [sms, account]) {
       assert.equal(await options.locator([contactAction, externalAction].join(', ')).count(), 0)
     })
 }
+
+check('Main catalog uses the external Apple store and configured invoice support without an invoice form',
+  { partner: false, supportContacts: { wechat: 'demo-shop', email: 'orders@example.test' } }, async page => {
+    const apple = page.locator('.harbor-services [data-apple-id-shortcut]')
+    await apple.waitFor()
+    assert.equal(await apple.getAttribute('href'), appleIdPurchaseUrl)
+    assert.equal(await apple.getAttribute('target'), '_blank')
+    assert.deepEqual((await apple.getAttribute('rel')).split(/\s+/).sort(), ['noopener', 'noreferrer'])
+    const dialog = page.locator('.support-contacts-dialog')
+    for (const trigger of ['.harbor-assurances [data-action=invoice]', '.coast-order-tools button:first-child']) {
+      await page.locator(trigger).click()
+      await dialog.waitFor()
+      assert.equal(await dialog.locator('.coast-wx-banner strong').innerText(), 'demo-shop')
+      assert.equal(await dialog.locator('input, form').count(), 0)
+      assert.ok(await dialog.getByRole('button', { name: '复制微信号' }).isVisible())
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      if (trigger.startsWith('.harbor')) await page.locator('.nav-orders').click()
+    }
+  })

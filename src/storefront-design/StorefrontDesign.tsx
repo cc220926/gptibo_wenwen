@@ -169,7 +169,7 @@ function setupSubscription(template: DocumentFragment) {
   hero.innerHTML = subscriptionMarkup
   // Share the actual controls, sales counters and warranty terms with the merchant storefront.
   hero.content.querySelector('.plan-title')!.append(detail.querySelector('[data-sales]')!)
-  hero.content.querySelector('.summary-total')!.before(detail.querySelector('#opts')!)
+  hero.content.querySelector('.plan-title')!.after(detail.querySelector('#opts')!)
   hero.content.append(detail.querySelector('.facts')!)
   detail.querySelectorAll('.lnav, .buy-head, .buy').forEach(node => node.remove())
   detail.classList.add('shop-product')
@@ -188,25 +188,9 @@ function setupMainShop(template: DocumentFragment) {
   const tiles = template.querySelector('.tiles')!
   tiles.innerHTML = simpleCatalog
   const chiclets = template.querySelector('.chiclets')!
-  tiles.querySelector('.harbor-hero')!.after(chiclets)
-  chiclets.querySelector('.chiclet-orders')!.remove()
-  const codexIcon = chiclets.querySelector('.mark-codex')!
-  codexIcon.replaceChildren(template.querySelector('#t-codex svg')!.cloneNode(true))
-  const chat = chiclets.querySelector<HTMLAnchorElement>('[data-chatgpt-link]')!
-  chat.href = '#/'
-  chat.dataset.jump = 'chatgpt'
-  // Category shortcuts for single services go straight to the same details as their cards.
-  for (const id of ['claude', 'gemini', 'muse']) {
-    const link = chiclets.querySelector<HTMLAnchorElement>('[data-jump=' + id + ']')!
-    const card = template.getElementById(id)!
-    if (card.dataset.action) link.dataset.action = card.dataset.action
-    else link.setAttribute('href', card.getAttribute('href')!)
-  }
   for (const heading of tiles.querySelectorAll<HTMLElement>('[data-brand]')) {
     const source = chiclets.querySelector('.mark-' + heading.dataset.brand)!
     const mark = source.cloneNode(true) as HTMLElement
-    // Share Gemini's gradient with its category icon without duplicating SVG IDs.
-    mark.querySelector('defs')?.remove()
     mark.setAttribute('aria-hidden', 'true')
     heading.prepend(mark)
   }
@@ -235,7 +219,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   for (const node of all('[data-shop]')) node.textContent = props.name
   const { headline, description } = props.branding ?? {}
   const activity = one('.order-activity-slot')
-  const anchor = one(chat ? '.membership' : '#home .chiclets')
+  const anchor = one(chat ? '.membership' : props.partner ? '#home .chiclets' : '.coast-trust')
   if (activity.previousElementSibling !== anchor) anchor.after(activity)
   if (props.partner) {
     one('.store-head').hidden = Boolean(chat && !headline && !description)
@@ -310,11 +294,17 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     shortcut.toggleAttribute('data-unavailable', Boolean(tierStatus))
     const amount = shortcut.querySelector('em')!
     const layer = deck.indexOf(tier.id)
+    if (!props.partner) {
+      const short = option.querySelector('.d')!
+      short.textContent = shortcut.querySelector('.plan-use')!.textContent
+    }
     option.hidden = props.partner ? layer < 0 : tier.price === null
     shortcut.hidden = tier.price === null
     if (!props.partner) {
       const unit = document.createElement('small')
       unit.textContent = '/月'
+      const shortcutAction = shortcut.querySelector('.plan-cta')
+      if (shortcutAction) shortcutAction.textContent = tierStatus ? '查看详情 →' : '选择 Plus →'
       amount.replaceChildren(price, unit)
       const label = shortcut.querySelector('strong')!
       label.textContent = tierStatus
@@ -368,7 +358,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     one('#codex .sub').textContent = credits && sms ? '点数直充到账，接码可前往外站购买。'
       : credits ? '一次性点数包，充到你自己的账号。' : '本站接码缺货，可前往外站购买。'
   }
-  one('.chiclet[data-jump=codex] small').textContent = credits && sms ? '点数 · 接码' : credits ? '点数' : '接码'
+  if (props.partner) one('.chiclet[data-jump=codex] small').textContent = credits && sms ? '点数 · 接码' : credits ? '点数' : '接码'
   const rows = creditTile.querySelector('.rows')!
   const muse = available('muse')
   const musePrice = one('#muse .fine')
@@ -442,7 +432,7 @@ export function StorefrontDesign(props: Props) {
     }
     surface.append(template.content)
     root.replaceChildren(style, surface)
-    surface.querySelector('#home .chiclets')!.after(activitySlot)
+    surface.querySelector('#home .chiclets, #home .coast-trust')!.after(activitySlot)
     bindLinks(root, latest.current.props)
     renderData(root, latest.current.props, latest.current.state)
     active.current = startEffects(root, () => latest.current.state)

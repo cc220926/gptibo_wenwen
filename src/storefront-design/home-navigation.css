@@ -177,42 +177,23 @@ body:has(.store-layout[data-harbor]) .live-success-summary .t-success-check {
 
 .shop-header #shop-nav .harbor-support { display: none; }
 @media (max-width: 760px) {
-  .store-polished.harbor-home {
-    --shop-cloud: #f3f8fa;
-    --shop-text: #0b1c34;
-    --shop-muted: #354e65;
-    --shop-rule: #e3ecef;
-    --shop-highlight: #007381;
-    --shop-title: #075960;
-    --harbor-tint: #d7eef1;
-    --dock-glass: #ffffffb8;
-    --shore: #cdeaf1;
-    --bay-veil: linear-gradient(90deg,#fff 5%,#ffffffeb 31%,#ffffff9c 48%,#ffffff00 64%);
-  }
-  :root[data-storefront-theme="dark"] .store-polished.harbor-home {
-    --shop-highlight: #8adddf;
-    --dock-glass: #192e42ce;
-    --shore: #144859;
-    --bay-veil: linear-gradient(90deg,#1c2739 22%,#1c2739eb 44%,#1c27392b 77%);
-    --bay-shade: linear-gradient(#16253cc7,#16253c40 44%,#09274080);
-    --safety: #ffc075;
-  }
-  .store-polished.harbor-home > .shop-header { height: 46px; border-bottom: 0; }
+  .store-polished.harbor-home { --dock-glass: #fffefac9; }
+  :root[data-storefront-theme="dark"] .store-polished.harbor-home { --dock-glass: #152c30d9; }
   .harbor-home .shop-header .header-inner { width: calc(100% - 28px); }
-  .shop-home .shop-header .brand { gap: 6px; font-size: clamp(14px,4.1vw,19px); }
-  .shop-home .shop-header .brand::before {
+  [data-harbor] .shop-header .brand { gap: 6px; font-size: clamp(14px,4.55vw,19px); }
+  [data-harbor] .shop-header .brand::before {
     content: "";
     flex: none;
     width: 2em;
     aspect-ratio: 84 / 46;
     background: url('/harbor/sunrise.svg') center / contain no-repeat;
   }
-  .shop-home .shop-header .brand > :is(svg,.shop-brand-avatar),
+  [data-harbor] .shop-header .brand > :is(svg,.shop-brand-avatar),
   .harbor-home .shop-header .shop-orders svg,
   .harbor-home .shop-header .shop-actions .shop-support { display: none; }
   .harbor-home .shop-header #shop-nav .harbor-support { display: inline-flex; }
   .harbor-home .shop-header .shop-actions { gap: 0; }
-  .harbor-home .shop-header .shop-actions button { min-height: 44px; padding: 0 7px; }
+  .harbor-home .shop-header .shop-actions .shop-menu { min-height: 44px; padding: 0 7px; }
   .harbor-home .shop-header .shop-actions .shop-menu { width: 40px; padding: 0 0 0 10px; }
-  .shop-home .shop-header .shop-brand-name { font-family: "Songti SC","STSong",serif; font-weight: 700; }
+  [data-harbor] .shop-header .shop-brand-name { font-family: "Songti SC","STSong",serif; font-weight: 700; }
 }

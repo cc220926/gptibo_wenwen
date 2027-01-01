@@ -5,17 +5,25 @@
 </nav>
 <div class="detail-hero">
   <div class="detail-copy">
-    <h1>ChatGPT <em id="gName"></em></h1>
+    <span class="coast-kicker">原号订阅</span>
+    <h1>ChatGPT 订阅</h1>
+    <p class="detail-lead">给自己的账号开通或续费</p>
+  </div>
+  <div class="detail-advice">
+    <h2>购买须知</h2>
     <p class="detail-lead" id="gCap"></p>
     <p class="detail-note">原号订阅涉及完整的 Session。它是敏感登录凭据，持有者可能访问你的账号。请勿向他人发送登录凭据、密码或验证码。</p>
     <div class="detail-links">
       <a href="#/chatgpt" data-scroll="steps">购买流程 ↓</a>
-      <a href="/help/plus-vs-pro">套餐怎么选 ↗</a>
       <button type="button" data-action="support" aria-haspopup="dialog">咨询客服 →</button>
     </div>
   </div>
-  <div id="choose" class="detail-offer">
-    <div class="plan-title"><h2>选择套餐</h2></div>
+  <div class="detail-offer">
+    <div id="choose" class="plan-title"><h2>选择套餐</h2><a href="/help/plus-vs-pro">套餐怎么选 ›</a></div>
+    <aside class="coast-summary">
+    <h2>订单摘要</h2>
+    <div class="coast-choice">ChatGPT <span id="gName"></span></div>
+    <p>订阅时长 <b>1 个月</b></p>
     <div class="summary-total">
       <span>应付金额</span>
       <strong class="total-price"></strong>
@@ -23,5 +31,7 @@
     <div class="lnav">
       <button class="detail-primary" type="button" data-buy>购买</button>
     </div>
+    <button class="coast-service" type="button" data-action="invoice" aria-haspopup="dialog">加客服微信开票 ›</button>
+    </aside>
   </div>
 </div>

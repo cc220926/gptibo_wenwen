@@ -1,3 +1,4 @@
+import './styles/watercolor.css'
 import type { VerificationProof } from '@/lib/order-client'
 import { syncPublicPageMetadata } from '@/lib/public-seo-metadata'
 import { StorefrontDesign } from './storefront-design/StorefrontDesign'
@@ -146,7 +147,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const [conversionAttempt, setConversionAttempt] = useState<ConversionAttempt>()
   const [checkingOut, setCheckingOut] = useState(false)
   const [supportOpen, setSupportOpen] = useState(false)
-  const [supportProduct, setSupportProduct] = useState<'gemini' | 'claude-api' | 'gpt-plus' | null>(null)
+  const [supportProduct, setSupportProduct] = useState<'gemini' | 'claude-api' | 'gpt-plus' | 'invoice' | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
@@ -359,6 +360,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     else setHelpOpen(true)
   }
   const openSupport = () => { setSupportProduct(null); setSupportOpen(true); void store.refresh(true) }
+  const openInvoice = () => { setSupportProduct('invoice'); setSupportOpen(true); void store.refresh(true) }
   const openAccountSupport = () => { setSupportProduct('gpt-plus'); setSupportOpen(true); void store.refresh(true) }
   const openGeminiSupport = () => { setSupportProduct('gemini'); setSupportOpen(true) }
   const openClaudeSupport = () => { setSupportProduct('claude-api'); setSupportOpen(true) }
@@ -402,6 +404,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       case 'recover': setRecoveryOpen(true); break
       case 'notice': setNoticeOpen(true); break
       case 'support': openSupport(); break
+      case 'invoice': openInvoice(); break
       case 'account-support': openAccountSupport(); break
       case 'claude-api': openClaudeSupport(); break
       case 'help': setHelpOpen(true); break
@@ -410,10 +413,11 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const serviceInfo = infoId ?? (salesMode === 'contact' ? 'gpt-plus' : salesMode === 'external' ? 'codex-sms' : undefined)
   return <div data-harbor={harborShop || undefined} className={'store-layout store-polished' + (greenShop ? ' shop-home' : '') + (greenShop && !mainShopHome ? ' shop-detail' : '') + (mainShopHome ? ' harbor-home' : '')}>
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>{t('跳转至内容')}</a>
-    <header ref={headerRef} className={greenShop ? 'site-header shop-header' : 'site-header'}><div className="header-inner">
+    <header ref={headerRef} className={harborShop ? 'site-header shop-header' : 'site-header'}><div className="header-inner">
       <button className="brand" onClick={() => navigate('store')} aria-label={brandName + (locale === 'en' ? ' home' : ' 首页')}><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></button>
-      {greenShop ? <HomeNavigation
+      {harborShop ? <HomeNavigation
         goHome={mainShopHome ? undefined : id => navigate('store', '#' + id)}
+        hasCodex={store.catalog.some(item => !item.delisted && (item.product_id === 'codex-credits' || item.product_id === 'codex-sms') && !store.hiddenProductIds.includes(item.product_id))}
         helpHref={helpHref} blogHref={blogHref} orders={orders.length} dark={dark}
         hasPlans={!store.hiddenProductIds.includes('chatgpt') && store.catalog.some(p => p.product_id === 'chatgpt' && !p.delisted)}
         onSupport={openSupport} onHelp={() => setHelpOpen(true)} onSearch={() => setCatalogOpen(true)}
@@ -467,6 +471,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
       </> : page === 'orders' ? <OrdersWorkspace
         orders={orders} filtered={filtered} ready={store.ready} testingEnabled={store.testingEnabled} recoveryEmail={store.recoveryEmail}
         query={query} filter={filter} onQuery={setQuery} onFilter={setFilter}
+        onInvoice={harborShop ? openInvoice : undefined} onSupport={harborShop ? openSupport : undefined}
         onRecover={() => setRecoveryOpen(true)} onBrowse={() => navigate('store')}
         onOpen={id => { setConversionAttempt(undefined); setEmailOpen(false); setActiveId(id); setCheckoutOpen(true) }}
       /> : <section className="empty-orders page-width"><h1>未找到这个商品</h1><p>返回商品列表，查看当前可用的服务。</p><Button onClick={() => navigate('store')}>查看全部商品</Button></section>}
@@ -482,7 +487,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     {interest && <LaunchInterestDialog product={interest} open onOpenChange={open => { if (!open) setInterest(undefined) }} />}
     <DeferredOrderDialogs preload={canPreloadCheckout} onWarm={warmConversion}
       recovery={{ polishedLayout: true, open: recoveryOpen, onClose: () => setRecoveryOpen(false), onUpdated: () => void store.refresh(true) }}
-      purchase={{ polishedLayout: true, conversionAttempt, marketingMetric, presenceOthers, onPresenceActivityChange: setCheckingOut,
+      purchase={{ polishedLayout: true, watercolor: harborShop, contacts: store.supportContacts, conversionAttempt, marketingMetric, presenceOthers, onPresenceActivityChange: setCheckingOut,
         couponAvailable: store.catalog.find(item => item.id === purchaseDraft.plan)?.has_coupons === true,
         shopSlug: store.partner?.slug,
         notice: purchaseNoticeOpen ? { purchaseNote: purchaseDraft.purchaseNote, supportsWarranty: purchaseDraft.supportsWarranty, onContinue: () => { setAcceptedPlan(purchaseDraft.plan); setPurchaseNoticeOpen(false) } } : undefined,
@@ -494,7 +499,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
         open: checkoutOpen, onOpenChange: changeCheckoutOpen, onCloseComplete: () => setPurchaseNoticeOpen(false),
         onAction, onOrders: () => { changeCheckoutOpen(false); navigate('orders') } }}
     />
-    <SupportContactsDialog polishedLayout open={supportOpen} onOpenChange={setSupportOpen} contacts={store.supportContacts} name={brandName} description={supportProduct === 'gpt-plus' ? t('ChatGPT Plus 成品号 · ¥{price} / 1 个月。请联系客服购买，由客服人工发货。', { price: GPT_ACCOUNT_PRICE_CENTS / 100 }) : supportProduct === 'gemini' ? t('Gemini Pro 由人工交付，不支持站内下单。请联系客服确认套餐与交付方式。') : supportProduct === 'claude-api' ? t('Claude API 的套餐、价格与接入方式，请联系客服确认。') : undefined} error={store.error} onHelp={help} onRetry={() => void store.refresh(true)} />
+    <SupportContactsDialog polishedLayout watercolor={harborShop} invoice={supportProduct === 'invoice'} open={supportOpen} onOpenChange={setSupportOpen} contacts={store.supportContacts} name={brandName} description={supportProduct === 'gpt-plus' ? t('ChatGPT Plus 成品号 · ¥{price} / 1 个月。请联系客服购买，由客服人工发货。', { price: GPT_ACCOUNT_PRICE_CENTS / 100 }) : supportProduct === 'gemini' ? t('Gemini Pro 由人工交付，不支持站内下单。请联系客服确认套餐与交付方式。') : supportProduct === 'claude-api' ? t('Claude API 的套餐、价格与接入方式，请联系客服确认。') : undefined} error={store.error} onHelp={help} onRetry={() => void store.refresh(true)} />
     <StoreAnnouncement announcement={store.announcement} shop={partnerSlug ?? (platformBrand ? '@platform' : undefined)} page={isDetail ? page : page === 'store' ? 'store' : 'orders'} blocked={mainShopHome || Boolean(infoId) || store.shopUnavailable || storefrontDialogOpen} />
     {mainShopHome && store.announcement && announcementApplies(store.announcement, 'store') ?
       <AnnouncementDialog announcement={store.announcement} open={noticeOpen} onClose={() => setNoticeOpen(false)} /> :

@@ -147,3 +147,21 @@
   .shop-product .detail-links > :is(button,a) { font-size: 13px; }
   .shop-product .detail-links { column-gap: 14px; }
 }
+
+.shop-product .detail-hero .detail-copy {
+  min-width: 0;
+  border-radius: 20px;
+  padding: clamp(24px,3vw,40px);
+  background: linear-gradient(90deg,var(--coast-paper),color-mix(in srgb,var(--coast-paper) 88%,transparent) 63%,color-mix(in srgb,var(--coast-paper) 67%,transparent)),url(/harbor/watercolor.webp) center 56% / cover;
+}
+.shop-product .detail-hero .detail-copy h1, .shop-product :is(.detail-process,.faq-sec) h2 {
+  font-family: var(--coast-serif);
+  letter-spacing: 0;
+}
+.shop-product .detail-hero .detail-offer { background: var(--shop-paper); border-color: var(--shop-rule); }
+.shop-product .detail-hero .detail-offer :is(.plan-option.is-selected,.service-spec.selected) {
+  background-color: var(--harbor-tint); border-color: var(--shop-title); color: var(--shop-text);
+}
+@media (max-width: 600px) {
+  .shop-product .detail-hero .detail-copy { padding: 22px 16px; border-radius: 16px; }
+}
