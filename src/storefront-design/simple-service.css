@@ -84,7 +84,7 @@
 #purchase-guide {
   /* Fit the 6:5 recording between the title and text guide, even in landscape. */
   --video-height: max(180px, 96dvh - 122px);
-  width: min(800px, 94vw, var(--video-height) * 1.2 + 32px);
+  width: min(960px, 94vw, var(--video-height) * 1.2 + 32px);
   max-height: 96dvh;
   padding: 12px 16px;
 }
@@ -97,6 +97,14 @@
   border-radius: 12px;
 }
 #home #purchase-guide a { display: inline-block; padding: 12px 0 4px; font-size: 15px; color: var(--link); }
+@media (max-width: 600px) and (orientation: portrait) {
+  #purchase-guide {
+    width: min(100vw - 12px, var(--video-height) * 1.2 + 12px);
+    max-width: 100%;
+    padding-inline: 6px;
+  }
+  #purchase-guide form, #home #purchase-guide a { margin-inline: 8px; }
+}
 .harbor-footer {
   --footer-width: var(--shop-width,min(1120px,92%));
   background: var(--mist);

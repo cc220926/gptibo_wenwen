@@ -1069,6 +1069,11 @@ check('Mobile purchase video opens on demand and links to the product guide with
       const player = document.querySelector('#storefront-design').shadowRoot.querySelector('#purchase-guide video')
       return player.currentTime > 0 && !player.paused && player.playsInline && player.muted
     })
+    const playback = await video.evaluate(player => ({
+      width: player.videoWidth, height: player.videoHeight, display: player.clientWidth,
+    }))
+    assert.ok(playback.width >= 1920 && playback.height >= 1600)
+    assert.ok(playback.display >= 360 && playback.display <= 390)
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
     await page.locator('#purchase-guide video:not([src])').waitFor({ state: 'attached' })
