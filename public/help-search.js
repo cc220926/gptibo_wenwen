@@ -8,7 +8,7 @@ if (form && input && status) {
     element: group,
     articles: Array.from(group.querySelectorAll('[data-help-article]'), article => ({
       element: article,
-      text: normalize(article.dataset.search ?? ''),
+      text: normalize(article.dataset.search ?? '').replace(/\s+/g, ''),
     })),
   }))
 

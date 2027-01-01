@@ -33,6 +33,12 @@ PUBLIC_HOSTS = {
 BINARY_ASSETS = {'public/email-logo.png', 'public/email-shop.png', 'src/assets/hero.png'}
 # Reviewed artwork bytes; changed files must be reviewed again.
 REVIEWED_BINARY_ASSETS = {
+    'public/images/guides/billing.webp': 'bb8046c4b90b05a4eb9c252695fe5dd3fb96872e5b90d550ff6ea0b060ada60e',
+    'public/images/guides/bind.webp': '32dd902836465d3d868b7765b4d98ae3b9bdad2ea3cc3b954ed4960a1111f2f4',
+    'public/images/guides/menu.webp': '3952d364facb11879eaf3dd4eb90659db72437cde17de6b63e3703ee8cead356',
+    'public/images/guides/methods.webp': '4c25818240e63722428066e92a3ad8e0e634b50d04ac64b08990cc57ef554282',
+    'public/images/guides/otp.webp': '481fee21ad5b7a003ff050e1c10d5540f9ddcea58be72ae75014aa8a9bf33e24',
+    'public/images/guides/signin.webp': '4dc49fb4b341546a7a83d752736fa47b36ac32834e9888a7025d438de414edd7',
     'public/images/og-default.png': '7f5d1ad2f53b4f60f4106cc06d735e2f7fa00502dbfab6125ea03a47eedb58d9',
     'public/products/claude-api-original-motion.webp': 'd5b7b558607e866f87312ef934296fe55f512fb441244e5833ca0fddc7382230',
     'public/feedback/service-feedback.png': '2bfb81c197fb9831c07cc6fad0637c94b60f9f5a371c3bdec32f0608f1e15505',
@@ -156,7 +162,7 @@ def scan(root, files):
                 )
                 # Allow only the exact official documentation URLs cited in help articles.
                 help_reference = (
-                    name == 'shared/public-help.ts' and parsed_url.scheme == 'https'
+                    name in {'shared/public-help.ts', 'shared/chatgpt-guides.ts'} and parsed_url.scheme == 'https'
                     and not parsed_url.query and not parsed_url.fragment
                     and (parsed_url.netloc, parsed_url.path) in {
                         ('developers.openai.com', '/codex/pricing/'),
@@ -171,6 +177,22 @@ def scan(root, files):
                         ('help.openai.com', '/en/articles/7232916-why-was-my-credit-card-declined'),
                         ('help.openai.com', '/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories'),
                         ('help.openai.com', '/en/articles/9793128-about-chatgpt-pro-tiers'),
+                        ('help.openai.com', '/en/articles/10169521-projects-in-chatgpt'),
+                        ('help.openai.com', '/en/articles/20001257-managing-active-sessions-in-chatgpt'),
+                        ('help.openai.com', '/en/articles/6614161-how-can-i-contact-support'),
+                        ('help.openai.com', '/en/articles/7232895-how-do-i-request-a-refund-for-my-chatgpt-subscription'),
+                        ('help.openai.com', '/en/articles/7232927-canceling-your-chatgpt-subscription'),
+                        ('help.openai.com', '/en/articles/7242625-report-fraudulent-chatgpt-or-api-credit-purchase-charges'),
+                        ('help.openai.com', '/en/articles/7426629-why-cant-i-log-in-to-chatgpt'),
+                        ('help.openai.com', '/en/articles/7730893-data-controls-in-chatgpt'),
+                        ('help.openai.com', '/en/articles/7967234-managing-multi-factor-authentication-mfa'),
+                        ('help.openai.com', '/en/articles/7996703-troubleshooting-chatgpt-error-messages'),
+                        ('help.openai.com', '/en/articles/8590148-memory-in-chatgpt'),
+                        ('help.openai.com', '/en/articles/8914046-temporary-chat-in-chatgpt'),
+                        ('help.openai.com', '/en/articles/9889414-why-am-i-being-asked-to-verify-my-login'),
+                        ('help.openai.com', '/zh-hans-cn/articles/12356340-finding-past-chatgpt-invoices'),
+                        ('status.openai.com', '/'),
+                        ('support.apple.com', '/zh-cn/118223'),
                         ('support.apple.com', '/zh-cn/118428'),
                     }
                 )

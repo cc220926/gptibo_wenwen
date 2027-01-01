@@ -205,7 +205,7 @@ test('every help article has category navigation, reading time and existing orde
     assert.equal(html.includes('rel="next"'), Boolean(next), article.slug)
     if (previous) assert.ok(html.includes(`rel="prev" href="/help/${previous.slug}"`), article.slug)
     if (next) assert.ok(html.includes(`rel="next" href="/help/${next.slug}"`), article.slug)
-    assert.deepEqual([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]), ['/storefront-appearance.js'], article.slug)
+    assert.deepEqual([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match => match[1]), ['/storefront-appearance.js', ...(html.includes('class="guide-shot"') ? ['/guide-viewer.js'] : [])], article.slug)
     assert.doesNotMatch(html, /payforchat\.com/, article.slug)
   }
 })
@@ -782,7 +782,7 @@ test('subscription help has distinct canonical pages, official sources and curre
     'codex-reset', 'codex-top-up-or-upgrade', 'seller-check', 'payment-declined', 'plus-to-pro',
     'duplicate-subscription', 'plus-rmb-price',
   ]
-  assert.ok(sitemap.includes('<loc>' + origin + '/help/</loc><lastmod>2026-12-27</lastmod>'))
+  assert.ok(sitemap.includes('<loc>' + origin + '/help/</loc><lastmod>2027-01-01</lastmod>'))
   for (const slug of guides) {
     const path = '/help/' + slug
     assert.ok(index.includes('href="' + path + '"'), slug)
@@ -1002,4 +1002,41 @@ test('search reporting keeps only source and canonical public path and fails ope
     { indexes: ['shop'], blobs: ['chatgpt.com','/pricing'] },
     { indexes: ['shop'], blobs: ['chatgpt-utm','/help/invoice'] },
   ])
+})
+
+test('illustrated guides render local screenshots, keyboard-accessible links and steps before JS', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const index = await (await s.get('/help/')).text()
+  const sitemap = await (await s.get('/sitemap.xml')).text()
+  const media = new Set<string>()
+  let shots = 0, cards = 0
+  const guides = publicArticles.filter(article => ['billing', 'login', 'usage'].includes(article.category))
+  assert.equal(guides.length, 12)
+  for (const article of guides) {
+    const path = '/help/' + article.slug
+    const html = await (await s.get(path)).text()
+    assert.ok(index.includes('href="' + path + '"'))
+    assert.ok(sitemap.includes('<loc>' + origin + path + '</loc><lastmod>' + article.updated + '</lastmod>'))
+    assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'))
+    assert.match(html, /id="help-article-sources"/)
+    assert.match(html, /href="\/guide-illustrations.css"/)
+    assert.doesNotMatch(html, /prodclub|图源|data:image/i)
+    if (article.steps) {
+      cards++
+      assert.ok(html.includes('class="guide-steps"'))
+      for (const item of article.steps.items) assert.ok(html.includes('<li>' + item + '</li>'))
+    }
+    for (const shot of html.matchAll(/<figure class="guide-shot">([^]*?)<\/figure>/g)) {
+      const path = shot[1].match(/<img src="(\/images\/guides\/[a-z]+\.webp)" alt="[^"]+" width="\d+" height="\d+"/)?.[1]
+      assert.ok(path)
+      assert.ok(shot[1].includes('href="' + path + '"'))
+      assert.match(shot[1], /<figcaption>[^<]+<\/figcaption>/)
+      assert.equal(readFileSync(new URL('../public' + path, import.meta.url)).toString('ascii', 8, 12), 'WEBP')
+      media.add(path)
+      shots++
+    }
+  }
+  assert.deepEqual([cards, shots, media.size], [8, 8, 6])
+  const result = await (await s.get('/help/?q=' + encodeURIComponent('ChatGPT两步验证'))).text()
+  assert.match(result, /<li data-help-article data-search="[^"]*"><a href="\/help\/chatgpt-2fa"/)
 })

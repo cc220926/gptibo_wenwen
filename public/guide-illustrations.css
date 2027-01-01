@@ -1,0 +1,27 @@
+.guide-shot { margin:20px auto 26px; width:fit-content; max-width:100%; break-inside:avoid; }
+.guide-shot a { cursor:zoom-in; position:relative; display:block; border-radius:14px; box-shadow:0 0 0 1px var(--help-border); overflow:hidden; }
+.guide-shot img { display:block; max-width:100%; height:auto; }
+.guide-shot span { position:absolute; right:8px; top:8px; background:#28292be6; color:white; font:12px/24px system-ui; border-radius:12px; padding:0 9px; }
+.guide-shot figcaption { font-size:.875rem; line-height:1.65; color:var(--help-muted); margin:10px 2px 0; }
+.public-document .guide-steps { margin:22px 0 26px; padding:18px 20px; border:1px solid var(--help-border); border-radius:14px; background:var(--help-card); break-inside:avoid; }
+.guide-steps strong { font-size:.9375rem; }
+.guide-steps ol { counter-reset:step; padding:0; margin:14px 0 0; list-style:none; display:flex; flex-wrap:wrap; gap:12px 20px; }
+.public-document .guide-steps li { font-size:.875rem; display:flex; align-items:center; gap:8px; margin:0; }
+.guide-steps li::before { counter-increment:step; content:counter(step); display:inline-grid; place-items:center; min-width:24px; height:24px; font:600 13px system-ui; background:#e3efff; color:#0758a6; border-radius:50%; }
+html:has(.guide-viewer[open]) { overflow:hidden; }
+.guide-viewer { background:#151619; color:white; border:0; border-radius:14px; padding:0; width:min(96vw,1450px); max-width:96vw; max-height:95dvh; }
+.guide-viewer::backdrop { background:rgba(10,13,17,.8); }
+.guide-viewer header { padding:10px 14px; display:flex; align-items:center; gap:16px; }
+.guide-viewer header span { font-size:.875rem; flex:1; }
+.guide-viewer button { font:inherit; border:1px solid #777; background:#292b31; color:#fff; border-radius:20px; padding:6px 12px; cursor:pointer; white-space:nowrap; }
+.guide-viewer div { overflow:auto; max-height:78dvh; overscroll-behavior:contain; }
+.guide-viewer img { display:block; width:100%; max-height:78dvh; object-fit:contain; cursor:zoom-in; margin:auto; }
+.guide-viewer .large img { width:auto; max-width:none; max-height:none; cursor:zoom-out; }
+@media(max-width:620px) {
+  .guide-steps ol { flex-direction:column; }
+  .guide-shot span { font-size:11px; line-height:21px; }
+  .guide-viewer header { gap:6px; padding:8px; }
+  .guide-viewer header span { font-size:.75rem; }
+  .guide-viewer button { font-size:.8125rem; }
+}
+@media print { .guide-shot span, .guide-viewer { display:none; } }

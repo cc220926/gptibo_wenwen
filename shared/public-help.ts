@@ -1,14 +1,21 @@
+import { chatgptGuides } from './chatgpt-guides.ts'
+
 export const publicHelpCategories = [
   { id: 'buying', title: '选套餐' },
   { id: 'order', title: '查付款与订单' },
   { id: 'account', title: '账号与安全' },
   { id: 'activation', title: '充值与到账' },
   { id: 'support', title: '申请售后' },
+  { id: 'billing', title: '官方订阅与扣款' },
+  { id: 'login', title: '登录与两步验证' },
+  { id: 'usage', title: 'ChatGPT 使用技巧与报错' },
 ] as const
 
 type PublicHelpCategory = typeof publicHelpCategories[number]['id']
 export type HelpParagraph = string | (string | { code: string })[]
+export type HelpScreenshot = { image: string; width: number; height: number; alt: string; caption: string }
 export type PublicArticle = {
+  steps?: { title: string; items: string[] }
   slug: string
   category: PublicHelpCategory
   title: string
@@ -16,7 +23,7 @@ export type PublicArticle = {
   keywords?: string
   sections: {
     title: string
-    paragraphs: HelpParagraph[]
+    paragraphs: (HelpParagraph | HelpScreenshot)[]
     checklist?: { columns: [string, string]; rows: [string, string][] }
   }[]
   nextHelp?: string
@@ -411,4 +418,5 @@ export const publicArticles: readonly PublicArticle[] = [
       { title: 'Apple 支持 · 取消订阅', href: 'https://support.apple.com/zh-cn/118428' },
     ],
   },
+  ...chatgptGuides,
 ]

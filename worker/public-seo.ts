@@ -8,7 +8,7 @@ import { partnerCatalog, resolvePartner } from './partners.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { referralCodePattern } from '../shared/partner-link.ts'
 import { publicPrice, publicProductForPath, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
-import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, subscriptionWarranty, supportedRegionsSource, type HelpParagraph, type PublicArticle } from '../shared/public-help.ts'
+import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, subscriptionWarranty, supportedRegionsSource, type HelpParagraph, type HelpScreenshot, type PublicArticle } from '../shared/public-help.ts'
 import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
 import { searchPage } from './search-pages.ts'
@@ -409,9 +409,25 @@ function productStartupShell(brand: string, product: PublicProduct, checkoutEnab
   </main>`
 }
 const helpArticleLink = ({ slug, title }: PublicArticle, base: string) => `<a href="${base}/help/${slug}">${escape(title)}<span aria-hidden="true">›</span></a>`
-function helpParagraph(paragraph: HelpParagraph) {
+function isScreenshot(item: HelpParagraph | HelpScreenshot): item is HelpScreenshot {
+  return typeof item === 'object' && 'image' in item
+}
+function paragraphText(paragraph: HelpParagraph) {
   const spans = typeof paragraph === 'string' ? [paragraph] : paragraph
   return spans.map(span => typeof span === 'string' ? escape(span) : `<code>${escape(span.code)}</code>`).join('')
+}
+function helpParagraph(paragraph: HelpParagraph | HelpScreenshot) {
+  if (isScreenshot(paragraph)) {
+    const path = '/images/guides/' + escape(paragraph.image) + '.webp'
+    return `<figure class="guide-shot">
+      <a href="${path}" aria-label="放大查看${escape(paragraph.alt)}">
+        <img src="${path}" alt="${escape(paragraph.alt)}" width="${paragraph.width}" height="${paragraph.height}" loading="lazy" decoding="async">
+        <span aria-hidden="true">＋ 放大</span>
+      </a>
+      <figcaption>${escape(paragraph.caption)}</figcaption>
+    </figure>`
+  }
+  return `<p>${paragraphText(paragraph)}</p>`
 }
 function helpChecklist(section: PublicArticle['sections'][number]) {
   const list = section.checklist
@@ -437,12 +453,13 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
   const previous = categoryArticles[position - 1]
   const next = categoryArticles[position + 1]
   const nextHelp = article.nextHelp && publicArticles.find(item => item.slug === article.nextHelp)
-  const characterCount = article.answer.length + article.sections.reduce((total, section) =>
-    total + section.paragraphs.reduce((sum, paragraph) => sum + helpParagraph(paragraph).length, 0)
+  const { steps } = article
+  const characterCount = article.answer.length + (steps?.items.join('').length ?? 0) + article.sections.reduce((total, section) =>
+    total + section.paragraphs.reduce((sum, p) => sum + (isScreenshot(p) ? p.caption.length : paragraphText(p).length), 0)
     + (section.checklist?.rows.flat().join('').length ?? 0), 0)
   const readingMinutes = Math.ceil(characterCount / 350)
   const sections = article.sections.map(section =>
-    `<section><h2>${escape(section.title)}</h2>${section.paragraphs.map(paragraph => `<p>${helpParagraph(paragraph)}</p>`).join('')}${helpChecklist(section)}</section>`,
+    `<section><h2>${escape(section.title)}</h2>${section.paragraphs.map(helpParagraph).join('')}${helpChecklist(section)}</section>`,
   ).join('')
   return `<div class="help-article-layout">
     <article class="help-article" aria-labelledby="help-article-title">
@@ -455,6 +472,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
         <p class="help-article-reading-time">约 ${readingMinutes} 分钟读完</p>
         <p class="help-article-answer">${escape(article.answer)}</p>
       </header>
+      ${steps ? `<aside class="guide-steps" aria-label="${escape(steps.title)}"><strong>${escape(steps.title)}</strong><ol>${steps.items.map(item => `<li>${escape(item)}</li>`).join('')}</ol></aside>` : ''}
       <div class="help-article-body">${sections}
         ${nextHelp ? `<p><a href="${base}/help/${nextHelp.slug}">${escape(nextHelp.title)}</a></p>` : ''}
         ${priceLink ? `<p><a href="/pricing">${escape(priceLink)}</a></p>` : ''}
@@ -465,7 +483,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
         ${next ? `<a rel="next" href="${base}/help/${next.slug}"><small>下一篇 ›</small>${escape(next.title)}</a>` : ''}
       </nav>` : ''}
       <section class="help-article-support" aria-labelledby="help-article-support-title">
-        <h2 id="help-article-support-title">订单问题还没解决？</h2>
+        <h2 id="help-article-support-title">本站订单问题还没解决？</h2>
         <p>打开原订单，按页面提示联系支持或查看售后进度。联系客服时请提供订单号和报错文字。</p>
         <div class="help-article-actions">
           <a class="help-article-primary" href="${base}/orders">查看或找回订单 <span aria-hidden="true">→</span></a>
@@ -487,7 +505,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
 
 const mainHelpHeading = 'ChatGPT 代充帮助中心'
 export const mainHelpTitle = mainHelpHeading + '：付款、Session、到账与售后'
-export const mainHelpDescription = '购买 ChatGPT Plus / Pro 代充和 Codex 点数前后的常见问题：怎么选套餐，付款后怎么提交 Session，多久到账，怎样找回订单、申请发票，以及 30 天订阅质保的范围。'
+export const mainHelpDescription = 'ChatGPT Plus 和 Pro 代充怎么选？Codex 点数买多少合适？查看付款、Session、到账、开票和售后说明，以及两步验证、登录排查、取消续费和退款的图文教程。'
 function helpCenter(query: string, base: string, blogHome?: string) {
   const normalize = (text: string) => text.normalize('NFKC').toLowerCase()
   const terms = normalize(query).split(/[\s,，、。？！?!：:]+/).filter(Boolean)
@@ -495,7 +513,7 @@ function helpCenter(query: string, base: string, blogHome?: string) {
   const groups = publicHelpCategories.map(category => {
     const articles = publicArticles.filter(article => article.category === category.id).map(article => {
       const search = [category.title, article.title, article.answer, article.keywords ?? ''].join(' ')
-      const text = normalize(search)
+      const text = normalize(search).replace(/\s+/g, '')
       return { article, search, visible: terms.every(term => text.includes(term)) }
     })
     const visibleCount = articles.filter(item => item.visible).length
@@ -515,7 +533,7 @@ function helpCenter(query: string, base: string, blogHome?: string) {
         <button type="submit">搜索</button>
       </form>
     </div>
-    <nav class="help-quick-links" aria-label="常用问题">${base ? '' : `<a href="${pricingPath}">价格表</a>`}<a href="${base}/help/order-recovery">找回订单</a><a href="${base}/help/session-expired">Session 过期</a><a href="${base}/help/completed-still-free">已完成但未显示会员</a></nav>
+    <nav class="help-quick-links" aria-label="常用问题">${base ? '' : `<a href="${pricingPath}">价格表</a>`}<a href="${base}/help/order-recovery">找回订单</a><a href="${base}/help/session-expired">Session 过期</a><a href="${base}/help/completed-still-free">已完成但未显示会员</a><a href="${base}/help/chatgpt-2fa">两步验证</a><a href="${base}/help/chatgpt-cancel-subscription">取消续费</a></nav>
     <p class="help-results" data-help-results role="status"${terms.length ? '' : ' hidden'}>${terms.length ? result : ''}</p>
     <div class="help-topics" id="help-topics">${groups}</div>
     <p class="help-order-action">已经下单？ <a href="${base}/orders">回到我的订单</a></p>
@@ -628,7 +646,10 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
         jsonLd: index ? ld({ '@type': 'CollectionPage', name: mainHelpHeading, url: origin + '/help/', inLanguage: 'zh-CN', publisher: { '@id': origin + '/#organization' } }) : '',
         ogTags: og('website', origin + '/help/', brand ? title + ' · ' + brand : title, description, brand),
       }
-    return htmlResponse(request, document(brand ? title + ' · ' + brand : title, description, origin + canonicalPath, body, brand, index, Boolean(article), base, structured), 200, index)
+    const hasImages = article?.sections.some(section => section.paragraphs.some(isScreenshot))
+    const viewer = hasImages ? '<script src="/guide-viewer.js" defer></script>' : ''
+    const stylesheet = hasImages || article?.steps ? '/guide-illustrations.css' : undefined
+    return htmlResponse(request, document(brand ? title + ' · ' + brand : title, description, origin + canonicalPath, body + viewer, brand, index, Boolean(article), base, structured, stylesheet), 200, index)
   }
   if (normalized === pricingPath && path !== pricingPath) return secureResponse(request, new Response(null, { status: 308, headers: { Location: pricingPath + url.search, 'Cache-Control': 'no-store' } }))
   if (path === pricingPath) {
