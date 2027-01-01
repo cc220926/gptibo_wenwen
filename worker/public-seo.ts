@@ -775,6 +775,8 @@ type ScopedPublicCatalog = PublicCatalog & {
   productOrder?: string[]
 }
 
+const scopedFirstPaintDeadlineMs = 2500
+const scopedCatalogEnvironments = new WeakMap<SeoEnv, SeoEnv>()
 async function scopedHomeCatalog(env: SeoEnv, origin: string, slug: string): Promise<ScopedPublicCatalog | undefined> {
   // No tenant catalog is cached or serialized to the browser. The shopper
   // still makes the normal scoped catalog request when the app starts.
@@ -785,14 +787,20 @@ async function scopedHomeCatalog(env: SeoEnv, origin: string, slug: string): Pro
   let cancelDeadline: (() => void) | undefined
   const read = async () => {
     if (!(await limiter.limit({ key: 'partner-first-paint:' + slug })).success) return
-    const response = await commerce(new Request(source), { ...env, INTEREST_DB: readOnlyDatabase(env.INTEREST_DB) })
+    // Retain the existing per-environment supplier cache across scoped renders.
+    let readEnv = scopedCatalogEnvironments.get(env)
+    if (!readEnv) {
+      readEnv = { ...env, INTEREST_DB: readOnlyDatabase(env.INTEREST_DB) }
+      scopedCatalogEnvironments.set(env, readEnv)
+    }
+    const response = await commerce(new Request(source), readEnv)
     if (!response.ok) return
     const catalog = await response.json() as ScopedPublicCatalog
     return catalog.partner?.slug === slug && Array.isArray(catalog.plans) ? catalog : undefined
   }
   try {
     const deadline = new Promise<undefined>(resolve => {
-      const timer = setTimeout(() => resolve(undefined), 750)
+      const timer = setTimeout(() => resolve(undefined), scopedFirstPaintDeadlineMs)
       cancelDeadline = () => clearTimeout(timer)
     })
     return await Promise.race([read(), deadline])

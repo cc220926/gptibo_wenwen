@@ -77,6 +77,13 @@ test('partner first paint keeps the harbor design and each shop catalog isolated
   assert.equal(denied.status, 200)
   assert.match(denied.headers.get('X-Robots-Tag') ?? '', /noindex/)
   assert.doesNotMatch(await denied.text(), /data-storefront-home|156\.78|234\.56/)
+  const delayed = await worker.fetch(new Request(origin + '/r/ABC123'), {
+    ...env, SEO_CATALOG_LIMITER: { limit: async () => {
+      await new Promise(resolve => setTimeout(resolve, 900))
+      return { success: true }
+    } },
+  })
+  assert.match(await delayed.text(), /<h1 id="harbor-title">甲店 &lt;新&gt;<\/h1>/)
   s.db.prepare('UPDATE partners SET active=0 WHERE id=?').run(b.id)
   const inactive = await worker.fetch(new Request(origin + '/s/demo-b'), env)
   assert.doesNotMatch(await inactive.text(), /data-storefront-home|234\.56/)
