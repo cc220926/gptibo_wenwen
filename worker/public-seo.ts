@@ -1,6 +1,7 @@
 import { proMapping, proTiers } from '../shared/subscription-catalog.ts'
 import { privacyBody } from './privacy.ts'
 import { purchaseGuideMarkup } from '../shared/purchase-guides.ts'
+import { subscriptionBenefits, subscriptionConditions } from '../shared/subscription-benefits.ts'
 import { escapeHtml as escape, jsonLdTags as ld, openGraphTags as og, storefrontHeadMarkup, type StructuredData } from '../shared/public-seo-tags.ts'
 import { serializePublicBootstrap } from '../shared/public-bootstrap.ts'
 import { commerce } from './commerce.ts'
@@ -483,6 +484,10 @@ function productStartupShell(brand: string, product: PublicProduct, checkoutEnab
     <h1 class="storefront-startup-title" id="storefront-startup-title">${escape(copy.title ?? product.name)}</h1>
     <p class="storefront-startup-summary">${escape(copy.summary ?? product.description)}</p>
     ${options}
+    ${product.path === '/product/chatgpt' && offers.length ? offers.map(offer => {
+      const benefits = subscriptionBenefits(offer.id)
+      return benefits ? '<details><summary>' + escape(offerSearchName(offer)) + ' 套餐权益</summary>' + benefits + '</details>' : ''
+    }).join('') + subscriptionConditions() : ''}
     ${purchaseGuideMarkup(product.path, offers, blog)}
     <p class="storefront-startup-guide"><a href="${copy.guide}">${copy.guideTitle}</a></p>
     <p class="storefront-startup-status" role="status">正在加载商品详情…</p>

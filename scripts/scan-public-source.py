@@ -219,6 +219,19 @@ def scan(root, files):
                     'learn.chatgpt.com/guides/best-practices',
                     'status.openai.com/',
                 }
+                tier_reference = (
+                    name == 'shared/subscription-benefits.ts' and parsed_url.scheme == 'https'
+                    and parsed_url.netloc == 'help.openai.com' and not parsed_url.query and not parsed_url.fragment
+                    and text[match.end():].startswith("'") and parsed_url.path in {
+                        '/en/articles/10291617-scheduled-tasks-in-chatgpt',
+                        '/en/articles/11084440-images-in-chatgpt',
+                        '/en/articles/20001274-chatgpt-voice',
+                        '/en/articles/20001275-agentic-tools-in-chatgpt',
+                        '/en/articles/20001530-getting-started-with-your-dot',
+                        '/en/articles/6950777-what-is-chatgpt-plus',
+                        '/en/articles/9793128-about-chatgpt-pro-tiers',
+                    }
+                )
                 help_reference = (
                     name in {'shared/public-help.ts', 'shared/chatgpt-guides.ts'} and parsed_url.scheme == 'https'
                     and not parsed_url.query and not parsed_url.fragment
@@ -254,7 +267,7 @@ def scan(root, files):
                         ('support.apple.com', '/zh-cn/118428'),
                     }
                 )
-                if not (allowed_host(host) or documented_storefront or codex_redemption or sms_storefront or apple_storefront or codex_reference or help_reference):
+                if not (allowed_host(host) or documented_storefront or codex_redemption or sms_storefront or apple_storefront or codex_reference or help_reference or tier_reference):
                     findings.append((name, line, 'unexpected external host'))
     return sorted(set(findings))
 

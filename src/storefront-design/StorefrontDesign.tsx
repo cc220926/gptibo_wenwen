@@ -1,6 +1,7 @@
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import { translateStorefront } from '@/lib/storefront-locale'
 import { proTier } from '../../shared/subscription-catalog'
+import { subscriptionBenefits, subscriptionConditions, subscriptionReference } from '../../shared/subscription-benefits'
 import { purchaseGuideMarkup } from '../../shared/purchase-guides'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -109,6 +110,19 @@ function setupSubscription(template: DocumentFragment, partner: boolean) {
   // Share the actual controls, sales counters and warranty terms with the merchant storefront.
   hero.content.querySelector('.plan-title')!.append(detail.querySelector('[data-sales]')!)
   hero.content.querySelector('.plan-title')!.after(detail.querySelector('#opts')!)
+  if (!partner) {
+    for (const input of hero.content.querySelectorAll<HTMLInputElement>('#opts input[name=plan]')) {
+      const option = input.closest('label')!
+      option.insertAdjacentHTML('beforeend', subscriptionBenefits(input.value))
+      const name = option.querySelector('b')!
+      const price = option.querySelector('.p')!
+      name.id = 'tier-name-' + input.value
+      price.id = 'tier-price-' + input.value
+      input.setAttribute('aria-labelledby', name.id + ' ' + price.id)
+    }
+    hero.content.querySelector('.plan-title')!.insertAdjacentHTML('beforeend', '<button type="button" class="benefits-toggle" aria-controls="opts" aria-expanded="false">展开全部权益</button>')
+    hero.content.querySelector('.detail-advice')!.insertAdjacentHTML('beforeend', subscriptionConditions())
+  }
   hero.content.append(detail.querySelector('.facts')!)
   detail.querySelectorAll('.lnav, .buy-head, .buy').forEach(node => node.remove())
   detail.classList.add('shop-product')
@@ -243,7 +257,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     const amount = shortcut.querySelector('em')!
     const short = option.querySelector('.d')!
     const use = shortcut.querySelector('.plan-use')!.textContent
-    short.textContent = use
+    short.textContent = props.partner ? use : t('官方 {reference}/月 · 充值到本人账号', { reference: subscriptionReference(tier.id) })
     option.hidden = shortcut.hidden = tier.price === null
     const unit = document.createElement('small')
     unit.textContent = t('/月')

@@ -178,6 +178,15 @@
 }
 
 #detail .plan-title a { margin-left: auto; color: var(--shop-highlight); text-decoration: none; }
+#detail .benefits-toggle { padding: 6px 0 6px 6px; border: 0; background: transparent; color: var(--shop-highlight); font: inherit; cursor: pointer; }
+#detail #opts .tier-benefits { display: none; grid-column: 1/-1; border-top: 1px solid var(--hair); margin-top: 8px; padding: 12px 0 2px; }
+#detail #opts .opt input:checked ~ .tier-benefits,
+#detail #opts[data-all-benefits] .tier-benefits { display: grid; gap: 9px; }
+#detail .tier-benefit { display: grid; grid-template-columns: 70px minmax(0,1fr); gap: 8px; color: var(--ink); }
+#detail .tier-benefit strong { font-size: 14px; font-weight: 630; }
+#detail .tier-benefit small, #detail .benefit-label { display: block; color: var(--ink-2); font-size: 12px; line-height: 1.6; }
+#detail .benefit-conditions { font-size: 13px; margin-top: 12px; }
+#detail .benefit-conditions summary { cursor: pointer; color: var(--shop-highlight); }
 #detail .plan-title [data-sales] { order: -1; }
 #detail .plan-title h2 { order: -2; }
 #detail #opts .opt:has([value=plus]) b::after {

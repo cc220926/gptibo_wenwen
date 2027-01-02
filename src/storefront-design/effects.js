@@ -45,6 +45,12 @@ export function startEffects(root, get) {
     get().select(event.target.value)
     setPlan(event.target.value)
   })
+  const benefitsToggle = $('.benefits-toggle')
+  if (benefitsToggle) on(benefitsToggle, 'click', () => {
+    const expanded = $('#opts').toggleAttribute('data-all-benefits')
+    benefitsToggle.setAttribute('aria-expanded', String(expanded))
+    benefitsToggle.textContent = t(expanded ? '仅看所选权益' : '展开全部权益')
+  })
   const toggleSection = (button, expanded) => {
     button.setAttribute('aria-expanded', String(expanded))
     if (button.getAttribute('aria-controls') === 'harbor-links') {
