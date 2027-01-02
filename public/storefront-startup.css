@@ -32,6 +32,8 @@
   line-height: 1.15;
 }
 .storefront-startup-summary { max-width: 44em; margin: 0; overflow-wrap: anywhere; }
+.storefront-product-startup .tier-benefit { display: grid; grid-template-columns: 5em minmax(0,1fr); gap: 8px; margin: 8px 0; }
+.storefront-product-startup .tier-benefit small { display: block; }
 .storefront-startup-offers {
   display: flex;
   flex-wrap: wrap;
