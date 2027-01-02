@@ -32,7 +32,7 @@ function MetricForm({ settings }: { settings: Settings }) {
     finally { setBusy(false) }
   }
   return <form className="admin-marketing-metric" onSubmit={event => { event.preventDefault(); void save() }}>
-    <p>ChatGPT 详情页的累计成交使用历史基础数值加上本站已付款的有效订单。下方文案与自动累加开关用于购买区域。</p>
+    <p>主站 ChatGPT 商品页和购买窗口共用下方文案与展示数值。启用自动累加后，两处同步计入新开通成功的有效订单。</p>
     <label className="admin-marketing-metric-toggle"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} disabled={busy} />启用自定义展示</label>
     <label className="admin-marketing-metric-toggle"><input type="checkbox" checked={automatic} onChange={event => setAutomatic(event.target.checked)} disabled={busy} />自动累加新开通成功订单</label>
     <label htmlFor="marketing-metric-text">展示文案</label>
