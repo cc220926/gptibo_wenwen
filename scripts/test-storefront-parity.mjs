@@ -1777,18 +1777,40 @@ check('Partner credit guide uses its own pack prices in both languages on mobile
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   })
 
-check('Switching language keeps an unchanged sales total visible on the subscription detail',
-  { partner: false, route: '/product/chatgpt' }, async page => {
-    await page.route('**/api/chatgpt-sales', route => route.fulfill({ json: { total: 817 } }))
-    await page.reload()
-    const total = page.locator('#detail [data-sales]:visible [data-sales-total]')
-    await total.filter({ hasText: '817' }).waitFor()
-    for (const lang of ['en', 'zh-CN']) {
-      await page.locator('.language-button').click()
-      await page.locator('html[lang="' + lang + '"]').waitFor()
-      assert.equal(await total.count(), 1)
-      assert.equal(await total.textContent(), '817')
+check('ChatGPT detail and checkout share the catalog activation count, language and visibility',
+  { partner: false, route: '/product/chatgpt' }, async (page, catalog, refresh) => {
+    const detail = page.locator('#detail [data-sales]')
+    const buy = page.locator('#detail .lnav [data-buy]')
+    const popup = page.getByRole('dialog')
+    await buy.waitFor()
+    assert.equal(await detail.isVisible(), false)
+    const paidReads = []
+    await page.route('**/api/chatgpt-sales', route => {
+      paidReads.push(route.request().url())
+      return route.fulfill({ json: { total: 3000 } })
+    })
+    catalog.marketingMetric = { enabled: true, displayText: '累计开通成功 {count}  单', displayCount: 1729 }
+    await refresh()
+    for (const [language, expected] of [['zh-CN', '累计开通成功 1,729 单'], ['en', 'Successful activations: 1,729']]) {
+      if (language === 'en') await page.locator('.language-button').click()
+      await detail.filter({ hasText: expected }).waitFor()
+      await buy.click()
+      const inside = popup.locator('.checkout-presence')
+      await inside.filter({ hasText: expected }).waitFor()
+      assert.equal(await inside.innerText(), await detail.innerText())
+      await page.keyboard.press('Escape')
+      await popup.waitFor({state: 'hidden'})
     }
+    catalog.marketingMetric.displayCount = 0
+    await refresh()
+    await detail.filter({ hasText: 'Successful activations: 0' }).waitFor()
+    await buy.click()
+    await popup.locator('.checkout-presence').filter({ hasText: 'Successful activations: 0' }).waitFor()
+    catalog.marketingMetric.enabled = false
+    await refresh()
+    await detail.waitFor({state: 'hidden'})
+    await popup.locator('.checkout-presence').filter({ hasText: 'Successful activations' }).waitFor({state: 'hidden'})
+    assert.deepEqual(paidReads, [])
   })
 
 for (const [id, zh, en] of [

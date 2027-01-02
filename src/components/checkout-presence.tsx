@@ -1,15 +1,15 @@
 import { UsersRound } from 'lucide-react'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import '@/styles/checkout-presence.css'
-import type { MarketingMetric } from '../../shared/marketing-metric'
+import { formatMarketingMetric, type MarketingMetric } from '../../shared/marketing-metric'
 
 export function CheckoutPresence({ others, compact = false, metric }: { others: number | null; compact?: boolean; metric?: MarketingMetric | null }) {
   const { locale } = useStorefrontI18n()
-  if (metric?.enabled) {
-    const [before, after] = metric.displayText.split('{count}')
+  const display = formatMarketingMetric(metric, locale)
+  if (display) {
     return <div className={compact ? 'checkout-presence checkout-presence--compact' : 'checkout-presence'}>
       <UsersRound size={14} aria-hidden="true" />
-      <span>{before}<strong>{metric.displayCount}</strong>{after}</span>
+      <span>{display.before}<strong>{display.count}</strong>{display.after}</span>
     </div>
   }
   if (others === null || !Number.isSafeInteger(others) || others < 0) return null

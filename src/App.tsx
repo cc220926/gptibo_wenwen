@@ -10,7 +10,7 @@ import { isMuseOffer } from '../shared/service-presentation'
 import { subscriptionHeading, publicProductForPath, publicProducts, type PublicOffer } from '../shared/public-storefront'
 import { GPT_ACCOUNT_PRICE_CENTS, storefrontSalesMode } from '../shared/storefront-sales'
 import { AssistedProductPage } from '@/components/assisted-product'
-import { api, type CatalogPlan } from '@/lib/api'
+import type { CatalogPlan } from '@/lib/api'
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, Clock3, LifeBuoy, Monitor, Moon, Search, ShieldCheck, Sun } from 'lucide-react'
@@ -41,7 +41,7 @@ import { OrderActivity } from '@/components/order-activity'
 import { canonicalStorefrontUrl, isClosedHomepage, storefrontHref, storefrontShopSlug } from '@/lib/storefront-routing'
 import { trackVisitor } from '@/lib/visitor-tracking'
 import { conversionOffer, conversionTracking, type ConversionAttempt, type WarmConversionKind } from '@/lib/conversion-tracking'
-import { visiblePolling } from '@/lib/visible-polling'
+import { formatMarketingMetric } from '../shared/marketing-metric'
 import './App.css'
 import './styles/motion.css'
 import './styles/catalog-conversion.css'
@@ -228,21 +228,8 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     }
     setSelected({ id: next.id, price: next.price })
   }
-  const showChatgptSales = platformBrand && isDetail && product.id === 'chatgpt' && !productHidden && !store.testingEnabled && !store.shopUnavailable
-  const [salesCount, setSalesCount] = useState<number>()
-  useEffect(() => {
-    if (!showChatgptSales) return
-    const controller = new AbortController()
-    const stop = visiblePolling(async () => {
-      try {
-        const { total } = await api<{ total: number | null }>('/api/chatgpt-sales', undefined, controller.signal)
-        if (!controller.signal.aborted) setSalesCount(typeof total === 'number' && Number.isSafeInteger(total) && total >= 0 ? total : undefined)
-      } catch {
-        if (!controller.signal.aborted) setSalesCount(undefined)
-      }
-    }, 60_000)
-    return () => { controller.abort(); stop(); setSalesCount(undefined) }
-  }, [showChatgptSales])
+  const detailMetric = platformBrand && isDetail && product.id === 'chatgpt' && !productHidden && !store.shopUnavailable ? marketingMetric : null
+  const detailDisplay = formatMarketingMetric(detailMetric, locale)
   const browsingProducts = page === 'store' || page.startsWith('product/')
   const harborShop = store.catalogReady
   const greenShop = harborShop && browsingProducts
@@ -457,7 +444,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const onAction = (id: string, action: OrderAction) => { void store.action(id, action) }
   const filtered = orders.filter(o => o.id.toLowerCase().includes(query.toLowerCase().trim()) && (filter === 'all' || (filter === 'refund' ? Boolean(o.refundHold || confirmedOrderRefund(o)) : filter === 'active' ? ['pending', 'session', 'processing', 'failed'].includes(o.status) && !fullyRefunded(o) : o.status === 'success' && !fullyRefunded(o))))
   // Mobile bar: the short "N orders" metric fits under the plan line; the longer live-visitor note keeps its own row.
-  const barMetric = platformBrand && !store.testingEnabled ? store.marketingMetric : null
+  const barMetric = platformBrand ? marketingMetric : null
   const barPresence = <CheckoutPresence others={presenceOthers} metric={barMetric} compact />
   if (store.shopUnavailable) return <main className="empty-orders page-width"><div className="brand footer-brand"><ShopBrand name={t('商店')} /></div><h1>{t('这间商店暂不可用')}</h1><p>{t('推广链接可能有误，或代理已暂停服务。已有订单仍可在平台查询。')}</p><div className="unavailable-shop-links"><a href="/">{t('返回平台商店')}<ArrowRight size={15} /></a><a href="/orders">{t('查询已有订单')}<ArrowRight size={15} /></a></div></main>
   const homeActivity = page === 'store' && store.catalogReady && store.checkoutEnabled && !store.testingEnabled
@@ -504,7 +491,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     </div></header>
     {design ? <div id="main-content" tabIndex={-1}>
       {store.error && <div className="storage-warning" role="alert">{store.error} <Button onClick={() => void store.refresh()}>重试</Button></div>}
-      <StorefrontDesign detail={isDetail} partner={partnerShop} productOrder={store.productOrder} helpHref={helpHref} checkoutEnabled={store.checkoutEnabled} offers={store.catalog} hidden={store.hiddenProductIds} selected={isDetail ? plan.id : 'plus'} canBuy={store.ready && !store.busy && store.checkoutEnabled && plan.enabled && !productHidden} name={brandName} branding={branding} completed={platformBrand && !store.testingEnabled ? store.completedOrdersByProduct.chatgpt : undefined} blog={blogHref} homeActivity={homeActivity} salesCount={showChatgptSales ? salesCount : undefined} navigate={navigate} select={selectPlan} buy={beginPurchase} action={designAction} />
+      <StorefrontDesign detail={isDetail} partner={partnerShop} productOrder={store.productOrder} helpHref={helpHref} checkoutEnabled={store.checkoutEnabled} offers={store.catalog} hidden={store.hiddenProductIds} selected={isDetail ? plan.id : 'plus'} canBuy={store.ready && !store.busy && store.checkoutEnabled && plan.enabled && !productHidden} name={brandName} branding={branding} completed={platformBrand && !store.testingEnabled ? store.completedOrdersByProduct.chatgpt : undefined} blog={blogHref} homeActivity={homeActivity} detailMetric={detailMetric} navigate={navigate} select={selectPlan} buy={beginPurchase} action={designAction} />
     </div> : <>
     <main id="main-content" tabIndex={-1}>
       {store.error && <div className="storage-warning" role="alert">{t(store.error)} <Button variant="ghost" onClick={() => void store.refresh()}>{t('重试')}</Button></div>}
@@ -536,7 +523,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
             <Button variant="ghost" onClick={() => navigate('store')}>{t('返回商店')}</Button>
           </section>
         ) : isDetail && productHidden ? <section className="empty-orders page-width"><h1>{t('该商品已下架')}</h1><p>{t('商店暂不销售此商品，已有订单可在「我的订单」中继续处理。')}</p><Button onClick={() => navigate('store')}>{t('返回商店')}</Button></section> : isDetail ? <>
-        <section className={greenShop ? 'detail-crumb-wrap' : 'detail-intro page-width reveal-in'}><nav className={greenShop ? 'detail-crumb' : 'product-breadcrumb'} aria-label={t('当前位置')}><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('store') }}>{t(greenShop ? '首页' : '全部商品')}</a><ChevronRight size={13} /><span aria-current="page">{t(product.name)}</span></nav>{product.id === 'chatgpt' && <h1 className="sr-only">{t(platformBrand ? subscriptionHeading : product.name)}</h1>}{showChatgptSales && salesCount !== undefined && <p className="chatgpt-sales-count">{locale === 'en' ? 'Total orders' : '累计成交'} <strong>{salesCount.toLocaleString(locale)}</strong>{locale === 'en' ? '' : ' 单'}</p>}</section>
+        <section className={greenShop ? 'detail-crumb-wrap' : 'detail-intro page-width reveal-in'}><nav className={greenShop ? 'detail-crumb' : 'product-breadcrumb'} aria-label={t('当前位置')}><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('store') }}>{t(greenShop ? '首页' : '全部商品')}</a><ChevronRight size={13} /><span aria-current="page">{t(product.name)}</span></nav>{product.id === 'chatgpt' && <h1 className="sr-only">{t(platformBrand ? subscriptionHeading : product.name)}</h1>}{detailDisplay && <p className="chatgpt-sales-count">{detailDisplay.before}<strong>{detailDisplay.count}</strong>{detailDisplay.after}</p>}</section>
         {product.id === 'chatgpt' && showChatGPTActivity && <CustomerHistory key={partnerSlug} partner={partnerSlug} />}
         <PurchaseWorkspace green={greenShop} mainProductPage={platformBrand} marketingMetric={product.id === 'chatgpt' ? marketingMetric : null} presenceOthers={product.id === 'chatgpt' ? presenceOthers : null} product={product} plans={scopedPlans} plan={plan} selected={plan.id} store={store} setSelected={selectPlan} beginPurchase={beginPurchase} help={help} onGuide={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'auto' })} />
         {greenShop && isCredits ? <section className="shop-product">

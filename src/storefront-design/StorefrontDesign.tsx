@@ -1,6 +1,7 @@
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import { translateStorefront } from '@/lib/storefront-locale'
 import { proTier } from '../../shared/subscription-catalog'
+import { formatMarketingMetric, type MarketingMetric } from '../../shared/marketing-metric'
 import { subscriptionBenefits, subscriptionConditions, subscriptionReference } from '../../shared/subscription-benefits'
 import { purchaseGuideMarkup } from '../../shared/purchase-guides'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -39,7 +40,7 @@ type Props = {
   name: string; branding?: Partial<StoreBranding> | null; completed?: number; blog?: string
   partner: boolean; productOrder: readonly string[]; helpHref?: string
   homeActivity?: ReactNode
-  salesCount?: number
+  detailMetric: MarketingMetric | null
   navigate: (page: string, fragment?: string) => void; select: (id: PlanId, manual?: boolean) => void; buy: () => void; action: (action: string) => void
 }
 
@@ -229,8 +230,11 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     if (props.blog) link.href = props.blog
   }
   const sales = one('[data-sales]')
-  sales.hidden = props.salesCount === undefined
-  one('[data-sales-total]').textContent = props.salesCount?.toLocaleString(locale) ?? ''
+  const metric = formatMarketingMetric(props.detailMetric, locale)
+  sales.hidden = !metric
+  one('[data-sales-prefix]').textContent = metric?.before ?? ''
+  one('[data-sales-total]').textContent = metric?.count ?? ''
+  one('[data-sales-suffix]').textContent = metric?.after ?? ''
   const count = Number.isSafeInteger(props.completed) ? props.completed : undefined
   const copy = harborHomeCopy(products, props.branding, props.partner ? props.name : undefined)
   one('#harbor-title').textContent = (props.branding?.headline || props.partner) ? copy.headline : t(copy.headline)
@@ -363,7 +367,7 @@ export function StorefrontDesign(props: Props) {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
-  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder, props.salesCount])
+  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder, props.detailMetric])
   useLayoutEffect(() => { active.current?.present() }, [props.detail, locale])
   return <><div ref={host} id="storefront-design" />
     {!props.detail && createPortal(props.homeActivity, activitySlot)}
