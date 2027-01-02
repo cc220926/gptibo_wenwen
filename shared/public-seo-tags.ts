@@ -24,7 +24,7 @@ function structuredDataForHome(origin: string, brand: string, title: string, des
   }
 }
 // Only offers currently purchasable on the storefront; no ratings or reviews.
-function structuredDataForProduct(origin: string, brand: string, product: PublicProduct, title: string, purchasable: boolean): StructuredData {
+function structuredDataForProduct(origin: string, brand: string, product: PublicProduct, title: string, description: string, purchasable: boolean): StructuredData {
   const url = origin + product.path
   const shop = storeOrganization(origin, brand)
   const offers = purchasable ? product.offers.filter(offer => offer.enabled).map(offer => ({
@@ -37,12 +37,12 @@ function structuredDataForProduct(origin: string, brand: string, product: Public
     ? { '@type': 'Service', '@id': url + '#service', name: topUpName, provider: shop }
     : { '@type': 'Product', '@id': url + '#product', name: product.name }
   return {
-    jsonLd: jsonLdTags({ ...entity, description: product.description, url, ...(offers.length ? { offers } : {}) }, breadcrumb),
-    ogTags: openGraphTags('product', url, title, product.description, brand),
+    jsonLd: jsonLdTags({ ...entity, description, url, ...(offers.length ? { offers } : {}) }, breadcrumb),
+    ogTags: openGraphTags('product', url, title, description, brand),
   }
 }
 export function storefrontHeadMarkup(origin: string, brand: string, title: string, description: string, product: PublicProduct | undefined, checkoutEnabled: boolean, blogHome?: string) {
-  const tags = product ? structuredDataForProduct(origin, brand, product, title, checkoutEnabled) : structuredDataForHome(origin, brand, title, description, blogHome)
+  const tags = product ? structuredDataForProduct(origin, brand, product, title, description, checkoutEnabled) : structuredDataForHome(origin, brand, title, description, blogHome)
   // The standalone help and pricing documents retain their static tags.
   return (tags.jsonLd + tags.ogTags).replace(/<(script|meta) /g, '<$1 data-storefront-meta ')
 }

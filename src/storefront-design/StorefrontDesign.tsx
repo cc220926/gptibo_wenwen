@@ -10,7 +10,7 @@ import { catalogSubscriptionPlans, subscriptionSaleStatus } from '@/lib/catalog-
 import { storefrontHref } from '@/lib/storefront-routing'
 import type { CatalogPlan } from '@/lib/api'
 import type { PlanId } from '@/lib/demo-orders'
-import { publicProducts, type PublicProduct } from '../../shared/public-storefront'
+import { subscriptionHeading, publicProducts, type PublicProduct } from '../../shared/public-storefront'
 import { partnerHarborSections, renderPartnerMoreProducts } from '../../shared/harbor-partner-catalog'
 import { harborHomeCopy, harborMoney as money, renderHarborCodex, renderHarborHomeFold } from '../../shared/harbor-home-fold'
 import { UPCOMING_PRODUCTS } from '@/lib/products'
@@ -101,10 +101,11 @@ function renderPartnerDirectory(root: ShadowRoot, products: PublicProduct[], pro
   }
 }
 
-function setupSubscription(template: DocumentFragment) {
+function setupSubscription(template: DocumentFragment, partner: boolean) {
   const detail = template.getElementById('detail')!
   const hero = document.createElement('template')
   hero.innerHTML = subscriptionMarkup
+  if (!partner) hero.content.querySelector('h1')!.textContent = subscriptionHeading
   // Share the actual controls, sales counters and warranty terms with the merchant storefront.
   hero.content.querySelector('.plan-title')!.append(detail.querySelector('[data-sales]')!)
   hero.content.querySelector('.plan-title')!.after(detail.querySelector('#opts')!)
@@ -122,7 +123,7 @@ function setupSubscription(template: DocumentFragment) {
 }
 
 function setupHarborShop(template: DocumentFragment, partner: boolean, blog?: string) {
-  setupSubscription(template)
+  setupSubscription(template, partner)
   template.getElementById('steps')!.insertAdjacentHTML('beforeend', purchaseGuideMarkup('/product/chatgpt', [], blog))
   const tiles = template.querySelector('.tiles')!
   tiles.innerHTML = renderHarborHomeFold() + renderHarborCodex() + simpleCatalog

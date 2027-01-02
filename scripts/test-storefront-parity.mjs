@@ -129,7 +129,7 @@ const tiers = [
 const credits = [offer('codex-credits-250', '250 点', 9850), offer('codex-credits-500', '500 点', 18600)]
 const notice = { enabled: true, placement: 'home', version: 1, title: 'Test shop update', content: 'Local announcement.' }
 
-function check(name, { locale = 'zh-CN', partner = true, plans = tiers, announcement, platformBranding, route = '', hiddenProductIds = [], supportContacts = {} }, verify) {
+function check(name, { locale = 'zh-CN', publicSeo = false, partner = true, plans = tiers, announcement, platformBranding, route = '', hiddenProductIds = [], supportContacts = {} }, verify) {
   test(name, async t => {
     const catalog = {
       plans: structuredClone(plans), checkoutEnabled: true, announcement, platformBranding, hiddenProductIds, supportContacts,
@@ -149,7 +149,7 @@ function check(name, { locale = 'zh-CN', partner = true, plans = tiers, announce
         const json = url.pathname === '/api/catalog' ? catalog : { orders: [], recoveryEmail: null, total: null }
         return route.fulfill({ json })
       }
-      if (request.isNavigationRequest()) return route.fulfill({ body: html, contentType: 'text/html' })
+      if (request.isNavigationRequest()) return route.fulfill({ body: publicSeo ? html.replace('<html ', '<html data-public-seo="true" data-public-origin="' + origin + '" ') : html, contentType: 'text/html' })
       const file = path.resolve(dist, '.' + url.pathname)
       if (!file.startsWith(dist)) return route.abort()
       return route.fulfill({ path: file }).catch(() => route.abort())
@@ -1781,3 +1781,35 @@ check('Switching language keeps an unchanged sales total visible on the subscrip
       assert.equal(await total.textContent(), '817')
     }
   })
+
+for (const [id, zh, en] of [
+  ['chatgpt', 'ChatGPT Plus 与 Pro 档位怎么选', 'How to choose between ChatGPT Plus and Pro'],
+  ['codex-credits', 'Codex 点数包价格与选购', 'Codex credit pack prices and how to choose'],
+]) {
+  check('Product decision heading and summary survive language and page changes: ' + id,
+    { partner: false, publicSeo: true, route: '/product/' + id, plans: [...tiers, ...credits], platformBranding: branding }, async page => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const description = page.locator('meta[name=description]')
+      const quote = id === 'chatgpt' ? 'Pro 10X ¥623' : '250 点 ¥98.50'
+      for (const heading of [zh, en, zh]) {
+        const h1 = page.getByRole('heading', { level: 1, name: heading, exact: true })
+        await h1.waitFor()
+        assert.equal(await page.locator('h1:visible').count(), 1)
+        assert.ok(await h1.evaluate(el => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return Array.from(range.getClientRects()).every(rect => rect.left >= -1 && rect.right <= innerWidth + 1)
+        }))
+        const summary = await description.getAttribute('content')
+        assert.ok(summary.includes(quote), summary)
+        assert.equal(await page.locator('meta[property="og:description"]').getAttribute('content'), summary)
+        if (!await page.locator('.language-button').isVisible()) await page.locator('.shop-menu').click()
+        await page.locator('.language-button').click()
+      }
+      await page.setViewportSize({ width: 1200, height: 900 })
+      await page.locator('a[href="/"]:visible').first().click()
+      await page.waitForFunction(text => document.querySelector('meta[name=description]')?.content === text, branding.description)
+      await page.goBack()
+      await page.waitForFunction(text => document.querySelector('meta[name=description]')?.content.includes(text), quote)
+    })
+}

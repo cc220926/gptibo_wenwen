@@ -1,4 +1,4 @@
-import { proTier } from './subscription-catalog.ts'
+import { proTier, proTiers } from './subscription-catalog.ts'
 import { STOREFRONT_PRODUCTS } from './product-order.ts'
 import { serviceProductRoute } from './service-presentation.ts'
 import { smsDescription, storefrontOffer } from './storefront-sales.ts'
@@ -84,9 +84,32 @@ export function publicProductTitle(product: PublicProduct, brand: string, checko
 }
 export function publicPrice(cents: number) { return (cents / 100).toFixed(cents % 100 ? 2 : 0) }
 
+export const subscriptionHeading = 'ChatGPT Plus 与 Pro 档位怎么选'
+export const creditPacksHeading = 'Codex 点数包价格与选购'
+
+export function productSearchDescription(product: PublicProduct, checkoutEnabled: boolean) {
+  const available = checkoutEnabled ? product.offers.filter(p => p.enabled && !p.delisted) : []
+  if (product.id === 'chatgpt') {
+    const quotes = [{ id: 'plus', name: 'Plus' }, ...proTiers].flatMap(tier => {
+      const offer = available.find(p => p.id === tier.id)
+      return offer ? [tier.name + ' ¥' + publicPrice(offer.price_cents)] : []
+    })
+    const prices = quotes.length ? '当前月费：' + quotes.join('、') + '。' : ''
+    return '比较 ChatGPT Plus 与 Pro 订阅档位。' + prices + '日常使用可先看 Plus，经常遇到用量上限再比较 Pro。续费或升级前核对到期日与本期应付金额。'
+  }
+  if (product.id === 'codex-credits') {
+    const quotes = available.map(offer => ({ points: creditPackPoints(offer.id), price: offer.price_cents }))
+      .filter(pack => pack.points > 0).sort((a, b) => a.points - b.points)
+      .map(pack => pack.points + ' 点 ¥' + publicPrice(pack.price))
+    const prices = quotes.length ? '：' + quotes.join('、') : ''
+    return 'Codex 点数包价格' + prices + '。用预计任务消耗减去现有余额，再比较每 100 点成本。如果任务能等，先查看额度重置时间。'
+  }
+  return product.description
+}
+
 export function publicPageMetadata(page: string, catalog: PublicCatalog, homeTitle: string, homeDescription: string): { title: string; description: string; path: string; product?: PublicProduct } | null {
   const brand = catalog.platformBranding?.name || '商店'
   if (page === 'store') return { title: homeTitle, description: homeDescription, path: '/' }
   const product = publicProducts(catalog).find(p => p.path === '/' + page)
-  return product ? { title: publicProductTitle(product, brand, catalog.checkoutEnabled === true), description: product.description, path: product.path, product } : null
+  return product ? { title: publicProductTitle(product, brand, catalog.checkoutEnabled === true), description: productSearchDescription(product, catalog.checkoutEnabled === true), path: product.path, product } : null
 }

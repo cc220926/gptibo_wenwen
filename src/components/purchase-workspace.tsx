@@ -1,4 +1,5 @@
 import { useStorefrontI18n } from '@/lib/storefront-i18n'
+import { creditPacksHeading } from '../../shared/public-storefront'
 import { CodexCreditsScene } from './codex-credits-scene'
 import { CheckoutPresence } from './checkout-presence'
 import { MembershipScene } from './membership-scene'
@@ -16,6 +17,7 @@ import '@/styles/green-credits.css'
 export type PurchasePlan = Omit<ReturnType<typeof productPlans>[number], 'price'> & { price: number; enabled: boolean }
 type Props = {
   green?: boolean
+  mainProductPage?: boolean
   presenceOthers?: number | null
   marketingMetric?: MarketingMetric | null
   product: typeof PRODUCTS[number]; plans: PurchasePlan[]; plan: PurchasePlan; selected: PlanId
@@ -23,7 +25,7 @@ type Props = {
   setSelected: (id: PlanId) => void; beginPurchase: () => void; help: () => void; onGuide: () => void
 }
 
-export function PurchaseWorkspace({ green, presenceOthers = null, marketingMetric, product, plans, plan, selected, store, setSelected, beginPurchase, help, onGuide }: Props) {
+export function PurchaseWorkspace({ green, mainProductPage, presenceOthers = null, marketingMetric, product, plans, plan, selected, store, setSelected, beginPurchase, help, onGuide }: Props) {
   const { t } = useStorefrontI18n()
   const isCredits = product.id === 'codex-credits'
   const isXGift = product.id === 'x-premium'
@@ -47,7 +49,7 @@ export function PurchaseWorkspace({ green, presenceOthers = null, marketingMetri
     return <section id="subscriptions" className="shop-product purchase-workspace" aria-label={product.name + ' 套餐选择'}>
       <div className="detail-hero">
         <div className="detail-copy">
-          <h1>{brand}{types.length > 0 && <> <em>{types.join(' ')}</em></>}</h1>
+          <h1>{isCredits && mainProductPage ? t(creditPacksHeading) : <>{brand}{types.length > 0 && <> <em>{types.join(' ')}</em></>}</>}</h1>
           <p className="detail-lead">{t(isCredits ? '为自己的 ChatGPT 账号一次性补充 Codex 点数。' : product.pitch)}</p>
           <p className="detail-note membership-purchase-note">{t(note)}</p>
           <div className="detail-links">
@@ -78,7 +80,7 @@ export function PurchaseWorkspace({ green, presenceOthers = null, marketingMetri
   return (<section className="purchase-workspace page-width reveal-in delay-1" aria-label={product.name + ' 套餐选择'} id="subscriptions">
           <div className="product-area">
             <div className="product-topline"><span className="section-kicker">{product.id === 'chatgpt' ? '01 / 选择套餐' : '选择套餐'}</span><span className="availability"><span />{store.checkoutEnabled && plan.enabled ? '可购买' : '待开放'}</span></div>
-            <div className="product-heading"><ProductMark productId={product.id} /><div><ProductHeading>{product.name}</ProductHeading><p>{product.tagline}</p></div><Badge variant="outline" className="personal-badge"><UserRound size={12} />{product.badge}</Badge></div>
+            <div className="product-heading"><ProductMark productId={product.id} /><div><ProductHeading>{isCredits && mainProductPage ? t(creditPacksHeading) : product.name}</ProductHeading><p>{product.tagline}</p></div><Badge variant="outline" className="personal-badge"><UserRound size={12} />{product.badge}</Badge></div>
             <div className="product-pitch"><h3 key={selected} className="state-enter">{plan.subtitle}</h3><p>{plan.renewalOnly ? '本套餐仅支持已有订阅续费，暂不支持新开。' : product.pitch}</p></div>
             {isCredits && <CodexCreditsScene large />}
             {isEmail && !isGmail && <MembershipScene productId={product.id as 'gemini' | 'duolingo'} />}

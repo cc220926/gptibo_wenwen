@@ -7,7 +7,7 @@ import { syncPublicPageMetadata } from '@/lib/public-seo-metadata'
 import { StorefrontDesign } from './storefront-design/StorefrontDesign'
 import { ServiceProductPage } from '@/components/service-product'
 import { isMuseOffer } from '../shared/service-presentation'
-import { publicProductForPath, publicProducts, type PublicOffer } from '../shared/public-storefront'
+import { subscriptionHeading, publicProductForPath, publicProducts, type PublicOffer } from '../shared/public-storefront'
 import { GPT_ACCOUNT_PRICE_CENTS, storefrontSalesMode } from '../shared/storefront-sales'
 import { AssistedProductPage } from '@/components/assisted-product'
 import { api, type CatalogPlan } from '@/lib/api'
@@ -169,11 +169,14 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
   const pageTitle = branding?.pageTitle
   const description = branding?.description || t('AI 订阅、语言学习与工具服务，在这里按需选择。')
   useEffect(() => {
-    document.querySelector('meta[name="description"]')?.setAttribute('content', description)
-    document.title = pageTitle || (platformBrand && !customName ? translateStorefront(locale, 'GPTibo · 会员订阅与工具服务') : brandName)
+    // Indexable pages keep their server metadata until the public catalog is ready.
+    if (publicOrigin !== location.origin || (publicSeo !== 'true' && publicHelp !== 'true')) {
+      document.querySelector('meta[name="description"]')?.setAttribute('content', description)
+      document.title = pageTitle || (platformBrand && !customName ? translateStorefront(locale, 'GPTibo · 会员订阅与工具服务') : brandName)
+    }
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     if (icon) { icon.href = brandLogo || (platformBrand ? '/favicon.svg' : '/brands/shop.svg'); icon.type = brandLogo ? 'image/png' : 'image/svg+xml' }
-  }, [brandName, platformBrand, brandLogo, locale, pageTitle, description, customName])
+  }, [brandName, platformBrand, brandLogo, locale, pageTitle, description, customName, publicOrigin, publicSeo, publicHelp])
   useEffect(() => {
     syncPublicPageMetadata(page, { plans: store.catalog, hiddenProductIds: store.hiddenProductIds, platformBranding: store.platformBranding, checkoutEnabled: store.checkoutEnabled }, pageTitle || brandName, description, store.catalogReady)
   }, [page, store.catalog, store.hiddenProductIds, store.platformBranding, store.checkoutEnabled, store.catalogReady, pageTitle, brandName, description])
@@ -533,9 +536,9 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
             <Button variant="ghost" onClick={() => navigate('store')}>{t('返回商店')}</Button>
           </section>
         ) : isDetail && productHidden ? <section className="empty-orders page-width"><h1>{t('该商品已下架')}</h1><p>{t('商店暂不销售此商品，已有订单可在「我的订单」中继续处理。')}</p><Button onClick={() => navigate('store')}>{t('返回商店')}</Button></section> : isDetail ? <>
-        <section className={greenShop ? 'detail-crumb-wrap' : 'detail-intro page-width reveal-in'}><nav className={greenShop ? 'detail-crumb' : 'product-breadcrumb'} aria-label={t('当前位置')}><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('store') }}>{t(greenShop ? '首页' : '全部商品')}</a><ChevronRight size={13} /><span aria-current="page">{t(product.name)}</span></nav>{product.id === 'chatgpt' && <h1 className="sr-only">{t(product.name)}</h1>}{showChatgptSales && salesCount !== undefined && <p className="chatgpt-sales-count">{locale === 'en' ? 'Total orders' : '累计成交'} <strong>{salesCount.toLocaleString(locale)}</strong>{locale === 'en' ? '' : ' 单'}</p>}</section>
+        <section className={greenShop ? 'detail-crumb-wrap' : 'detail-intro page-width reveal-in'}><nav className={greenShop ? 'detail-crumb' : 'product-breadcrumb'} aria-label={t('当前位置')}><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('store') }}>{t(greenShop ? '首页' : '全部商品')}</a><ChevronRight size={13} /><span aria-current="page">{t(product.name)}</span></nav>{product.id === 'chatgpt' && <h1 className="sr-only">{t(platformBrand ? subscriptionHeading : product.name)}</h1>}{showChatgptSales && salesCount !== undefined && <p className="chatgpt-sales-count">{locale === 'en' ? 'Total orders' : '累计成交'} <strong>{salesCount.toLocaleString(locale)}</strong>{locale === 'en' ? '' : ' 单'}</p>}</section>
         {product.id === 'chatgpt' && showChatGPTActivity && <CustomerHistory key={partnerSlug} partner={partnerSlug} />}
-        <PurchaseWorkspace green={greenShop} marketingMetric={product.id === 'chatgpt' ? marketingMetric : null} presenceOthers={product.id === 'chatgpt' ? presenceOthers : null} product={product} plans={scopedPlans} plan={plan} selected={plan.id} store={store} setSelected={selectPlan} beginPurchase={beginPurchase} help={help} onGuide={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'auto' })} />
+        <PurchaseWorkspace green={greenShop} mainProductPage={platformBrand} marketingMetric={product.id === 'chatgpt' ? marketingMetric : null} presenceOthers={product.id === 'chatgpt' ? presenceOthers : null} product={product} plans={scopedPlans} plan={plan} selected={plan.id} store={store} setSelected={selectPlan} beginPurchase={beginPurchase} help={help} onGuide={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'auto' })} />
         {greenShop && isCredits ? <section className="shop-product">
           <section className="detail-process" id="how-it-works" aria-labelledby="credits-process-title">
             <h2 id="credits-process-title">{t('点数直充流程')}</h2>

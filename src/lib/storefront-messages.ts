@@ -185,6 +185,8 @@ export const englishMessages: Readonly<Record<string, string>> = {
   "支付宝付款": "Pay with Alipay",
   "客服开票": "Request an invoice",
   "订单可查": "Track orders",
+  "ChatGPT Plus 与 Pro 档位怎么选": "How to choose between ChatGPT Plus and Pro",
+  "Codex 点数包价格与选购": "Codex credit pack prices and how to choose",
   "ChatGPT 订阅": "ChatGPT subscriptions",
   "套餐怎么选": "Help me choose",
   "在自己的账号上开通或续费": "Start or renew a subscription on your account",

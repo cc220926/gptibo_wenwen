@@ -10,7 +10,7 @@ import { ApiError } from './platform.ts'
 import { partnerCatalog, resolvePartner } from './partners.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { referralCodePattern } from '../shared/partner-link.ts'
-import { creditUnitPrice, publicPrice, publicProductForPath, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
+import { creditPacksHeading, subscriptionHeading, productSearchDescription, creditUnitPrice, publicPrice, publicProductForPath, publicProductTitle, publicProducts, type PublicCatalog, type PublicProduct } from '../shared/public-storefront.ts'
 import { publicArticles, publicHelpCategories, publicHelpUpdated, purchaseGuidance, subscriptionWarranty, supportedRegionsSource, type HelpParagraph, type HelpScreenshot, type PublicArticle } from '../shared/public-help.ts'
 import { musePromoPath } from '../shared/storefront-media.ts'
 import { SMS_PURCHASE_URL } from '../shared/storefront-sales.ts'
@@ -447,12 +447,12 @@ function homeStartupFacts(subscription: boolean, topUp: boolean) {
 
 const productStartupCopy: Record<string, { title?: string; summary?: string; guide: string; guideTitle: string }> = {
   '/product/chatgpt': {
-    title: 'ChatGPT 订阅',
+    title: subscriptionHeading,
     guide: '/help/plus-vs-pro',
     guideTitle: 'Plus 和 Pro 怎么选',
   },
   '/product/codex-credits': {
-    title: 'Codex 点数',
+    title: creditPacksHeading,
     guide: '/help/codex-credits',
     guideTitle: 'Codex 点数怎么选',
   },
@@ -852,7 +852,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
   }
   const checkoutEnabled = catalog.checkoutEnabled === true
   const title = product ? publicProductTitle(product, brand, checkoutEnabled) : branding.pageTitle || brand
-  const description = product?.description ?? branding.description
+  const description = product ? productSearchDescription(product, checkoutEnabled) : branding.description
   const shareTags = storefrontHeadMarkup(origin, brand, title, description, product, checkoutEnabled, blog?.home)
   const imagePreload = product?.path === '/product/muse' ? `<link rel="preload" as="image" href="${musePromoPath}" type="image/svg+xml" fetchpriority="high">` : ''
   const bootstrap = fresh ? `<script id="storefront-public-catalog" type="application/json">${serializePublicBootstrap(catalog, origin, fetchedAt)}</script>` : ''

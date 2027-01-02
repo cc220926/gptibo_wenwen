@@ -106,8 +106,8 @@ test('Muse advertises its hero image before application scripts and catalog refr
 
 const pages = [
   { path: '/' },
-  { path: '/product/chatgpt', title: 'ChatGPT 订阅', guide: 'plus-vs-pro', offer: 'Plus' },
-  { path: '/product/codex-credits', title: 'Codex 点数', guide: 'codex-credits', offer: '250 点' },
+  { path: '/product/chatgpt', title: 'ChatGPT Plus 与 Pro 档位怎么选', guide: 'plus-vs-pro', offer: 'Plus' },
+  { path: '/product/codex-credits', title: 'Codex 点数包价格与选购', guide: 'codex-credits', offer: '250 点' },
   { path: '/product/codex-sms', title: 'Codex 接码', guide: 'codex-credits', summary: /本站缺货.*外站/ },
   { path: '/product/gpt-plus', title: 'ChatGPT Plus 成品账号', guide: 'recharge-or-account', summary: /90 元.*联系客服.*人工发货/ },
   { path: '/product/muse', title: 'MuseAI 成品账号', guide: 'after-payment', summary: /Muse.*账号资料/ },

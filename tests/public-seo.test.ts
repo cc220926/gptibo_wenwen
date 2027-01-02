@@ -1342,3 +1342,23 @@ test('shop guide choices reflect that shop catalog and platform visibility', asy
   s.db.exec("UPDATE platform_product_visibility SET hidden_product_ids='[\"chatgpt\"]' WHERE id=1")
   assert.ok(!(await (await s.get(path)).text()).includes(link))
 })
+
+test('original product headings and metadata reflect current eligible offers and buying decisions', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  s.db.exec("UPDATE catalog_plans SET enabled=1,price_cents=12345 WHERE id='codex-credits-250'; UPDATE catalog_plans SET enabled=0 WHERE id='codex-credits-500'")
+  const html = async (id: string) => (await (await s.get('/product/' + id)).text())
+  let page = await html('chatgpt')
+  assert.match(page, /<h1[^>]*>ChatGPT Plus 与 Pro 档位怎么选<\/h1>/)
+  const description = (doc: string) => doc.match(/<meta name="description" content="([^"]*)"/)![1]
+  assert.match(description(page), /Pro 10X/)
+  assert.match(description(page), /续费/)
+  page = await html('codex-credits')
+  assert.match(page, /<h1[^>]*>Codex 点数包价格与选购<\/h1>/)
+  assert.match(description(page), /250 点 ¥123\.45/)
+  assert.doesNotMatch(description(page), /500 点|1000 点/)
+  assert.match(description(page), /余额/)
+  assert.equal(jsonLd(page).find(data => data['@type'] === 'Service').description, description(page))
+  assert.ok(page.includes('property="og:description" content="' + description(page) + '"'))
+  s.db.exec("UPDATE catalog_plans SET enabled=0 WHERE id='codex-credits-250'")
+  assert.doesNotMatch(description(await html('codex-credits')), /¥|250 点/)
+})
