@@ -540,7 +540,30 @@ const buyingLinks = new Map([
   ['duplicate-subscription', ['/product/chatgpt', '核对 ChatGPT 续费条件']],
 ])
 
-function helpArticle(article: PublicArticle, base: string, productHref?: string, guide?: BlogGuide, buyingLink?: string[]) {
+type GuideOffer = { id: string; product_id: string; enabled: number; delisted?: number }
+
+function purchaseChoices(slug: string, base: string, available?: readonly GuideOffer[], hidden: readonly string[] = []) {
+  if (slug !== 'plus-to-pro' && slug !== 'codex-top-up-or-upgrade') return ''
+  function links(product: string, options: readonly { id: string; label: string }[]) {
+    if (hidden.includes(product)) return ''
+    // Built-in tiers have stable detail links. Catalog-only packs need a confirmed listing.
+    return options.filter(({ id }) => available
+      ? available.some(p => p.product_id === product && p.id === id && p.enabled && !p.delisted)
+      : id !== 'codex-credits-1000')
+      .map(({ id, label }) => `<a href="${base}/product/${product}?from=help#plan-${id}">${escape(label)}</a>`).join(' · ')
+  }
+  const upgrade = slug === 'plus-to-pro'
+  const tiers = upgrade ? proTiers : proTiers.slice(0, 1)
+  const pro = links('chatgpt', tiers.map(t => ({ id: t.id, label: t.name + '（' + t.official + '）' })))
+  const packs = upgrade ? '' : links('codex-credits', [250, 500, 1000].map(n => ({ id: 'codex-credits-' + n, label: n + ' 点' })))
+  if (!packs && !pro) return ''
+  return `<section><h2>${upgrade ? '确认升级条件后，查看对应 Pro 档位' : '按这次的用量缺口选择'}</h2>
+    ${packs ? `<p>临时赶工时，先扣除现有余额，再选能覆盖缺口的点数包。查看当前报价：${packs}。</p>` : ''}
+    ${pro ? `<p>${upgrade ? '核对生效日期和本期应付后，按目标档位查看本站整月报价与适用条件' : '如果每月都要补点，先比较升级后的月费和可能仍需购买的点数。查看入门 Pro 档'}：${pro}。</p>` : ''}
+  </section>`
+}
+
+function helpArticle(article: PublicArticle, base: string, productHref?: string, guide?: BlogGuide, buyingLink?: string[], choices = '') {
   const priceLink = !base && priceGuideLinks[article.slug]
   const category = publicHelpCategories.find(group => group.id === article.category)!
   const updated = article.updated ?? publicHelpUpdated
@@ -574,7 +597,7 @@ function helpArticle(article: PublicArticle, base: string, productHref?: string,
         <figcaption><strong>${escape(example.title)}</strong><span role="status"></span><button type="button" hidden>复制示例</button></figcaption>
         <pre><code>${escape(example.code)}</code></pre>
       </figure>` : ''}
-      <div class="help-article-body">${sections}
+      <div class="help-article-body">${sections}${choices}
         ${article.slug === 'codex-start' ? codexIndex(base) : example ? `<p><a href="${base}/help/codex-start">查看 Codex 图文教程目录</a></p>` : ''}
         ${nextHelp ? `<p><a href="${base}/help/${nextHelp.slug}">${escape(nextHelp.title)}</a></p>` : ''}
         ${buyingLink ? `<p><a href="${buyingLink[0]}?from=help">${buyingLink[1]}</a></p>` : ''}
@@ -711,7 +734,7 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
     const query = article ? '' : (url.searchParams.get('q') ?? '').trim().slice(0, 120)
     const index = !scope && !query
     const related = article?.related
-    let brand = '', productHref: string | undefined, buyingLink: string[] | undefined
+    let choices = '', brand = '', productHref: string | undefined, buyingLink: string[] | undefined
     if (scope) {
       const readEnv = { ...env, INTEREST_DB: readOnlyDatabase(env.INTEREST_DB) }
       try {
@@ -720,6 +743,10 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
         if (related) {
           const [catalog, platform] = await Promise.all([partnerCatalog(readEnv, partner), platformProductVisibility(readEnv)])
           brand = catalog.partner.name
+          if (article?.slug === 'plus-to-pro' || article?.slug === 'codex-top-up-or-upgrade') {
+            const offers = await scopedHomeCatalog(env, origin, partner.slug)
+            if (offers?.checkoutEnabled) choices = purchaseChoices(article.slug, base, offers.plans, offers.hiddenProductIds)
+          }
           const product = catalog.plans.find(plan => '/product/' + plan.product_id === related)
           if (product && !platform.hiddenProductIds.some(id => id === product.product_id)) productHref = base + related
         } else {
@@ -750,13 +777,14 @@ export async function publicStorefront(request: Request, env: SeoEnv): Promise<R
       // A warm snapshot can predate a delisting in another isolate. Let the
       // destination recheck visibility, including for links already in a browser.
       const visible = (path: string) => !cached || publicProducts(cached).some(product => product.path === path)
+      if (article && cached?.checkoutEnabled !== false) choices = purchaseChoices(article.slug, base, cached?.plans, cached?.hiddenProductIds)
       const extra = article && buyingLinks.get(article.slug)
       if (extra && visible(extra[0])) buyingLink = extra
       if (related && visible(related)) {
         productHref = related + '?from=help'
       }
     }
-    const body = article ? helpArticle(article, base, productHref, blog?.guides.get(article.slug), buyingLink) : helpCenter(query, base, blog?.home)
+    const body = article ? helpArticle(article, base, productHref, blog?.guides.get(article.slug), buyingLink, choices) : helpCenter(query, base, blog?.home)
     // The main-store help index carries a descriptive, search-facing title; partner copies keep the short one.
     const title = article?.title ?? (scope ? '帮助中心' : mainHelpTitle)
     const description = article?.answer ?? (scope ? '商品选择、付款后操作、订单找回及售后说明。' : mainHelpDescription)

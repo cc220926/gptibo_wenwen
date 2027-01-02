@@ -310,7 +310,7 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'codex-top-up-or-upgrade', category: 'buying', title: 'Codex 额度用完了，应该等恢复、买点数还是升 Pro？',
-    updated: '2026-12-27',
+    updated: '2027-01-02',
     keywords: 'Codex Credits 加购 补点 升级 Pro 额度不够用',
     answer: '先查被限制的功能和重置时间。能等就等，临时缺额度再查能否用点数。考虑升级时，需要一起比较两种方案下仍要额外购买的点数。',
     nextHelp: 'codex-credits',
@@ -405,7 +405,7 @@ export const publicArticles: readonly PublicArticle[] = [
   },
   {
     slug: 'plus-to-pro', category: 'order', title: 'Plus 升级 Pro，剩余天数能抵多少钱？',
-    updated: '2026-12-27',
+    updated: '2027-01-02',
     keywords: 'Plus 升 Pro 差价 补差 抵扣 退款 剩余天数 扣款日',
     answer: 'Plus 剩余天数能抵多少钱，以原计费平台确认页为准。核对当次应付、变更生效日和下一笔扣款，再确认升级。整月价格相减只能估算以后每月的预算变化。',
     nextHelp: 'renewal-before-expiry',

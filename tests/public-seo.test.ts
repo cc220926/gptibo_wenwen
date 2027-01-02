@@ -924,14 +924,14 @@ test('subscription help has distinct canonical pages, official sources and curre
     'codex-reset', 'codex-top-up-or-upgrade', 'seller-check', 'payment-declined', 'plus-to-pro',
     'duplicate-subscription', 'plus-rmb-price',
   ]
-  assert.ok(sitemap.includes('<loc>' + origin + '/help/</loc><lastmod>2027-01-01</lastmod>'))
+  assert.ok(sitemap.includes('<loc>' + origin + '/help/</loc><lastmod>2027-01-02</lastmod>'))
   for (const slug of guides) {
     const path = '/help/' + slug
     assert.ok(index.includes('href="' + path + '"'), slug)
     const html = await (await s.get(path)).text()
     assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), slug)
     assert.match(html, /id="help-article-sources"/, slug)
-    const updated = ['codex-credits', 'plus-vs-pro'].includes(slug) ? '2027-01-01' : '2026-12-27'
+    const updated = ['plus-to-pro', 'codex-top-up-or-upgrade'].includes(slug) ? '2027-01-02' : ['codex-credits', 'plus-vs-pro'].includes(slug) ? '2027-01-01' : '2026-12-27'
     assert.equal(sitemap.split('<loc>' + origin + path + '</loc><lastmod>' + updated + '</lastmod>').length, 2, slug)
   }
 })
@@ -1309,4 +1309,36 @@ test('product reading links use only the validated public blog and stay on topic
   assert.doesNotMatch(chat, /posts\/codex-credit-duration/)
   s.env.STOREFRONT_BLOG_ORIGIN = 'https://bad.example/path'
   assert.doesNotMatch(await read('codex-credits'), /\/posts\//)
+})
+
+test('purchase decision guides link to the original detail with its plan selected', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const up = await (await s.get('/help/plus-to-pro')).text()
+  const compare = await (await s.get('/help/codex-top-up-or-upgrade')).text()
+  for (const id of ['pro-5x', 'pro-20x', 'pro-25x']) assert.ok(up.includes('/product/chatgpt?from=help#plan-' + id))
+  for (const size of [250, 500]) assert.ok(compare.includes('/product/codex-credits?from=help#plan-codex-credits-' + size))
+  assert.ok(compare.includes('/product/chatgpt?from=help#plan-pro-5x'))
+  const extraPack = '/product/codex-credits?from=help#plan-codex-credits-1000'
+  assert.ok(!compare.includes(extraPack))
+  s.db.exec("INSERT INTO catalog_plans(id,product_id,name,price_cents,enabled,updated_at) VALUES ('codex-credits-1000','codex-credits','1000 点',40000,1,0)")
+  await s.get('/pricing')
+  assert.ok((await (await s.get('/help/codex-top-up-or-upgrade')).text()).includes(extraPack))
+  s.db.exec("UPDATE catalog_plans SET enabled=0 WHERE id='codex-credits-1000'")
+  await s.get('/pricing')
+  assert.ok(!(await (await s.get('/help/codex-top-up-or-upgrade')).text()).includes(extraPack))
+})
+
+test('shop guide choices reflect that shop catalog and platform visibility', async t => {
+  const s = await fixture(); t.after(() => s.db.close())
+  const partner = await s.agent('Guide choices')
+  s.env.PARTNER_PRODUCT_IDS = 'chatgpt,codex-credits'
+  s.db.prepare("UPDATE partners SET slug='ABC123' WHERE id=?").run(partner.id)
+  s.db.prepare("INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES (?,'pro-5x',69900,70000)").run(partner.id)
+  const path = '/s/ABC123/help/plus-to-pro'
+  const link = '/s/ABC123/product/chatgpt?from=help#plan-'
+  const html = await (await s.get(path)).text()
+  assert.ok(html.includes(link + 'pro-5x'))
+  assert.ok(!html.includes(link + 'pro-20x'))
+  s.db.exec("UPDATE platform_product_visibility SET hidden_product_ids='[\"chatgpt\"]' WHERE id=1")
+  assert.ok(!(await (await s.get(path)).text()).includes(link))
 })
