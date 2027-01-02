@@ -1,3 +1,4 @@
+import { proTier } from '../shared/subscription-catalog.ts'
 import { platformProductVisibility } from './platform-product-visibility.ts'
 import { partnerProductIds, partnerExcludedProducts } from './partner-product-policy.ts'
 import { handlePayout } from './payout-transfer.ts'
@@ -47,7 +48,11 @@ const debitSql = 'COALESCE((SELECT SUM(d.amount_cents) FROM partner_debits d WHE
 const paidRefundHoldSql = (partnerId: string) => `EXISTS(SELECT 1 FROM orders h JOIN partner_payouts hp ON hp.id=h.payout_id LEFT JOIN recharge_orders t ON t.order_id=h.id WHERE h.partner_id=${partnerId} AND hp.status='paid' AND (h.refund_hold=1 OR (h.payment_status='paid' AND t.financial_hold=1)))`
 const paidRefundHold = paidRefundHoldSql('orders.partner_id')
 const priceText = (value: number) => '¥' + (value / 100).toFixed(2)
-const planText = (id: string) => ({ plus: 'ChatGPT Plus', 'pro-5x': 'ChatGPT Pro 5×', 'pro-20x': 'ChatGPT Pro 10×', 'pro-25x': 'ChatGPT Pro 25×', 'codex-sms-once': 'Codex 接码' })[id] ?? id
+function planText(id: string) {
+  const tier = proTier(id)
+  if (tier) return 'ChatGPT ' + tier.name
+  return ({ plus: 'ChatGPT Plus', 'codex-sms-once': 'Codex 接码' })[id] ?? id
+}
 function page(url: URL) { const n = Number(url.searchParams.get('page') ?? 1); if (!Number.isInteger(n) || n < 1 || n > 10000) throw new ApiError('页码无效。'); return n }
 function cents(v: unknown) { if (!Number.isSafeInteger(v) || Number(v) < 1 || Number(v) > 10000000) throw new ApiError('价格需为 0.01–100000 元，最多两位小数。'); return Number(v) }
 function text(v: unknown, max: number, label: string) { if (typeof v !== 'string' || !v.trim() || v.trim().length > max) throw new ApiError(`请填写有效的${label}。`); return v.trim() }

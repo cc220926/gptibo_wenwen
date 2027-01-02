@@ -53,7 +53,7 @@ func crmCustomer(ctx context.Context, q queryable, id string, p auth.Principal, 
 	return list[0], nil
 }
 func crmAccount(ctx context.Context, q queryable, id string, p auth.Principal, lock bool) (map[string]any, error) {
-	sql := `SELECT a.*,s.plan,s.plan_name,s.expires_at,s.opened_at,s.paid_cents FROM crm_accounts a JOIN crm_customers c ON c.id=a.customer_id LEFT JOIN crm_subscriptions s ON s.id=a.current_subscription_id WHERE a.id=$1 AND ($2::boolean OR c.partner_id=$3)`
+	sql := `SELECT a.*,s.plan,COALESCE(cp.name,s.plan_name) plan_name,s.expires_at,s.opened_at,s.paid_cents FROM crm_accounts a JOIN crm_customers c ON c.id=a.customer_id LEFT JOIN crm_subscriptions s ON s.id=a.current_subscription_id LEFT JOIN catalog_plans cp ON cp.id=s.plan WHERE a.id=$1 AND ($2::boolean OR c.partner_id=$3)`
 	if lock {
 		sql += ` FOR UPDATE OF a`
 	}
@@ -133,7 +133,7 @@ func (s Service) Customers(ctx context.Context, p auth.Principal, q url.Values, 
 		if e != nil {
 			return nil, e
 		}
-		accounts, e := rows(ctx, tx, base+`SELECT a.*,s.plan_name,s.opened_at,s.expires_at,s.paid_cents FROM crm_accounts a JOIN filtered f ON f.id=a.customer_id LEFT JOIN crm_subscriptions s ON s.id=a.current_subscription_id ORDER BY a.created_at,a.id LIMIT 10001`, values...)
+		accounts, e := rows(ctx, tx, base+`SELECT a.*,COALESCE(cp.name,s.plan_name) plan_name,s.opened_at,s.expires_at,s.paid_cents FROM crm_accounts a JOIN filtered f ON f.id=a.customer_id LEFT JOIN crm_subscriptions s ON s.id=a.current_subscription_id LEFT JOIN catalog_plans cp ON cp.id=s.plan ORDER BY a.created_at,a.id LIMIT 10001`, values...)
 		if e != nil {
 			return nil, e
 		}
@@ -146,7 +146,7 @@ func (s Service) Customers(ctx context.Context, p auth.Principal, q url.Values, 
 		}
 		return map[string]any{"customers": customers, "accounts": accounts, "subscriptions": subscriptions, "asOf": now}, tx.Commit(ctx)
 	}
-	list, e := rows(ctx, tx, base+`SELECT f.*,(SELECT string_agg(DISTINCT s.plan_name,',') FROM crm_accounts a JOIN crm_subscriptions s ON s.id=a.current_subscription_id WHERE a.customer_id=f.id) plan_names,(SELECT min(s.expires_at) FROM crm_accounts a JOIN crm_subscriptions s ON s.id=a.current_subscription_id WHERE a.customer_id=f.id) next_expiry,(SELECT count(*) FROM crm_accounts a WHERE a.customer_id=f.id) account_count,(SELECT COALESCE(sum(s.paid_cents),0)::bigint FROM crm_subscriptions s JOIN crm_accounts a ON a.id=s.account_id WHERE a.customer_id=f.id) paid_cents,(SELECT count(*) FROM crm_accounts a JOIN crm_subscriptions s ON s.id=a.current_subscription_id WHERE a.customer_id=f.id AND s.expires_at>$3 AND s.expires_at<=$4) soon_count,(SELECT count(*) FROM crm_accounts a JOIN crm_subscriptions s ON s.id=a.current_subscription_id WHERE a.customer_id=f.id AND s.expires_at<=$3) expired_count FROM filtered f ORDER BY f.created_at DESC,f.id LIMIT 20 OFFSET `+strconv.Itoa((page-1)*20), values...)
+	list, e := rows(ctx, tx, base+`SELECT f.*,(SELECT string_agg(DISTINCT COALESCE(cp.name,s.plan_name),',') FROM crm_accounts a JOIN crm_subscriptions s ON s.id=a.current_subscription_id LEFT JOIN catalog_plans cp ON cp.id=s.plan WHERE a.customer_id=f.id) plan_names,(SELECT min(s.expires_at) FROM crm_accounts a JOIN crm_subscriptions s ON s.id=a.current_subscription_id WHERE a.customer_id=f.id) next_expiry,(SELECT count(*) FROM crm_accounts a WHERE a.customer_id=f.id) account_count,(SELECT COALESCE(sum(s.paid_cents),0)::bigint FROM crm_subscriptions s JOIN crm_accounts a ON a.id=s.account_id WHERE a.customer_id=f.id) paid_cents,(SELECT count(*) FROM crm_accounts a JOIN crm_subscriptions s ON s.id=a.current_subscription_id WHERE a.customer_id=f.id AND s.expires_at>$3 AND s.expires_at<=$4) soon_count,(SELECT count(*) FROM crm_accounts a JOIN crm_subscriptions s ON s.id=a.current_subscription_id WHERE a.customer_id=f.id AND s.expires_at<=$3) expired_count FROM filtered f ORDER BY f.created_at DESC,f.id LIMIT 20 OFFSET `+strconv.Itoa((page-1)*20), values...)
 	if e != nil {
 		return nil, e
 	}
@@ -177,7 +177,7 @@ func (s Service) CustomerDetail(ctx context.Context, p auth.Principal, id string
 	if e != nil {
 		return nil, e
 	}
-	accounts, e := rows(ctx, tx, `SELECT a.*,s.plan,s.plan_name,s.opened_at,s.expires_at,s.paid_cents FROM crm_accounts a LEFT JOIN crm_subscriptions s ON s.id=a.current_subscription_id WHERE a.customer_id=$1 ORDER BY a.created_at,a.id`, id)
+	accounts, e := rows(ctx, tx, `SELECT a.*,s.plan,COALESCE(cp.name,s.plan_name) plan_name,s.opened_at,s.expires_at,s.paid_cents FROM crm_accounts a LEFT JOIN crm_subscriptions s ON s.id=a.current_subscription_id LEFT JOIN catalog_plans cp ON cp.id=s.plan WHERE a.customer_id=$1 ORDER BY a.created_at,a.id`, id)
 	if e != nil {
 		return nil, e
 	}

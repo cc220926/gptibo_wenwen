@@ -1,3 +1,5 @@
+import { proTiers } from './subscription-catalog.ts'
+
 // Use the same closed set for link classification, funnel fallback and reporting.
 // Never record arbitrary UTM values, repository paths or raw referrers.
 export const readmeEntries = {
@@ -6,7 +8,7 @@ export const readmeEntries = {
 }
 export const subscriptionEntries = {
   ...readmeEntries,
-  plus: 'Plus', 'pro-5x': 'Pro 5×', 'pro-20x': 'Pro 10×', 'pro-25x': 'Pro 25×',
+  plus: 'Plus', ...Object.fromEntries(proTiers.map(tier => [tier.id, tier.name])),
   'codex-credits-250': 'Codex 250 点', 'codex-credits-500': 'Codex 500 点',
   'after-sales': '售后与退款', 'order-recovery': '找回订单', invoice: '发票与报销',
 }
@@ -16,8 +18,8 @@ export const subscriptionAssists = {
 export const calculatorEntries = {
   'calculator-price': '输入区 · 现价', 'calculator-history': '输入区 · 历史',
   'calculator-result-history': '结果 · 历史',
-  'calculator-result-plus': '结果 · Plus', 'calculator-result-pro-5x': '结果 · Pro 5×',
-  'calculator-result-pro-20x': '结果 · Pro 10×', 'calculator-result-pro-25x': '结果 · Pro 25×',
+  'calculator-result-plus': '结果 · Plus',
+  ...Object.fromEntries(proTiers.map(tier => ['calculator-result-' + tier.id, '结果 · ' + tier.name])),
   'calculator-result-codex-credits-250': '结果 · 250 点', 'calculator-result-codex-credits-500': '结果 · 500 点',
 }
 export const guideEntries = {

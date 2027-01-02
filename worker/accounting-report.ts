@@ -55,7 +55,7 @@ export async function accountingReport(env: Env, url: URL) {
   const db = env.INTEREST_DB
   const results = await db.batch([
     db.prepare(`SELECT ${sums} FROM (${rows})`).bind(...values),
-    db.prepare(`SELECT plan,MAX(plan_name) plan_name,${sums} FROM (${rows}) GROUP BY plan ORDER BY plan`).bind(...values),
+    db.prepare(`SELECT plan,COALESCE((SELECT cp.name FROM catalog_plans cp WHERE cp.id=g.plan AND cp.product_id='chatgpt'),MAX(plan_name)) plan_name,${sums} FROM (${rows}) g GROUP BY plan ORDER BY plan`).bind(...values),
     db.prepare(`SELECT * FROM (${rows}) ORDER BY created_at DESC,id DESC LIMIT 20 OFFSET ?`).bind(...values,(page-1)*20),
   ]) as { results: unknown[] }[]
   return json({ totals: results[0].results[0] as AccountingReportTotals, groups: results[1].results, orders: results[2].results,

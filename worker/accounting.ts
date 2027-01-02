@@ -22,7 +22,7 @@ export async function accountingRoutes(request: Request, env: Env, url: URL) {
     const results = await db.batch([
       db.prepare('SELECT s.version,s.last_settlement_id,a.closed_at FROM accounting_state s LEFT JOIN accounting_settlements a ON a.id=s.last_settlement_id WHERE s.id=1'),
       db.prepare(`SELECT ${totalsSql},MIN(created_at) first_at FROM accounting_candidates`),
-      db.prepare(`SELECT plan,MAX(plan_name) plan_name,${totalsSql} FROM accounting_candidates GROUP BY plan ORDER BY plan`),
+      db.prepare(`SELECT plan,COALESCE((SELECT cp.name FROM catalog_plans cp WHERE cp.id=g.plan AND cp.product_id='chatgpt'),MAX(plan_name)) plan_name,${totalsSql} FROM accounting_candidates g GROUP BY plan ORDER BY plan`),
       db.prepare('SELECT p.id plan,p.name,c.cost_cents FROM catalog_plans p LEFT JOIN accounting_costs c ON c.plan=p.id ORDER BY p.rowid'),
       db.prepare('SELECT * FROM accounting_settlements ORDER BY closed_at DESC,base_version DESC LIMIT 10 OFFSET ?').bind((page-1)*10),
       db.prepare('SELECT COUNT(*) total FROM accounting_settlements'),

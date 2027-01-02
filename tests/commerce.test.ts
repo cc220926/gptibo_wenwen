@@ -2019,3 +2019,63 @@ test('unified supply: large catalog stays within SQL parameter limits', async t 
   assert.equal(response.status, 200, await response.clone().text())
   assert.equal(s.db.prepare('SELECT COUNT(*) n FROM partner_prices p JOIN partner_default_prices d ON d.plan=p.plan WHERE p.cost_cents<>d.cost_cents').get()!.n, 0)
 })
+
+test('Pro catalog rename preserves old snapshots and uses current labels and shop prices on new orders', async t => {
+  const migration = '0086_pro_catalog_names.sql'
+  const s = await setup(migration)
+  t.after(() => s.db.close())
+  const buyer = await s.buyer()
+  const old = await s.create(buyer, 'pro-20x', 140000)
+  assert.equal(old.planName, 'Pro 10×')
+  const now = Date.now()
+  s.db.prepare('INSERT INTO partners(id,slug,name,email,created_at,updated_at) VALUES (?,?,?,?,?,?)')
+    .run('p', 'ABCDEF', 'Partner', 'partner@example.test', now, now)
+  const prices = s.db.prepare("SELECT id,name,price_cents FROM catalog_plans WHERE product_id='chatgpt' AND id!='plus' ORDER BY id").all()
+  const names: Record<string, string> = { 'pro-5x': 'Pro 10X', 'pro-20x': 'Pro 20X', 'pro-25x': 'Pro 50X' }
+  for (const row of prices) {
+    s.db.prepare('INSERT INTO partner_prices(partner_id,plan,cost_cents,price_cents) VALUES (?,?,?,?)')
+      .run('p', row.id, row.price_cents, Number(row.price_cents) + 123)
+  }
+  const sql = readFileSync(new URL('../migrations/' + migration, import.meta.url), 'utf8')
+  s.db.exec(sql)
+  const revision = () => s.db.prepare('SELECT revision FROM public_catalog_revision').get()!.revision
+  const after = revision()
+  s.db.exec(sql)
+  assert.equal(revision(), after)
+  const admin = await s.login()
+  const adminCatalog = await (await s.request('/api/admin/plans', undefined, admin)).json()
+  for (const row of prices) {
+    const id = String(row.id)
+    assert.equal(adminCatalog.plans.find((p: {id: string}) => p.id === id).name, names[id])
+    for (const partner of [undefined, 'ABCDEF']) {
+      const suffix = partner ? '?partner=' + partner : ''
+      const catalog = await (await s.request('/api/catalog' + suffix)).json()
+      const offer = catalog.plans.find((p: {id: string}) => p.id === id)
+      assert.equal(offer.name, names[id])
+      assert.equal(offer.price_cents, Number(row.price_cents) + (partner ? 123 : 0))
+      const response = await s.request('/api/orders', { plan: id, partner, email: 'buyer@example.test', expectedPrice: offer.price_cents, key: crypto.randomUUID() }, buyer)
+      assert.equal(response.status, 201, await response.clone().text())
+      const { order } = await response.json()
+      assert.equal(order.planName, names[id])
+      const history = await (await s.request('/api/orders' + suffix, undefined, buyer)).json()
+      assert.equal(history.orders.find((o: { id: string }) => o.id === order.id).planName, names[id])
+    }
+  }
+  const oldHistory = await (await s.request('/api/orders', undefined, buyer)).json()
+  assert.equal(oldHistory.orders.find((o: {id: string}) => o.id === old.id).planName, old.planName)
+})
+
+test('live accounting groups use the current tier while individual orders keep their booked names', async t => {
+  const s = await setup()
+  t.after(() => s.db.close())
+  const buyer = await s.buyer()
+  const admin = await s.login()
+  const old = await accountingOrder(s, buyer, 'pro-5x', 69900)
+  s.db.prepare("UPDATE orders SET plan_name='Pro 5×' WHERE id=?").run(old)
+  await accountingOrder(s, buyer, 'pro-5x', 70000)
+  for (const path of ['/api/admin/accounting', '/api/admin/accounting/report']) {
+    const result = await (await s.request(path, undefined, admin)).json()
+    assert.equal(result.groups.find(g => g.plan === 'pro-5x').plan_name, 'Pro 10X')
+    if (result.orders) assert.equal(result.orders.find(o => o.id === old).plan_name, 'Pro 5×')
+  }
+})

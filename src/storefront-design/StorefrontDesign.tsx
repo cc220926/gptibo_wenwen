@@ -213,6 +213,9 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     link.hidden = !props.blog
     if (props.blog) link.href = props.blog
   }
+  const sales = one('[data-sales]')
+  sales.hidden = props.salesCount === undefined
+  one('[data-sales-total]').textContent = props.salesCount?.toLocaleString(locale) ?? ''
   const count = Number.isSafeInteger(props.completed) ? props.completed : undefined
   const copy = harborHomeCopy(products, props.branding, props.partner ? props.name : undefined)
   one('#harbor-title').textContent = (props.branding?.headline || props.partner) ? copy.headline : t(copy.headline)
@@ -345,12 +348,7 @@ export function StorefrontDesign(props: Props) {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
     active.current?.repaint()
-  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder])
-  useLayoutEffect(() => {
-    const sales = host.current!.shadowRoot!.querySelector<HTMLElement>('[data-sales]')!
-    sales.hidden = props.salesCount === undefined
-    if (props.salesCount !== undefined) sales.querySelector('[data-sales-total]')!.textContent = props.salesCount.toLocaleString('zh-CN')
-  }, [props.salesCount])
+  }, [props.detail, props.offers, props.hidden, props.name, props.branding, props.completed, props.blog, props.selected, props.canBuy, props.checkoutEnabled, props.productOrder, props.salesCount])
   useLayoutEffect(() => { active.current?.present() }, [props.detail, locale])
   return <><div ref={host} id="storefront-design" />
     {!props.detail && createPortal(props.homeActivity, activitySlot)}

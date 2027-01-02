@@ -46,7 +46,7 @@ test('subscriptions reject early renewals and invalid upgrades, retain paid hist
   assert.equal((await s.request(root+'/accounts/'+aid+'/subscriptions',{...upgrade,key:crypto.randomUUID(),plan:'pro-20x'},a.cookie)).status,409)
   assert.equal((await s.request(root+'/accounts/'+aid+'/subscriptions',{...upgrade,key:crypto.randomUUID(),version:2,plan:'codex-sms-once'},a.cookie)).status,400)
   const detail=await success(await s.request(root+'/'+id,undefined,a.cookie));assert.equal(detail.accounts[0].plan,'pro-5x');assert.equal(detail.accounts[0].version,2);assert.equal(detail.subscriptions.length,2);assert.equal(detail.subscriptions.find(r=>r.id===data.key).paid_cents,16900);assert.equal(detail.subscriptions.find(r=>r.id===upgrade.key).previous_id,data.key)
-  const list=await success(await s.request(root,undefined,a.cookie));assert.equal(list.stats.paid_cents,96800);assert.equal(list.customers[0].paid_cents,96800);assert.match(list.customers[0].plan_names,/5/)
+  const list=await success(await s.request(root,undefined,a.cookie));assert.equal(list.stats.paid_cents,96800);assert.equal(list.customers[0].paid_cents,96800);assert.equal(list.customers[0].plan_names,'Pro 10X')
 })
 test('expired accounts renew from actual opening; filtered stats, paging and exports include all matching accounts and history',async t=>{
   const s=await customerFixture();t.after(()=>s.db.close());const a=await s.agent('代理');const id=await client(s,a.cookie);const aid=await account(s,a.cookie,id)
@@ -78,4 +78,24 @@ test('invalid contacts, duplicate accounts and stale edits fail; audit failure r
   assert.equal(result.status,503);assert.equal(s.db.prepare('SELECT COUNT(*) n FROM crm_subscriptions').get()!.n,0)
   const row=s.db.prepare('SELECT * FROM crm_accounts WHERE id=?').get(aid)!;assert.equal(row.current_subscription_id,null);assert.equal(row.version,1)
   s.db.exec('DROP TRIGGER fail_crm_audit')
+})
+
+test('CRM uses current Pro names for active memberships and keeps original subscription history', async t => {
+  const s = await customerFixture()
+  t.after(() => s.db.close())
+  const agent = await s.agent('代理')
+  const id = await client(s, agent.cookie)
+  const aid = await account(s, agent.cookie, id)
+  s.db.exec("UPDATE catalog_plans SET name='Pro 10×' WHERE id='pro-20x'")
+  await success(await s.request(root + '/accounts/' + aid + '/subscriptions', {
+    key: crypto.randomUUID(), version: 0, plan: 'pro-20x', kind: 'open', paidCents: 120000, openedAt: Date.now(),
+  }, agent.cookie), 201)
+  s.db.exec("UPDATE catalog_plans SET name='Pro 20X' WHERE id='pro-20x'")
+  const list = await success(await s.request(root, undefined, agent.cookie))
+  assert.equal(list.customers[0].plan_names, 'Pro 20X')
+  for (const path of ['/' + id, '/export']) {
+    const result = await success(await s.request(root + path, undefined, agent.cookie))
+    assert.equal(result.accounts[0].plan_name, 'Pro 20X')
+    assert.equal(result.subscriptions[0].plan_name, 'Pro 10×')
+  }
 })

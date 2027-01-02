@@ -105,9 +105,7 @@ export function PartnerOrderDetailDialog({
   const productDesc = emailProduct(order.plan) ? '人工处理 · 邮件交付' : isCodex
     ? '单次短信接码验证'
     : isX ? 'X Premium 订阅 · 无需账号密码'
-    : order.plan_name.includes('20')
-      ? '仅限已有订阅续费'
-      : '按月代充订阅服务'
+    : '按月代充订阅服务'
   const fulfillment = order.fulfillment
   const stage = rechargeStage(fulfillment?.progressStage)
   const nextStep = isRefunded ? '退款已确认，可核对客户退款与本单收益。' : isHold ? '售后或账务正在核对，暂不能重新提交充值。' : fulfillment?.recoveryAction === 'refund' ? '平台正在处理退款，尚不代表客户已收到退款。' : order.status === 'success' ? '服务已完成。' : fulfillment?.canSubmit && ['failed', 'cancelled', 'rejected'].includes(fulfillment.rechargeStatus ?? '') ? '可请客户在原订单修正资料并重新提交，无需重复付款。' : ['queued', 'running', 'unknown'].includes(fulfillment?.rechargeStatus ?? '') ? '继续查询原任务，勿重复下单或付款。' : order.status === 'failed' ? '请联系平台核对原订单；未开放重新提交时，请勿重复充值。' : order.status === 'session' ? '请客户在原订单按指引继续办理。' : order.status === 'pending' ? '等待客户付款，已付款但状态未更新时请核对原订单。' : '可在原订单查看进度或联系平台。'

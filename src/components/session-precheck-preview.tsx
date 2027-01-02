@@ -41,7 +41,7 @@ function PreviewOrder({ selected }: { selected: typeof cases[number] }) {
   const [order, setOrder] = useState<ServerOrder>(() => {
     const now = Date.now(), attemptId = crypto.randomUUID()
     return {
-      id: 'LOCAL-PREVIEW', plan, planName: plan === 'plus' ? 'Plus' : 'Pro 10×', price: 100, createdAt: now,
+      id: 'LOCAL-PREVIEW', plan, planName: plan === 'plus' ? 'Plus' : 'Pro 20X', price: 100, createdAt: now,
       updatedAt: now, version: 1, mode: 'live', status: unknown ? 'processing' : replacement ? 'failed' : 'session', paymentStatus: 'paid',
       fulfillment: {
         canRetainCredential: false,

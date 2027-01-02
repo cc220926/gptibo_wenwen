@@ -940,6 +940,9 @@ check('English partner cards follow added and removed offers', { locale: 'en', p
     for (const plans of [[tiers[0]], tiers, [tiers[1]]]) {
       catalog.plans = plans
       await refresh()
+      // The catalog response can arrive before React commits the refreshed cards.
+      await cards.nth(plans.length - 1).waitFor({ state: 'visible' })
+      await cards.nth(plans.length).waitFor({ state: 'hidden' })
       assert.deepEqual(await cards.evaluateAll(nodes => nodes.map(n => n.dataset.tier)), plans.map(p => p.id))
       for (const p of plans) {
         const card = page.locator('#home-plans a[data-tier="' + p.id + '"]')
@@ -1763,4 +1766,18 @@ check('Partner credit guide uses its own pack prices in both languages on mobile
     assert.match(await page.locator('.pack-offer .summary-total').innerText(), /¥186/)
     assert.equal(new URL(page.url()).pathname, '/s/demo/product/codex-credits')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  })
+
+check('Switching language keeps an unchanged sales total visible on the subscription detail',
+  { partner: false, route: '/product/chatgpt' }, async page => {
+    await page.route('**/api/chatgpt-sales', route => route.fulfill({ json: { total: 817 } }))
+    await page.reload()
+    const total = page.locator('#detail [data-sales]:visible [data-sales-total]')
+    await total.filter({ hasText: '817' }).waitFor()
+    for (const lang of ['en', 'zh-CN']) {
+      await page.locator('.language-button').click()
+      await page.locator('html[lang="' + lang + '"]').waitFor()
+      assert.equal(await total.count(), 1)
+      assert.equal(await total.textContent(), '817')
+    }
   })

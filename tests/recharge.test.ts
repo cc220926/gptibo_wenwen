@@ -741,7 +741,7 @@ test('25x new subscriptions use the confirmed supplier product, verified payment
   assert.equal(created.status, 201, await created.clone().text())
   const order = (await created.json()).order
   assert.equal(order.mode, 'live'); assert.equal(order.manualFulfillment, false)
-  assert.equal(order.planName, 'Pro 25×'); assert.equal(order.fulfillment.canSubmit, false)
+  assert.equal(order.planName, 'Pro 50X'); assert.equal(order.fulfillment.canSubmit, false)
   const snapshot = s.db.prepare('SELECT product_code,create_body FROM recharge_orders WHERE order_id=?').get(order.id)!
   assert.equal(snapshot.product_code, 'demo_pro_large')
   const stored = JSON.parse(snapshot.create_body as string)

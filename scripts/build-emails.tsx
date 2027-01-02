@@ -32,7 +32,7 @@ const reminderHtml = await render(createElement(RechargeReminderEmail))
 const partnerOrderHtml = await render(createElement(PartnerOrderCompletedEmail))
 templates['partner-order-completed'] = { subject: '__RECHARGE_BRAND_NAME__ · 你的商店有一笔订单已完成', html: partnerOrderHtml, text: toPlainText(partnerOrderHtml) }
 if (preview) {
-  const sample = platformEmail(partnerOrderHtml).replaceAll('__RECHARGE_SHOP_NAME__', '星河商店').replaceAll('__RECHARGE_ORDER_PRODUCT__', 'ChatGPT · Pro 5× · 按月订阅').replaceAll('__RECHARGE_ORDER_AMOUNT__', '¥699.00').replaceAll('__RECHARGE_ORDER_CUSTOMER__', 'customer@example.test').replaceAll('__RECHARGE_ORDER_COMPLETED__', '2026/10/08 16:30:00').replaceAll('__RECHARGE_ORDER_ID__', 'YMX-0123456789ABCDEF0123456789ABCDEF')
+  const sample = platformEmail(partnerOrderHtml).replaceAll('__RECHARGE_SHOP_NAME__', '星河商店').replaceAll('__RECHARGE_ORDER_PRODUCT__', 'ChatGPT · Pro 10X · 按月订阅').replaceAll('__RECHARGE_ORDER_AMOUNT__', '¥699.00').replaceAll('__RECHARGE_ORDER_CUSTOMER__', 'customer@example.test').replaceAll('__RECHARGE_ORDER_COMPLETED__', '2026/10/08 16:30:00').replaceAll('__RECHARGE_ORDER_ID__', 'YMX-0123456789ABCDEF0123456789ABCDEF')
   await writeFile(new URL('../artifacts/emails/partner-order-completed.html', import.meta.url), sample)
 }
 const gmailHtml = await render(createElement(GmailDeliveryEmail))

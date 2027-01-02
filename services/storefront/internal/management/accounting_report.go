@@ -37,7 +37,7 @@ func (s Service) AccountingReport(ctx context.Context, page int, status string, 
 	if e != nil {
 		return nil, e
 	}
-	groups, e := rows(ctx, tx, base+`SELECT plan,max(plan_name) plan_name,`+reportTotals+` FROM report GROUP BY plan ORDER BY plan`, start, end, status)
+	groups, e := rows(ctx, tx, base+`SELECT plan,COALESCE((SELECT cp.name FROM catalog_plans cp WHERE cp.id=g.plan AND cp.product_id='chatgpt'),MAX(plan_name)) plan_name,`+reportTotals+` FROM report g GROUP BY plan ORDER BY plan`, start, end, status)
 	if e != nil {
 		return nil, e
 	}

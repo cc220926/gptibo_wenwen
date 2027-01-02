@@ -1030,7 +1030,7 @@ function CustomerInspector({
                                       />
                                       {!canUpgrade && (
                                         <TooltipContent className="crm-motion-tooltip">
-                                          当前账号已是最高规格套餐 Pro 25×
+                                          当前账号已是最高规格套餐 Pro 50X
                                         </TooltipContent>
                                       )}
                                     </Tooltip>
