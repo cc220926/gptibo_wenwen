@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { subscriptionDeck, subscriptionSaleStatus, catalogStartingPrice, catalogSubscriptionPlans, formatCatalogPrice } from '../src/lib/catalog-display.ts'
+import { catalogPlanName, subscriptionDeck, subscriptionSaleStatus, catalogStartingPrice, catalogSubscriptionPlans, formatCatalogPrice } from '../src/lib/catalog-display.ts'
 import type { CatalogPlan } from '../src/lib/api.ts'
 
 const offer = (id: string, price: number, enabled = 1): CatalogPlan => ({ id, price_cents: price, enabled, product_id: 'chatgpt', name: id, renewal_only: 0, version: 1 })
@@ -38,4 +38,12 @@ test('partner deck shows only listed tiers and keeps the first available plan in
   assert.deepEqual(subscriptionDeck(catalogSubscriptionPlans([paused]), true), ['plus'])
   assert.deepEqual(subscriptionDeck(catalogSubscriptionPlans([]), true), [])
   assert.deepEqual(subscriptionDeck(catalogSubscriptionPlans([]), false), ['plus', 'pro-5x', 'pro-20x', 'pro-25x'])
+})
+
+test('partner pricing labels resolve legacy Pro names by product and stable plan ID', () => {
+  assert.equal(catalogPlanName('chatgpt', 'pro-5x', 'Pro 5×'), 'Pro 10X')
+  assert.equal(catalogPlanName('chatgpt', 'pro-20x', 'Pro 10×'), 'Pro 20X')
+  assert.equal(catalogPlanName('chatgpt', 'pro-25x', 'Pro 25×'), 'Pro 50X')
+  assert.equal(catalogPlanName('custom', 'pro-20x', 'Shop plan'), 'Shop plan')
+  assert.equal(catalogPlanName('chatgpt', 'custom', 'Shop plan'), 'Shop plan')
 })

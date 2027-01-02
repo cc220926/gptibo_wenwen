@@ -21,8 +21,9 @@ export const purchaseGuides = new Map([
   }],
 ])
 
-export function creditCostText(offers: readonly PublicOffer[]) {
+export function creditCostText(offers: readonly PublicOffer[], locale: 'zh-CN' | 'en' = 'zh-CN') {
   const packs = offers.map(creditUnitPrice).filter(pack => pack !== null).sort((a, b) => a.points - b.points)
+  if (locale === 'en') return packs.length ? packs.map(({ points, unit }) => points + ' credits · ' + unit + ' per 100 credits').join('; ') + '. Based on the full pack price.' : ''
   return packs.length ? packs.map(({ points, unit }) => points + ' 点 · 每 100 点 ' + unit).join('；') + '。按整包价格折算，仅供比较。' : ''
 }
 

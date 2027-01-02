@@ -1,3 +1,4 @@
+import { catalogPlanName } from '../../shared/subscription-catalog'
 import { PendingCodexPack } from '@/admin/PendingCodexPack'
 import { DateTimePicker } from '@/components/workspace-controls'
 import {
@@ -1000,7 +1001,7 @@ function PriceEditor({
       }}
     >
       <div>
-        <strong>{p.name}</strong>
+        <strong>{catalogPlanName(p.product_id, p.plan, p.name)}</strong>
         <small>
           {p.product_id} · 拿货 {money(p.cost_cents)}
         </small>
@@ -1008,7 +1009,7 @@ function PriceEditor({
       <label>
         售价（元）
         <Input
-          aria-label={p.name + '售价'}
+          aria-label={catalogPlanName(p.product_id, p.plan, p.name) + '售价'}
           inputMode="decimal"
           value={value}
           disabled={busy || readOnly}
@@ -1059,7 +1060,7 @@ function SupplyEditor({
         void save(toCents(value))
       }}
     >
-      <strong>{price.name}</strong>
+      <strong>{catalogPlanName(price.product_id, price.plan, price.name)}</strong>
       <label>
         默认供货价（元）
         <Input
@@ -1500,7 +1501,7 @@ function CouponEditor({
                             }
                           />
                           <span>
-                            {p.name}
+                            {catalogPlanName(p.product_id, p.plan, p.name)}
                             <small>
                               售价 {money(p.price_cents)} · 最多可减{' '}
                               {money(p.price_cents - p.cost_cents)}

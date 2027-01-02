@@ -181,14 +181,14 @@
 #detail .plan-title [data-sales] { order: -1; }
 #detail .plan-title h2 { order: -2; }
 #detail #opts .opt:has([value=plus]) b::after {
-  content: "推荐"; display: inline-block; vertical-align: middle; font-size: 10px;
+  content: var(--recommended, "推荐"); display: inline-block; vertical-align: middle; font-size: 10px;
   margin-left: 7px; padding: 2px 6px; color: var(--coast-sand); background: color-mix(in srgb,var(--coast-gold) 40%,transparent); border-radius: 5px;
 }
 @media (max-width: 760px) {
   #detail .bag-in { display: grid; grid-template-columns: 1fr minmax(44%,auto); gap: 0 8px; }
   #detail .bag-right { display: contents; }
   #detail .bag .pill { grid-area: 1/2/3/3; min-width: 0; }
-  #detail .bag #bagName::after { content: " · 应付金额"; font-weight: 400; }
+  #detail .bag #bagName::after { content: var(--amount-due, " · 应付金额"); font-weight: 400; }
   #detail .bag-txt { display: grid; gap: 0; }
   #detail .bag-txt b { font-size: 12px; color: var(--shop-muted); }
   #detail .bag #bagPrice { font: 700 24px/1.3 var(--coast-number); }

@@ -1,3 +1,4 @@
+import { useStorefrontI18n } from '@/lib/storefront-i18n'
 import { CodexCreditsScene } from './codex-credits-scene'
 import { CheckoutPresence } from './checkout-presence'
 import { MembershipScene } from './membership-scene'
@@ -23,6 +24,7 @@ type Props = {
 }
 
 export function PurchaseWorkspace({ green, presenceOthers = null, marketingMetric, product, plans, plan, selected, store, setSelected, beginPurchase, help, onGuide }: Props) {
+  const { t } = useStorefrontI18n()
   const isCredits = product.id === 'codex-credits'
   const isXGift = product.id === 'x-premium'
   const isGmail = product.id === 'gmail'
@@ -35,40 +37,40 @@ export function PurchaseWorkspace({ green, presenceOthers = null, marketingMetri
     className={greenOffer ? 'detail-primary summary-cta' : 'primary-action summary-cta'}
     disabled={store.busy || !store.ready || !plan.enabled || !store.checkoutEnabled}
     onClick={beginPurchase}>
-    {!store.ready ? '正在读取商品' : !plan.enabled ? '暂停售卖' : !store.checkoutEnabled ? '暂未开放购买' : plan.renewalOnly ? '立即续费' : '立即购买'} <ArrowRight size={17} />
+    {t(!store.ready ? '正在读取商品' : !plan.enabled ? '暂停售卖' : !store.checkoutEnabled ? '暂未开放购买' : plan.renewalOnly ? '立即续费' : '立即购买')} <ArrowRight size={17} />
   </Button>
 
   if (greenOffer) {
-    const [brand, ...types] = product.name.split(' ')
+    const [brand, ...types] = t(product.name).split(' ')
     const note = isXGift ? '通过 X 官方赠送方式开通，付款前请核对用户名。'
       : purchaseNote || (isCredits ? '点数包一次购买，付款前请核对规格与金额。' : product.description)
     return <section id="subscriptions" className="shop-product purchase-workspace" aria-label={product.name + ' 套餐选择'}>
       <div className="detail-hero">
         <div className="detail-copy">
           <h1>{brand}{types.length > 0 && <> <em>{types.join(' ')}</em></>}</h1>
-          <p className="detail-lead">{isCredits ? '为自己的 ChatGPT 账号一次性补充 Codex 点数。' : product.pitch}</p>
-          <p className="detail-note membership-purchase-note">{note}</p>
+          <p className="detail-lead">{t(isCredits ? '为自己的 ChatGPT 账号一次性补充 Codex 点数。' : product.pitch)}</p>
+          <p className="detail-note membership-purchase-note">{t(note)}</p>
           <div className="detail-links">
-            <button type="button" onClick={onGuide}>{isEmail ? '查看交付步骤' : '查看充值步骤'} <ArrowDown size={15} /></button>
-            <button type="button" onClick={help}>常见问题 <ArrowDown size={15} /></button>
+            <button type="button" onClick={onGuide}>{t(isEmail ? '查看交付步骤' : '查看充值步骤')} <ArrowDown size={15} /></button>
+            <button type="button" onClick={help}>{t('常见问题')} <ArrowDown size={15} /></button>
           </div>
         </div>
-        <aside className="detail-offer pack-offer" aria-label="订单摘要">
-          <h2>{isCredits ? '选择点数包' : isGmail ? '选择账号' : '选择套餐'}</h2>
-          <RadioGroup value={plan.id} onValueChange={v => setSelected(v as PlanId)} className="plan-options" aria-label="商品套餐">
+        <aside className="detail-offer pack-offer" aria-label={t('订单摘要')}>
+          <h2>{t(isCredits ? '选择点数包' : isGmail ? '选择账号' : '选择套餐')}</h2>
+          <RadioGroup value={plan.id} onValueChange={v => setSelected(v as PlanId)} className="plan-options" aria-label={t('商品套餐')}>
             {plans.map(p => <label key={p.id} className={'plan-option' + (p.id === plan.id ? ' is-selected' : '')} data-unavailable={!p.enabled || undefined}>
-              <RadioGroupItem value={p.id} id={'plan-' + p.id} disabled={!p.enabled} aria-label={product.name + ' ' + p.name + (p.renewalOnly ? '，仅续费' : '')} />
-              <span>{p.name}{!p.enabled ? <small>暂停售卖</small> : p.renewalOnly && <small>仅续费</small>}</span>
+              <RadioGroupItem value={p.id} id={'plan-' + p.id} disabled={!p.enabled} aria-label={t(product.name) + ' ' + t(p.name) + (p.renewalOnly ? ' · ' + t('仅续费') : '')} />
+              <span>{t(p.name)}{!p.enabled ? <small>{t('暂停售卖')}</small> : p.renewalOnly && <small>{t('仅续费')}</small>}</span>
               <strong>¥{p.price}</strong>
             </label>)}
           </RadioGroup>
           <div className="summary-total" aria-live="polite">
-            <div><strong>{plan.name}</strong><span>{isCredits ? '一次性付款 · 支付宝' : product.method}</span></div>
+            <div><strong>{t(plan.name)}</strong><span>{t(isCredits ? '一次性付款 · 支付宝' : product.method)}</span></div>
             <div className="total-price">¥{plan.price.toLocaleString('en-US', { maximumFractionDigits: 2 })}</div>
           </div>
           {purchaseAction}
           <CheckoutPresence others={presenceOthers} metric={marketingMetric} />
-          <p className="pack-footnote">{isCredits ? '付款后可在原订单查看进度。' : isEmail ? '付款后请留意收件箱与垃圾邮件。' : '核对账号后再付款，可在原订单查看进度。'}</p>
+          <p className="pack-footnote">{t(isCredits ? '付款后可在原订单查看进度。' : isEmail ? '付款后请留意收件箱与垃圾邮件。' : '核对账号后再付款，可在原订单查看进度。')}</p>
         </aside>
       </div>
     </section>

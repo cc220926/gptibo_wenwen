@@ -247,7 +247,8 @@ check('A main-store Plus link never switches to Pro on refresh, even across lang
     await page.locator('#opts input[value=pro-5x]').click()
     await page.locator('.lnav [data-buy]:enabled').waitFor()
     await page.locator('.language-button').click()
-    await page.locator('.purchase-workspace').waitFor()
+    await page.getByRole('button', { name: '切换为简体中文' }).first().waitFor()
+    await assertProDetail(page)
     await page.locator('.language-button').click()
     await assertProDetail(page)
   })
@@ -933,37 +934,17 @@ check('Mobile ALTCHA checkout recovers a missing buyer cookie and submits a fres
     assert.ok(await pay.isDisabled())
   })
 
-check('English partner deck follows added and removed offers', { locale: 'en', plans: [tiers[0]] },
+check('English partner cards follow added and removed offers', { locale: 'en', plans: [tiers[0]] },
   async (page, catalog, refresh) => {
-    // Exercise the rotating deck as well as the static layout used for single offers.
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    const deck = page.locator('.store-deck')
-    async function inspect(expected) {
-      const cards = deck.locator('.store-tier')
-      await deck.locator('.store-tier:nth-child(' + expected.length + '):last-child').waitFor()
-      if (expected.length > 1) {
-        await deck.hover()
-        await page.locator('.store-deck[data-phase="inspect"]').waitFor()
-        await deck.focus()
-        await page.mouse.move(2, 2)
-        assert.ok(await deck.evaluate(node => node.matches(':focus')))
-      }
-      await page.waitForFunction(count => {
-        const text = document.querySelectorAll('.store-tier-copy, .store-tier-price')
-        return text.length === 2 * count && [...text].every(node => getComputedStyle(node).opacity === '1')
-      }, expected.length)
-      // Keep the legacy catalog fixture. UI aliases are keyed by stable IDs, never by the old name.
-      const aliases = { plus: 'Plus', 'pro-5x': 'Pro 10X', 'pro-20x': 'Pro 20X', 'pro-25x': 'Pro 50X' }
-      assert.deepEqual(await deck.locator('.store-tier-name').allTextContents(), expected.map(p => aliases[p.id]))
-      const prices = await cards.locator('.store-tier-price').allTextContents()
-      assert.deepEqual(prices.map(text => text.match(/^¥[\d.]+/)?.[0]),
-        expected.map(p => '¥' + (p.price_cents / 100).toFixed(p.price_cents % 100 ? 2 : 0)))
-    }
-    await inspect(catalog.plans)
-    for (const plans of [tiers, [tiers[1]]]) {
+    const cards = page.locator('#home-plans a:visible')
+    for (const plans of [[tiers[0]], tiers, [tiers[1]]]) {
       catalog.plans = plans
       await refresh()
-      await inspect(plans)
+      assert.deepEqual(await cards.evaluateAll(nodes => nodes.map(n => n.dataset.tier)), plans.map(p => p.id))
+      for (const p of plans) {
+        const card = page.locator('#home-plans a[data-tier="' + p.id + '"]')
+        assert.ok((await card.innerText()).includes('¥' + (p.price_cents / 100).toLocaleString('en-US')))
+      }
     }
   })
 
@@ -1348,10 +1329,10 @@ check('Removing the selected plan shows its last shop quote and requires an expl
 
 check('A new plan fragment updates the selection on the same English detail page',
   { locale: 'en', route: '/product/chatgpt#plan-plus' }, async page => {
-    await page.locator('.plan-option.is-selected #plan-plus').waitFor()
+    await page.locator('#opts input[value=plus]:checked').waitFor()
     await page.evaluate(() => { location.hash = 'plan-pro-5x' })
-    await page.locator('.plan-option.is-selected #plan-pro-5x').waitFor()
-    assert.ok((await page.locator('.summary-total .total-price').innerText()).includes('623'))
+    await page.locator('#opts input[value=pro-5x]:checked').waitFor()
+    assert.ok((await page.locator('#detail .summary-total .total-price').innerText()).includes('623'))
   })
 
 // Deliberately emulate a stale catalog. None of these old stock prices should
@@ -1424,11 +1405,10 @@ for (const [shop, locale, width] of [[mainShop, 'zh-CN', 1200], [mainShop, 'en',
   check('Account support and external SMS on home and search ' + locale + ' ' + width,
     { ...shop, locale }, async page => {
       await page.setViewportSize({ width, height: 844 })
-      const chinese = locale === 'zh-CN'
-      const home = page.locator(chinese ? '#home' : 'main .store-home')
-      const accountCard = (chinese ? '.harbor-partner-card' : '.store-product') + ':has(' + contactAction + ')'
-      const smsCard = chinese ? '.harbor-tools:has(' + externalAction + ')' : '.store-product:has(' + externalAction + ')'
-      if (chinese && !shop.partner) {
+      const home = page.locator('#home')
+      const accountCard = '.harbor-partner-card:has(' + contactAction + ')'
+      const smsCard = '.harbor-tools:has(' + externalAction + ')'
+      if (!shop.partner) {
         // The primary catalog links to detail pages. The other layouts use inline controls.
         await home.locator('.account-link').click()
         await page.waitForURL(origin + '/product/gpt-plus')
@@ -1450,7 +1430,7 @@ for (const [shop, locale, width] of [[mainShop, 'zh-CN', 1200], [mainShop, 'en',
       }
       // The only allowed product link here is the main shop's contact-only page.
       const assistedLinks = home.locator(retiredLinks)
-      if (chinese && !shop.partner) {
+      if (!shop.partner) {
         assert.equal(await assistedLinks.count(), 1)
         assert.equal(await assistedLinks.getAttribute('href'), '/product/gpt-plus')
       } else assert.equal(await assistedLinks.count(), 0)
@@ -1460,10 +1440,10 @@ for (const [shop, locale, width] of [[mainShop, 'zh-CN', 1200], [mainShop, 'en',
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       const search = await openSearch(page)
       const query = search.locator('.store-search input')
-      await query.fill(chinese ? '美国短信接码' : 'US SMS verification')
+      await query.fill(locale === 'zh-CN' ? '美国短信接码' : 'US SMS verification')
       await checkSms(search.locator('.store-product:has(' + externalAction + ')'), locale)
       assert.equal(await search.locator(retiredLinks).count(), 0)
-      await query.fill(chinese ? 'ChatGPT Plus 成品号' : 'ChatGPT Plus account')
+      await query.fill(locale === 'zh-CN' ? 'ChatGPT Plus 成品号' : 'ChatGPT Plus account')
       await checkAccount(page, search.locator('.store-product:has(' + contactAction + ')'), locale, shop.supportContacts)
       await search.waitFor({ state: 'hidden' })
     })
@@ -1552,8 +1532,8 @@ for (const isolated of [sms, account]) {
   const mapped = { ...isolated, product_id: regular.product_id, product_name: regular.product_name }
   check('Mixed service keeps independent checkout alongside ' + isolated.supply_kind,
     { ...mainShop, plans: [mapped, regular], locale: 'en' }, async page => {
-      const home = page.locator('main .store-home')
-      await home.locator(isolated === sms ? externalAction : contactAction).waitFor()
+      const home = page.locator('#home')
+      await home.locator(isolated === sms ? externalAction : '.account-link').waitFor()
       await home.locator('a[href="/product/custom-mixed"]').click()
       const options = page.locator('.service-product-options')
       await options.waitFor()
@@ -1748,4 +1728,39 @@ check('A failed search download leaves the selected plan and checkout usable',
     await page.locator('#opts input[value=plus]:checked').waitFor()
     await page.locator('#detail .lnav [data-buy]:enabled').click()
     await page.locator('.purchase-email-form').waitFor()
+  })
+
+for (const partner of [false, true]) {
+  check('Language switch preserves the storefront layout, active quote and product links ' + partner,
+    { partner, plans: [...tiers, ...credits] }, async page => {
+      const card = page.locator('#home-plans a[data-tier="pro-20x"]')
+      await card.waitFor()
+      const href = await card.getAttribute('href')
+      await page.locator('.language-button').click()
+      await page.locator('.language-button[lang="zh-CN"]').waitFor()
+      assert.equal(await card.getAttribute('href'), href)
+      assert.match(await card.innerText(), /Pro 20X/)
+      await card.click()
+      await page.locator('#opts input[value="pro-20x"]:checked').waitFor()
+      assert.match(await page.locator('#steps .purchase-reading').innerText(), /Pro 200/)
+      assert.equal(await page.locator('#bagPrice').innerText(), '¥1,234 /mo')
+      await page.locator('.language-button').click()
+      assert.match(await page.locator('#bagName').innerText(), /Pro 20X/)
+      assert.equal(new URL(page.url()).hash, '#plan-pro-20x')
+    })
+}
+
+check('Partner credit guide uses its own pack prices in both languages on mobile',
+  { plans: credits, route: '/product/codex-credits#plan-codex-credits-500' }, async page => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const guide = page.locator('.purchase-reading')
+    assert.match(await guide.innerText(), /每 100 点 ¥37\.20/)
+    await page.locator('.shop-menu').click()
+    await page.locator('.language-button').click()
+    assert.match(await guide.innerText(), /¥37\.20 per 100 credits/)
+    assert.equal(await guide.locator('a[href="/pricing"], a[href^="/help/"]').count(), 0)
+    await page.locator('.plan-option.is-selected #plan-codex-credits-500').waitFor()
+    assert.match(await page.locator('.pack-offer .summary-total').innerText(), /¥186/)
+    assert.equal(new URL(page.url()).pathname, '/s/demo/product/codex-credits')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   })

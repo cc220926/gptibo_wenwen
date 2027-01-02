@@ -7,6 +7,9 @@ export const proTiers = [
   { id: 'pro-25x', name: 'Pro 50X', official: 'Pro 500', usd: 500 },
 ] as const
 export const proTier = (id: string) => proTiers.find(tier => tier.id === id)
+export function catalogPlanName(product: string, id: string, name: string) {
+  return product === 'chatgpt' ? proTier(id)?.name ?? name : name
+}
 export const proMapping = proTiers.map(tier => tier.name + ' 对应官方 ' + tier.official).join('，') + '。'
 const subscriptionTiers = [{ id: 'plus', name: 'Plus' }, ...proTiers.map(({ id, name }) => ({ id, name }))]
 

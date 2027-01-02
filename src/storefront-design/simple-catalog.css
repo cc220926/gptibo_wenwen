@@ -135,7 +135,7 @@
 .harbor-plans b i { white-space:nowrap; padding:3px 9px; font:600 12px/1.5 var(--font); border-radius:6px; background:#f6e6c4; color:#82511b; vertical-align:middle; }
 .harbor-plans a[data-unavailable] i { display:none; }
 .harbor-plans a[data-tier=plus] .plan-use { grid-row:2; }
-.harbor-plans a[data-tier=plus] .plan-use::after { content:"，这一档就够了"; }
+.harbor-plans a[data-tier=plus] .plan-use::after { content:var(--plan-use-suffix,"，这一档就够了"); }
 .harbor-plans a[data-tier=plus] strong { grid-row:3; }
 .harbor-plans a[data-tier=plus] em { grid-column:2; grid-row:1/3; font-size:50px; margin:0; }
 .plan-cta { grid-column:4; grid-row:1/3; padding:14px 32px; border-radius:11px; font:550 16px/1.4 var(--font); color:var(--white); background:var(--blue); }
@@ -227,3 +227,5 @@
   .harbor-plans a[data-tier=plus] em { font-size: 42px; }
   .harbor-plans a[data-tier=plus] .vessel { left: 57%; width: 120px; }
 }
+
+.surface:lang(en) { --plan-use-suffix: ""; --recommended: "Recommended"; --amount-due: " · Amount due"; }

@@ -1,3 +1,6 @@
+import { useStorefrontI18n } from '@/lib/storefront-i18n'
+import { translateStorefront } from '@/lib/storefront-locale'
+import { proTier } from '../../shared/subscription-catalog'
 import { purchaseGuideMarkup } from '../../shared/purchase-guides'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -76,13 +79,13 @@ function bindLinks(root: ShadowRoot, props: Props) {
 }
 
 const partnerDirectoryMarkup = new WeakMap<HTMLElement, string>()
-function renderPartnerDirectory(root: ShadowRoot, products: PublicProduct[], props: Props) {
+function renderPartnerDirectory(root: ShadowRoot, products: PublicProduct[], props: Props, t: Translate) {
   const tiles = root.querySelector<HTMLElement>('.tiles')!
   const section = root.getElementById('more-products')!
   const reminders = UPCOMING_PRODUCTS.filter(product => !props.hidden.includes(product.id))
   const scope = { base: storefrontHref('store').split('?')[0].replace(/\/$/, ''), query: location.search }
   const { content, visible } = renderPartnerMoreProducts(products, props.productOrder, {
-    scope, checkoutEnabled: props.checkoutEnabled, storefront: true, reminders,
+    scope, checkoutEnabled: props.checkoutEnabled, storefront: true, reminders, t,
   })
   if (partnerDirectoryMarkup.get(section) !== content) {
     partnerDirectoryMarkup.set(section, content)
@@ -120,7 +123,7 @@ function setupSubscription(template: DocumentFragment) {
 
 function setupHarborShop(template: DocumentFragment, partner: boolean, blog?: string) {
   setupSubscription(template)
-  if (!partner) template.getElementById('steps')!.insertAdjacentHTML('beforeend', purchaseGuideMarkup('/product/chatgpt', [], blog))
+  template.getElementById('steps')!.insertAdjacentHTML('beforeend', purchaseGuideMarkup('/product/chatgpt', [], blog))
   const tiles = template.querySelector('.tiles')!
   tiles.innerHTML = renderHarborHomeFold() + renderHarborCodex() + simpleCatalog
   const chiclets = template.querySelector('.chiclets')!
@@ -137,6 +140,9 @@ function setupHarborShop(template: DocumentFragment, partner: boolean, blog?: st
   footer.innerHTML = harborFooter
   template.querySelector('.footer')!.replaceWith(footer.content)
   if (partner) {
+    const platformPricing = template.querySelector('.purchase-reading a[href="/pricing"]')
+    platformPricing?.previousSibling?.remove()
+    platformPricing?.remove()
     template.querySelectorAll('[data-platform-only]').forEach(node => node.remove())
     template.querySelectorAll<HTMLElement>('[data-partner-label]').forEach(node => {
       node.textContent = node.dataset.partnerLabel!
@@ -151,9 +157,27 @@ function setupHarborShop(template: DocumentFragment, partner: boolean, blog?: st
   }
 }
 
-function setStartingPrice(target: Element, plans: PublicProduct['offers']) {
+type Translate = (key: string, values?: Record<string, string | number>) => string
+
+// Localize the checked-in HTML before catalog data or shop branding is inserted.
+function translateTemplate(fragment: DocumentFragment, t: Translate) {
+  const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text
+    const key = node.data.trim()
+    if (key) node.data = node.data.replace(key, () => t(key))
+  }
+  for (const el of fragment.querySelectorAll('[aria-label],[title],[alt],[data-cap]')) {
+    for (const attr of ['aria-label', 'title', 'alt', 'data-cap']) {
+      const value = el.getAttribute(attr)
+      if (value) el.setAttribute(attr, t(value))
+    }
+  }
+}
+
+function setStartingPrice(target: Element, plans: PublicProduct['offers'], t: Translate) {
   if (!plans.length) {
-    target.textContent = '暂停售卖'
+    target.textContent = t('暂停售卖')
     return
   }
   const amount = document.createElement('strong')
@@ -161,12 +185,13 @@ function setStartingPrice(target: Element, plans: PublicProduct['offers']) {
   target.replaceChildren(amount)
   if (plans.length > 1) {
     const from = document.createElement('small')
-    from.textContent = '起'
+    from.textContent = t('起')
     target.append(from)
   }
 }
 
 function renderData(root: ShadowRoot, props: Props, state: DesignState) {
+  const { t, locale } = state
   const one = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!
   const all = <T extends HTMLElement = HTMLElement>(selector: string) => Array.from(root.querySelectorAll<T>(selector))
   const products = publicProducts({ plans: props.offers, hiddenProductIds: props.hidden })
@@ -190,8 +215,8 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   }
   const count = Number.isSafeInteger(props.completed) ? props.completed : undefined
   const copy = harborHomeCopy(products, props.branding, props.partner ? props.name : undefined)
-  one('#harbor-title').textContent = copy.headline
-  one('[data-description]').textContent = copy.description
+  one('#harbor-title').textContent = (props.branding?.headline || props.partner) ? copy.headline : t(copy.headline)
+  one('[data-description]').textContent = props.branding?.description ? copy.description : t(copy.description)
   one('#t-trust').hidden = props.partner || !chat || count === undefined
   one('[data-count]').textContent = count?.toLocaleString('zh-CN') ?? ''
   for (const id of ['chatgpt','codex']) {
@@ -203,7 +228,7 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
   for (const tier of tiers) {
     const price = state.prices[tier.id] ?? '—'
     const tierStatus = subscriptionSaleStatus(props.checkoutEnabled, tier.enabled)
-    const period = tierStatus ? '/月 · ' + tierStatus : '/月'
+    const period = t('/月') + (tierStatus ? ' · ' + t(tierStatus) : '')
     const input = one<HTMLInputElement>('input[name=plan][value="' + tier.id + '"]')
     input.disabled = !tier.enabled
     const option = input.closest('label')!
@@ -217,59 +242,71 @@ function renderData(root: ShadowRoot, props: Props, state: DesignState) {
     short.textContent = use
     option.hidden = shortcut.hidden = tier.price === null
     const unit = document.createElement('small')
-    unit.textContent = '/月'
+    unit.textContent = t('/月')
     const shortcutAction = shortcut.querySelector('.plan-cta')
-    if (shortcutAction) shortcutAction.textContent = tierStatus ? '查看详情 →' : '选择 Plus →'
+    if (shortcutAction) shortcutAction.textContent = t(tierStatus ? '查看详情 →' : '选择 Plus →')
     amount.replaceChildren(price, unit)
-    shortcut.querySelector('strong')!.textContent = tierStatus
-    shortcut.setAttribute('aria-label', [tier.name, use, price + '/月', tierStatus || '选择套餐'].join('，'))
+    shortcut.querySelector('strong')!.textContent = t(tierStatus)
+    shortcut.setAttribute('aria-label', [tier.name, use, price + t('/月'), t(tierStatus || '选择套餐')].join(locale === 'en' ? ', ' : '，'))
   }
   for (const button of all<HTMLButtonElement>('[data-buy]')) button.disabled = !props.canBuy
   const offer = subscriptionOffers.find(p => p.id === props.selected)
   const selectedStatus = subscriptionSaleStatus(props.checkoutEnabled, Boolean(offer?.enabled))
-  one('.bag [data-buy]').textContent = selectedStatus || '立即购买'
+  one('.bag [data-buy]').textContent = t(selectedStatus || '立即购买')
   const selectedName = tiers.find(tier => tier.id === props.selected)?.name
-  one('.lnav [data-buy]').textContent = selectedStatus || (!selectedName ? '购买' : '购买 ' + selectedName + ' →')
+  one('.lnav [data-buy]').textContent = selectedStatus ? t(selectedStatus) : selectedName ? t('购买 {plan} →', { plan: selectedName }) : t('购买')
   const covered = subscriptionOffers.filter(p => p.supports_warranty !== false)
   const hasCoverage = Boolean(chat && covered.length)
   const selectedCovered = Boolean(offer && offer.supports_warranty !== false)
   const coverageLabel = tiers.every(tier => covered.some(p => p.id === tier.id))
-    ? 'Plus / Pro' : covered.map(p => p.name).join(' / ')
+    ? 'Plus / Pro' : covered.map(p => proTier(p.id)?.name ?? p.name).join(' / ')
   for (const label of all('[data-warranty-plans]')) label.textContent = coverageLabel
   one('[data-warranty-covered]').hidden = !selectedCovered
   one('[data-warranty-excluded]').hidden = selectedCovered
   one('[data-warranty-footnote]').hidden = !(props.detail ? selectedCovered : hasCoverage)
   if (!selectedCovered) {
-    one('.facts li:nth-child(3) b').textContent = '不支持订阅质保'
-    one('.facts li:nth-child(3) span').textContent = '购买前请确认所选套餐的售后范围。'
+    one('.facts li:nth-child(3) b').textContent = t('不支持订阅质保')
+    one('.facts li:nth-child(3) span').textContent = t('购买前请确认所选套餐的售后范围。')
   } else {
-    one('.facts li:nth-child(3) b').textContent = '30 天质保'
-    one('.facts li:nth-child(3) span').textContent = '质保订阅本身，从充值成功时起算。'
+    one('.facts li:nth-child(3) b').textContent = t('30 天质保')
+    one('.facts li:nth-child(3) span').textContent = t('质保订阅本身，从充值成功时起算。')
   }
   const credits = product('codex-credits'), sms = product('codex-sms')
   const [creditTile, smsTile] = all('.codex-item')
   creditTile.hidden = !credits
   smsTile.hidden = !sms
   if (props.partner) {
-    smsTile.querySelector('span')!.textContent = '本站缺货 · 外部网站 ↗'
+    smsTile.querySelector('span')!.textContent = t('本站缺货 · 外部网站 ↗')
     const pricing = one<HTMLAnchorElement>('.harbor-guides a[data-jump]')
     const section = chat ? 'chatgpt' : credits || sms ? 'codex' : 'more-products'
     pricing.dataset.jump = section
     pricing.href = storefrontHref('store') + '#' + section
-    renderPartnerDirectory(root, products, props)
+    renderPartnerDirectory(root, products, props, t)
     pricing.hidden = !products.length
   } else {
+    // Custom service options remain reachable alongside the fixed platform cards.
+    const services = one('#more-products .harbor-services')
+    for (const old of services.querySelectorAll('[data-custom-product]')) old.remove()
+    for (const custom of products.filter(p => p.path.startsWith('/product/custom-'))) {
+      const link = document.createElement('a')
+      link.dataset.customProduct = ''
+      link.dataset.page = custom.path.slice(1)
+      link.href = storefrontHref(link.dataset.page)
+      link.textContent = custom.name
+      services.append(link)
+    }
     one('.account-link').hidden = !product('gpt-plus')
     one('[data-account-price]').textContent = money(GPT_ACCOUNT_PRICE_CENTS)
     one('#muse').hidden = !product('muse')
-    one('[data-muse-note]').textContent = available('muse').length ? '自动交付' : '暂停售卖'
-    setStartingPrice(one('#muse .fine'), available('muse'))
+    one('[data-muse-note]').textContent = t(available('muse').length ? '自动交付' : '暂停售卖')
+    setStartingPrice(one('#muse .fine'), available('muse'), t)
   }
-  setStartingPrice(creditTile.querySelector('.rows')!, available('codex-credits'))
+  setStartingPrice(creditTile.querySelector('.rows')!, available('codex-credits'), t)
 
 }
 
 export function StorefrontDesign(props: Props) {
+  const { locale } = useStorefrontI18n()
   const host = useRef<HTMLDivElement>(null)
   const active = useRef<ReturnType<typeof startEffects> | null>(null)
   const [activitySlot] = useState(() => {
@@ -279,7 +316,8 @@ export function StorefrontDesign(props: Props) {
   })
   const subscriptions = props.hidden.includes('chatgpt') ? [] : props.offers.filter(p => p.product_id === 'chatgpt' && !p.delisted)
   const prices = Object.fromEntries(subscriptions.map(p => [p.id, money(p.price_cents)]))
-  const state = { ...props, prices }
+  const t = (key: string, values?: Record<string, string | number>) => translateStorefront(locale, key, values)
+  const state = { ...props, prices, locale, t }
   const latest = useRef({ props, state })
   useLayoutEffect(() => { latest.current = { props, state } })
   useLayoutEffect(() => {
@@ -293,6 +331,8 @@ export function StorefrontDesign(props: Props) {
     const template = document.createElement('template')
     template.innerHTML = markup
     setupHarborShop(template.content, latest.current.props.partner, latest.current.props.blog)
+    if (locale === 'en') translateTemplate(template.content, latest.current.state.t)
+    surface.lang = locale
     surface.append(template.content)
     root.replaceChildren(style, surface)
     surface.querySelector('#home .coast-trust')!.after(activitySlot)
@@ -300,7 +340,7 @@ export function StorefrontDesign(props: Props) {
     renderData(root, latest.current.props, latest.current.state)
     active.current = startEffects(root, () => latest.current.state)
     return () => { active.current?.dispose(); active.current = null; root.replaceChildren() }
-  }, [activitySlot, props.partner])
+  }, [activitySlot, props.partner, props.blog, locale])
   useLayoutEffect(() => {
     const { props: current, state: data } = latest.current
     renderData(host.current!.shadowRoot!, current, data)
@@ -311,7 +351,7 @@ export function StorefrontDesign(props: Props) {
     sales.hidden = props.salesCount === undefined
     if (props.salesCount !== undefined) sales.querySelector('[data-sales-total]')!.textContent = props.salesCount.toLocaleString('zh-CN')
   }, [props.salesCount])
-  useLayoutEffect(() => { active.current?.present() }, [props.detail])
+  useLayoutEffect(() => { active.current?.present() }, [props.detail, locale])
   return <><div ref={host} id="storefront-design" />
     {!props.detail && createPortal(props.homeActivity, activitySlot)}
   </>

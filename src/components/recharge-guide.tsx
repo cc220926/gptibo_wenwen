@@ -134,6 +134,6 @@ export function RechargeGuide({ offers }: { offers: CatalogPlan[] }) {
         {(step === 0 || step === 1) && <p className="rg-reference">请保留当前页面，在同一浏览器另开标签页访问：<code>{step === 0 ? 'https://chatgpt.com' : 'https://chatgpt.com/api/auth/session'}</code></p>}
       </div>
     </div>
-    <p className="rg-scope">适用于 Plus、Pro 5×、Pro 10×、Pro 25× 自助充值。付款后提交完整 Session，开通进度以订单为准。</p>
+    <p className="rg-scope">适用于 Plus、Pro 10X、Pro 20X、Pro 50X 自助充值。付款后提交完整 Session，开通进度以订单为准。</p>
   </section>
 }

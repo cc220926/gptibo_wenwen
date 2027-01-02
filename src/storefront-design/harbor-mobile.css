@@ -107,3 +107,9 @@
   .harbor-tools a { padding-left:9px; }
   .codex-item::after { width:39%; top:63%; }
 }
+
+@media (max-width: 760px) {
+  .surface:lang(en) .harbor-flow ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .surface:lang(en) .harbor-flow li { white-space: normal; }
+  .surface:lang(en) .harbor-flow li + li::before { display: none; }
+}

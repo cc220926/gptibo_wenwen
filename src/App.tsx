@@ -74,16 +74,22 @@ const creditSteps = [
   ['03', '提交 Session 直充', '在原订单提交要充值账号的 Session，核对邮箱后等待到账。'],
 ]
 
-function ReadingGuide({ path, offers = [], blog }: { path: string; offers?: readonly PublicOffer[]; blog?: string }) {
+function ReadingGuide({ path, offers = [], blog, partner, helpHref }: { path: string; offers?: readonly PublicOffer[]; blog?: string; partner?: boolean; helpHref?: string }) {
+  const { t, locale } = useStorefrontI18n()
   const guide = purchaseGuides.get(path)
   if (!guide) return null
   const credits = path === '/product/codex-credits'
-  const costs = credits ? creditCostText(offers) : ''
-  const links = [...guide.links, ...relatedReading(path, blog)]
-  return <section className="purchase-reading"><h2>{guide.title}</h2><p>{guide.text}</p>
-    <h2>{guide.detailTitle}</h2><p>{guide.detail}</p>{costs && <p>{costs}</p>}
-    <p>{sessionNotice}{retentionNotice} <a href="/privacy">隐私政策</a></p>
-    <p>{links.map(([href, label], i) => <span key={href}>{i > 0 && ' · '}<a href={href}>{label}</a></span>)}</p>
+  const costs = credits ? creditCostText(offers, locale) : ''
+  const links = partner ? guide.links.flatMap(([path, label]) => {
+    if (!helpHref || !path.startsWith('/help/')) return []
+    const url = new URL(helpHref, location.href)
+    url.pathname += path.slice('/help/'.length)
+    return [[url.pathname + url.search, label]]
+  }) : [...guide.links, ...relatedReading(path, blog)]
+  return <section className="purchase-reading"><h2>{t(guide.title)}</h2><p>{t(guide.text)}</p>
+    <h2>{t(guide.detailTitle)}</h2><p>{t(guide.detail)}</p>{costs && <p>{costs}</p>}
+    <p>{t(sessionNotice + retentionNotice)} <a href="/privacy">{t('隐私政策')}</a></p>
+    {links.length > 0 && <p>{links.map(([href, label], i) => <span key={href}>{i > 0 && ' · '}<a href={href}>{t(label)}</a></span>)}</p>}
   </section>
 }
 
@@ -235,10 +241,10 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
     return () => { controller.abort(); stop(); setSalesCount(undefined) }
   }, [showChatgptSales])
   const browsingProducts = page === 'store' || page.startsWith('product/')
-  const harborShop = store.catalogReady && locale === 'zh-CN'
+  const harborShop = store.catalogReady
   const greenShop = harborShop && browsingProducts
   const infoId = platformBrand && greenShop && page === 'store' ? infoFromHash(planFragment) : undefined
-  const design = store.catalogReady && locale === 'zh-CN' && !infoId && (page === 'store' || (page === 'product/chatgpt' && showPurchase))
+  const design = harborShop && !infoId && (page === 'store' || (page === 'product/chatgpt' && showPurchase))
   const harborHome = greenShop && page === 'store' && !infoId
   const mainShopHome = platformBrand && harborHome
   const hasMoreServices = platformBrand || UPCOMING_PRODUCTS.some(p => !store.hiddenProductIds.includes(p.id)) ||
@@ -483,7 +489,7 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
         helpHref={helpHref} blogHref={blogHref} orders={orders.length} dark={dark}
         hasPlans={!store.hiddenProductIds.includes('chatgpt') && store.catalog.some(p => p.product_id === 'chatgpt' && !p.delisted)}
         onSupport={openSupport} onHelp={() => setHelpOpen(true)} onSearch={() => setCatalogOpen(true)}
-        onOrders={() => navigate('orders')} onTheme={toggleAppearance} onEnglish={() => setLocale('en')}
+        onOrders={() => navigate('orders')} onTheme={toggleAppearance} onLanguage={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}
       /> : <>
       <nav aria-label={t('主导航')}><button aria-current={page === 'store' ? 'page' : browsingProducts ? 'location' : undefined} className={browsingProducts ? 'nav-link selected' : 'nav-link'} onClick={() => navigate('store')}>{t('全部商品')}</button><button aria-current={page === 'orders' ? 'page' : undefined} className={page === 'orders' ? 'nav-link selected' : 'nav-link'} onClick={() => navigate('orders')}>{t('我的订单')}{orders.length > 0 && <span className="nav-count">{orders.length}</span>}</button>{helpHref
         ? <a className="nav-link help-nav" href={helpHref}>{t('帮助中心')}</a>
@@ -508,8 +514,8 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
         <div className="store-intro-support"><Button variant="ghost" onClick={() => navigate('orders')}><Clock3 size={15} />{t('继续我的订单')}<ArrowRight size={14} /></Button></div>
         </section>
         <div className="page-width order-activity-slot">{homeActivity}</div>
-        {/* The Chinese homepage switches to StorefrontDesign once the catalog is ready. */}
-        {(locale === 'en' || store.catalogReady || store.error) && <>
+        {/* The interactive home replaces this fallback when the catalog is ready. */}
+        {(store.catalogReady || store.error) && <>
           <HomeGuidance offers={store.catalog} helpHref={helpHref} onOrders={() => navigate('orders')} onSupport={openSupport} />
           <ProductCatalog onlyCatalogOffers={partnerShop} checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={help} onOrders={() => navigate('orders')} onNavigate={navigate} onAccountContact={openAccountSupport} onGeminiContact={platformBrand ? openGeminiSupport : undefined} onClaudeContact={platformBrand ? openClaudeSupport : undefined} />
         </>}
@@ -527,17 +533,17 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
             <Button variant="ghost" onClick={() => navigate('store')}>{t('返回商店')}</Button>
           </section>
         ) : isDetail && productHidden ? <section className="empty-orders page-width"><h1>{t('该商品已下架')}</h1><p>{t('商店暂不销售此商品，已有订单可在「我的订单」中继续处理。')}</p><Button onClick={() => navigate('store')}>{t('返回商店')}</Button></section> : isDetail ? <>
-        <section className={greenShop ? 'detail-crumb-wrap' : 'detail-intro page-width reveal-in'}><nav className={greenShop ? 'detail-crumb' : 'product-breadcrumb'} aria-label="当前位置"><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('store') }}>{greenShop ? '首页' : '全部商品'}</a><ChevronRight size={13} /><span aria-current="page">{product.name}</span></nav>{product.id === 'chatgpt' && <h1 className="sr-only">{product.name}</h1>}{showChatgptSales && salesCount !== undefined && <p className="chatgpt-sales-count">{locale === 'en' ? 'Total orders' : '累计成交'} <strong>{salesCount.toLocaleString(locale)}</strong>{locale === 'en' ? '' : ' 单'}</p>}</section>
+        <section className={greenShop ? 'detail-crumb-wrap' : 'detail-intro page-width reveal-in'}><nav className={greenShop ? 'detail-crumb' : 'product-breadcrumb'} aria-label={t('当前位置')}><a href={storefrontHref('store')} onClick={event => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate('store') }}>{t(greenShop ? '首页' : '全部商品')}</a><ChevronRight size={13} /><span aria-current="page">{t(product.name)}</span></nav>{product.id === 'chatgpt' && <h1 className="sr-only">{t(product.name)}</h1>}{showChatgptSales && salesCount !== undefined && <p className="chatgpt-sales-count">{locale === 'en' ? 'Total orders' : '累计成交'} <strong>{salesCount.toLocaleString(locale)}</strong>{locale === 'en' ? '' : ' 单'}</p>}</section>
         {product.id === 'chatgpt' && showChatGPTActivity && <CustomerHistory key={partnerSlug} partner={partnerSlug} />}
         <PurchaseWorkspace green={greenShop} marketingMetric={product.id === 'chatgpt' ? marketingMetric : null} presenceOthers={product.id === 'chatgpt' ? presenceOthers : null} product={product} plans={scopedPlans} plan={plan} selected={plan.id} store={store} setSelected={selectPlan} beginPurchase={beginPurchase} help={help} onGuide={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'auto' })} />
         {greenShop && isCredits ? <section className="shop-product">
           <section className="detail-process" id="how-it-works" aria-labelledby="credits-process-title">
-            <h2 id="credits-process-title">点数直充流程</h2>
-            <ol>{creditSteps.map(([n, title, text]) => <li key={n}><h3>{title}</h3><p>{text}</p></li>)}</ol>
+            <h2 id="credits-process-title">{t('点数直充流程')}</h2>
+            <ol>{creditSteps.map(([n, title, text]) => <li key={n}><h3>{t(title)}</h3><p>{t(text)}</p></li>)}</ol>
           </section>
-        </section> : isCredits ? <section className="delivery-guide page-width" id="how-it-works" aria-label="点数直充流程">{creditSteps.map(([n, title, text]) => <article key={n}><small>{n} / 点数直充</small><h3>{title}</h3><p>{text}</p></article>)}</section> : isXGift ? <section className="delivery-guide page-width" id="how-it-works" aria-label="充值流程">{[['01', '填写用户名', '输入 @ 用户名，验证账号。'], ['02', '确认账号并付款', '确认账号，通过支付宝付款。'], ['03', '等待到账', '自动处理，进度随时可查。']].map(([n, title, text]) => <article key={n}><small>{n} / 账号充值</small><h3>{title}</h3><p>{text}</p></article>)}</section> : isEmailProduct ? <section className="delivery-guide page-width" id="how-it-works" aria-label="邮件交付流程">{[['01', isGmail ? '选择账号并付款' : '选择会员并付款', '填写能够正常接收邮件的邮箱，核对购买说明后完成支付。'], ['02', isGmail ? '付款后自动发货' : '等待工作人员发货', product.method + '，发货状态会同步到原订单。'], ['03', isGmail ? '查收资料，登录账号' : '查看邮件，完成领取', isGmail ? '在购买当天按邮件说明首次登录，遇到问题及时通过原订单联系支持。' : '按邮件中的说明领取或兑换，遇到问题可通过原订单联系支持。']].map(([n, title, text]) => <article key={n}><small>{n} / 邮件交付</small><h3>{title}</h3><p>{text}</p></article>)}</section> : <RechargeGuide offers={store.catalog} />}
-        {platformBrand && isCredits && locale === 'zh-CN' && <div className="page-width"><ReadingGuide path="/product/codex-credits" offers={store.checkoutEnabled ? store.catalog : []} blog={blogHref} /></div>}
-        <section data-scroll-reveal className="faq-section page-width" id="help"><div className="faq-heading"><span className="section-kicker">你可能想知道</span><h2>{greenShop ? '常见问题' : <>一些问题，<br />提前说清楚。</>}</h2><button className="text-button" onClick={openSupport}>还有疑问？联系支持 <ArrowRight size={15} /></button></div><Accordion className="faq-list">{(isCredits ? [['如何领取点数？', '本站采用账号直充，不发放兑换码。付款后在原订单提交要充值账号的完整 ChatGPT Session JSON，核对目标邮箱后充值到账。这是一次性点数包，不是月度订阅。'], ['需要提供账号密码吗？', '不需要账号密码，只需在原订单提交 Session。请勿把 Session 发给客服或其他人。'], ['付款后一直没到账怎么办？', '先确认已在原订单提交 Session，再刷新订单查看充值结果。等待或超时不要重复付款；仍未到账可通过原订单联系支持。']] : isXGift ? [['需要提供密码吗？', '只需接收账号的 X 用户名，不需要密码或 Cookie。'], ['我的账号可以用吗？', '下单前会验证账号，以检测结果为准。'], ['付款后怎么查看结果？', '在原订单查看进度，处理完成后前往 X 核对到账；有疑问可联系支持。']] : isEmailProduct ? [['如何发货？', isGmail ? '付款确认后，账号资料与使用说明自动发送到下单邮箱，可在原订单查看发货进度。' : '付款后由工作人员处理，发货内容与领取说明发送到下单邮箱。发货进度可在原订单查看。'], ['需要提交账号密码吗？', isGmail ? '不需要提供账号密码或 Session。收到邮件后按资料登录，勿将账号或验证密钥转发给他人。' : '下单不需要提供账号密码或 Session。收到邮件后，按领取链接或兑换说明操作。'], ['没有收到邮件怎么办？', '请先确认订单是否已发货，再检查收件箱和垃圾邮件；仍未找到可通过原订单联系支持。']] : subscriptionFaq).map(([q, a], i) => <AccordionItem key={q} value={`faq-${i}`}><AccordionTrigger>{q}</AccordionTrigger><AccordionContent>{a}</AccordionContent></AccordionItem>)}</Accordion></section>
+        </section> : isCredits ? <section className="delivery-guide page-width" id="how-it-works" aria-label="点数直充流程">{creditSteps.map(([n, title, text]) => <article key={n}><small>{n} / 点数直充</small><h3>{t(title)}</h3><p>{t(text)}</p></article>)}</section> : isXGift ? <section className="delivery-guide page-width" id="how-it-works" aria-label="充值流程">{[['01', '填写用户名', '输入 @ 用户名，验证账号。'], ['02', '确认账号并付款', '确认账号，通过支付宝付款。'], ['03', '等待到账', '自动处理，进度随时可查。']].map(([n, title, text]) => <article key={n}><small>{n} / 账号充值</small><h3>{t(title)}</h3><p>{t(text)}</p></article>)}</section> : isEmailProduct ? <section className="delivery-guide page-width" id="how-it-works" aria-label="邮件交付流程">{[['01', isGmail ? '选择账号并付款' : '选择会员并付款', '填写能够正常接收邮件的邮箱，核对购买说明后完成支付。'], ['02', isGmail ? '付款后自动发货' : '等待工作人员发货', product.method + '，发货状态会同步到原订单。'], ['03', isGmail ? '查收资料，登录账号' : '查看邮件，完成领取', isGmail ? '在购买当天按邮件说明首次登录，遇到问题及时通过原订单联系支持。' : '按邮件中的说明领取或兑换，遇到问题可通过原订单联系支持。']].map(([n, title, text]) => <article key={n}><small>{n} / 邮件交付</small><h3>{t(title)}</h3><p>{t(text)}</p></article>)}</section> : <RechargeGuide offers={store.catalog} />}
+        {isCredits && <div className="page-width"><ReadingGuide path="/product/codex-credits" partner={partnerShop} helpHref={helpHref} offers={store.checkoutEnabled ? store.catalog : []} blog={blogHref} /></div>}
+        <section data-scroll-reveal className="faq-section page-width" id="help"><div className="faq-heading"><span className="section-kicker">{t('你可能想知道')}</span><h2>{greenShop ? t('常见问题') : <>一些问题，<br />提前说清楚。</>}</h2><button className="text-button" onClick={openSupport}>{t('还有疑问？联系支持')} <ArrowRight size={15} /></button></div><Accordion className="faq-list">{(isCredits ? [['如何领取点数？', '本站采用账号直充，不发放兑换码。付款后在原订单提交要充值账号的完整 ChatGPT Session JSON，核对目标邮箱后充值到账。这是一次性点数包，不是月度订阅。'], ['需要提供账号密码吗？', '不需要账号密码，只需在原订单提交 Session。请勿把 Session 发给客服或其他人。'], ['付款后一直没到账怎么办？', '先确认已在原订单提交 Session，再刷新订单查看充值结果。等待或超时不要重复付款；仍未到账可通过原订单联系支持。']] : isXGift ? [['需要提供密码吗？', '只需接收账号的 X 用户名，不需要密码或 Cookie。'], ['我的账号可以用吗？', '下单前会验证账号，以检测结果为准。'], ['付款后怎么查看结果？', '在原订单查看进度，处理完成后前往 X 核对到账；有疑问可联系支持。']] : isEmailProduct ? [['如何发货？', isGmail ? '付款确认后，账号资料与使用说明自动发送到下单邮箱，可在原订单查看发货进度。' : '付款后由工作人员处理，发货内容与领取说明发送到下单邮箱。发货进度可在原订单查看。'], ['需要提交账号密码吗？', isGmail ? '不需要提供账号密码或 Session。收到邮件后按资料登录，勿将账号或验证密钥转发给他人。' : '下单不需要提供账号密码或 Session。收到邮件后，按领取链接或兑换说明操作。'], ['没有收到邮件怎么办？', '请先确认订单是否已发货，再检查收件箱和垃圾邮件；仍未找到可通过原订单联系支持。']] : subscriptionFaq).map(([q, a], i) => <AccordionItem key={q} value={`faq-${i}`}><AccordionTrigger>{t(q)}</AccordionTrigger><AccordionContent>{t(a)}</AccordionContent></AccordionItem>)}</Accordion></section>
       </> : page === 'orders' ? <OrdersWorkspace
         orders={orders} filtered={filtered} ready={store.ready} testingEnabled={store.testingEnabled} recoveryEmail={store.recoveryEmail}
         query={query} filter={filter} onQuery={setQuery} onFilter={setFilter}
@@ -546,9 +552,9 @@ function Storefront({ page, setPage, store }: { page: string; setPage: (page: st
         onOpen={id => { setConversionAttempt(undefined); setEmailOpen(false); setActiveId(id); setCheckoutOpen(true) }}
       /> : <section className="empty-orders page-width"><h1>未找到这个商品</h1><p>返回商品列表，查看当前可用的服务。</p><Button onClick={() => navigate('store')}>查看全部商品</Button></section>}
     </main>
-    {showPurchase && <div className={summaryInView ? 'mobile-purchase-bar is-covered' : 'mobile-purchase-bar'} inert={summaryInView || undefined}><div><strong>¥{Math.floor(plan.price)}<small>.{plan.price.toFixed(2).split('.')[1]}</small></strong><span>{product.name} {plan.name} · {plan.renewalOnly ? '仅续费' : isCredits ? '一次性点数' : isEmailProduct ? '一次购买' : isXGift ? '一次购买' : '按月订阅'}</span>{product.id === 'chatgpt' && barMetric?.enabled && barPresence}</div><Button disabled={store.busy || !store.ready || !plan.enabled || !store.checkoutEnabled} onClick={beginPurchase}>{!store.ready ? '读取中' : !plan.enabled ? '暂停售卖' : !store.checkoutEnabled ? '暂未开放' : plan.renewalOnly ? '立即续费' : '立即购买'} <ArrowRight size={15} /></Button>{product.id === 'chatgpt' && !barMetric?.enabled && barPresence}</div>}
+    {showPurchase && <div className={summaryInView ? 'mobile-purchase-bar is-covered' : 'mobile-purchase-bar'} inert={summaryInView || undefined}><div><strong>¥{Math.floor(plan.price)}<small>.{plan.price.toFixed(2).split('.')[1]}</small></strong><span>{t(product.name)} {t(plan.name)} · {t(plan.renewalOnly ? '仅续费' : isCredits ? '一次性点数' : isEmailProduct ? '一次购买' : isXGift ? '一次购买' : '按月订阅')}</span>{product.id === 'chatgpt' && barMetric?.enabled && barPresence}</div><Button disabled={store.busy || !store.ready || !plan.enabled || !store.checkoutEnabled} onClick={beginPurchase}>{t(!store.ready ? '读取中' : !plan.enabled ? '暂停售卖' : !store.checkoutEnabled ? '暂未开放' : plan.renewalOnly ? '立即续费' : '立即购买')} <ArrowRight size={15} /></Button>{product.id === 'chatgpt' && !barMetric?.enabled && barPresence}</div>}
     </>}
-    {!design && <footer className="site-footer page-width"><div className="footer-top"><div className="brand footer-brand"><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {brandName} · {t('独立服务商')}</span><div>{helpHref && <a href={helpHref}>{t('购买指南')}</a>}{platformBrand && helpHref && <a href="/pricing">{t('价格表')}</a>}{blogHref && <a href={blogHref}>{t('教程笔记')}</a>}<a href="/privacy">隐私政策</a><button onClick={() => setNoticeOpen(true)}>{t('服务须知')}</button><button onClick={openSupport}>{t('联系支持')}</button><button className="footer-language" lang={locale === 'en' ? 'zh-CN' : 'en'} aria-label={locale === 'en' ? '切换为简体中文' : 'Switch to English'} onClick={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}>{locale === 'en' ? '简体中文' : 'English'}</button></div></div></footer>}
+    {!design && <footer className="site-footer page-width"><div className="footer-top"><div className="brand footer-brand"><ShopBrand name={platformBrand && !customName ? undefined : brandName} logo={brandLogo} platform={platformBrand} pending={!store.catalogReady && !store.error} /></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {brandName} · {t('独立服务商')}</span><div>{helpHref && <a href={helpHref}>{t('购买指南')}</a>}{platformBrand && helpHref && <a href="/pricing">{t('价格表')}</a>}{blogHref && <a href={blogHref}>{t('教程笔记')}</a>}<a href="/privacy">{t('隐私政策')}</a><button onClick={() => setNoticeOpen(true)}>{t('服务须知')}</button><button onClick={openSupport}>{t('联系支持')}</button><button className="footer-language" lang={locale === 'en' ? 'zh-CN' : 'en'} aria-label={locale === 'en' ? '切换为简体中文' : 'Switch to English'} onClick={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}>{locale === 'en' ? '简体中文' : 'English'}</button></div></div></footer>}
     <Dialog open={catalogOpen} onOpenChange={setCatalogOpen}><DialogContent className="design-catalog-dialog storefront-catalog-sheet" initialFocus={() => document.querySelector<HTMLInputElement>('.design-catalog-dialog .store-search input')}>
         <DialogHeader><DialogTitle>{t('搜索商品')}</DialogTitle><DialogDescription>{t('输入商品名称或按品类筛选。')}</DialogDescription></DialogHeader>
         <ProductCatalog showAppleId={platformBrand} polishedLayout searchView onlyCatalogOffers={partnerShop} checkoutEnabled={store.checkoutEnabled} catalogReady={store.catalogReady} error={store.error} hiddenProductIds={store.hiddenProductIds} productOrder={store.productOrder} offers={store.catalog} onHelp={() => { setCatalogOpen(false); setHelpOpen(true) }} onOrders={() => { setCatalogOpen(false); navigate('orders') }} onNavigate={next => { setCatalogOpen(false); navigate(next) }} onAccountContact={() => { setCatalogOpen(false); openAccountSupport() }} onGeminiContact={platformBrand ? () => { setCatalogOpen(false); openGeminiSupport() } : undefined} onClaudeContact={platformBrand ? () => { setCatalogOpen(false); openClaudeSupport() } : undefined} />

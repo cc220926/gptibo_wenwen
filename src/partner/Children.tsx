@@ -1,3 +1,4 @@
+import { catalogPlanName } from '../../shared/subscription-catalog'
 import { PendingCodexPack } from '@/admin/PendingCodexPack'
 import { useState } from 'react'
 import { ArrowRight, Check, ChevronRight, Mail, Plus, ReceiptText, RefreshCw, ShieldCheck, Store, Users } from 'lucide-react'
@@ -38,7 +39,7 @@ function ChildPrice({ plan, id, onSaved }: { plan: ChildOffer; id: string; onSav
     catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
   }
   return <form className="child-price" onSubmit={e => { e.preventDefault(); void save() }}>
-    <div className="child-price-heading"><h3>{plan.name}</h3><Badge variant="secondary">{plan.platform_enabled ? '平台可供货' : '平台暂停供货'}</Badge></div>
+    <div className="child-price-heading"><h3>{catalogPlanName(plan.product_id, plan.id, plan.name)}</h3><Badge variant="secondary">{plan.platform_enabled ? '平台可供货' : '平台暂停供货'}</Badge></div>
     <div className="child-price-body">
       <Field data-invalid={!valid}><FieldLabel htmlFor={'child-cost-' + plan.id}>二级供货价（元）</FieldLabel><Input id={'child-cost-' + plan.id} value={cost} onChange={e => setCost(e.target.value)} inputMode="decimal" maxLength={9} disabled={busy} required aria-invalid={!valid} aria-describedby={'child-cost-rule-' + plan.id} /><FieldDescription id={'child-cost-rule-' + plan.id}>可设范围 {money(plan.minimum_cost_cents)} – {money(plan.price_cents)}</FieldDescription></Field>
       <dl className="child-price-equation"><div><dt>你的每单差价</dt><dd>{valid ? money(amount - plan.minimum_cost_cents) : '—'}</dd></div><div><dt>二级每单差价</dt><dd>{valid ? money(plan.price_cents - amount) : '—'}</dd></div></dl>

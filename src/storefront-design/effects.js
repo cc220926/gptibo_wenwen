@@ -2,6 +2,7 @@ import { observePurchaseButton } from './purchase-visibility'
 
 export function startEffects(root, get) {
 
+  const t = (key, values) => get().t(key, values)
   const $ = selector => root.querySelector(selector)
   const $$ = selector => [...root.querySelectorAll(selector)]
   const listeners = new AbortController()
@@ -32,12 +33,13 @@ export function startEffects(root, get) {
     const price = get().prices[id] ?? '—'
     const input = $(`input[name=plan][value="${id}"]`)
     if (input) input.checked = true
-    $('[data-plan-crumb]').textContent = 'ChatGPT ' + plan.name + ' 充值'
-    $('#gCap').textContent = plan.lead
+    $('[data-plan-crumb]').textContent = t('ChatGPT {plan} 充值', { plan: plan.name })
+    $('#gCap').textContent = t(plan.lead)
     $('#detail .detail-offer').dataset.tier = id
     $('#detail .total-price').textContent = price
+    $('#gName').textContent = plan.name
     $('#bagName').textContent = 'ChatGPT ' + plan.name
-    $('#bagPrice').innerHTML = price + '<small> /月</small>'
+    $('#bagPrice').innerHTML = price + '<small> ' + t('/月') + '</small>'
   }
   on($('#opts'), 'change', event => {
     get().select(event.target.value)
@@ -105,7 +107,7 @@ export function startEffects(root, get) {
   const motion = $('.motion-switch')
   const setPaused = paused => {
     home.toggleAttribute('data-still', paused)
-    motion.title = paused ? '播放首页动效' : '暂停首页动效'
+    motion.title = t(paused ? '播放首页动效' : '暂停首页动效')
     motion.setAttribute('aria-label', motion.title)
   }
   try { setPaused(sessionStorage.getItem('harbor-paused') === 'true') } catch { /* Storage may be disabled. */ }
@@ -270,8 +272,8 @@ export function startEffects(root, get) {
   for (const el of $$('[data-status]')) {
     el.classList.toggle('on', online)
     const label = el.querySelector('[data-status-text]')
-    if (get().partner) label.textContent = online ? '客服在线，一般 10 分钟内回复' : '客服已下线，明早 9:00 起回复；可以先自助下单'
-    else label.textContent = online ? '客服在线 · 9:00–23:00' : '客服时间 · 9:00–23:00'
+    if (get().partner) label.textContent = t(online ? '客服在线，一般 10 分钟内回复' : '客服已下线，明早 9:00 起回复；可以先自助下单')
+    else label.textContent = t(online ? '客服在线 · 9:00–23:00' : '客服时间 · 9:00–23:00')
   }
   present()
   return {
