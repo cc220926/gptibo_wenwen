@@ -20,17 +20,50 @@
   <div class="detail-offer">
     <div id="choose" class="plan-title"><h2>选择套餐</h2><a href="/help/plus-vs-pro">套餐怎么选 ›</a></div>
     <aside class="coast-summary">
-    <h2>订单摘要</h2>
-    <div class="coast-choice">ChatGPT <span id="gName"></span></div>
-    <p>订阅时长 <b>1 个月</b></p>
-    <div class="summary-total">
-      <span>应付金额</span>
-      <strong class="total-price"></strong>
-    </div>
-    <div class="lnav">
-      <button class="detail-primary" type="button" data-buy>购买</button>
-    </div>
-    <button class="coast-service" type="button" data-action="invoice" aria-haspopup="dialog">加客服微信开票 ›</button>
+      <h2>订单摘要</h2>
+      <div class="summary-product">
+        <span class="summary-vessel" aria-hidden="true" data-platform-only></span>
+        <div>
+          <div class="coast-choice">ChatGPT <span id="gName"></span></div>
+          <p>订阅时长 <b>1 个月</b></p>
+        </div>
+      </div>
+      <div class="summary-questions" data-platform-only>
+        <details>
+          <summary><span>
+            <strong>已有会员，能续费或升级吗？</strong>
+            <small data-membership="plus">Plus 有效期内，时长不能直接叠加。</small>
+            <small data-membership="pro">从 Plus 升 Pro，先核对原订阅和生效时间。</small>
+          </span></summary>
+          <div class="summary-answer" data-membership="plus">
+            <p>打开 ChatGPT「我的套餐」查看到期日。通过 Apple 或 Google Play 订阅的，也请回原商店确认是否仍会自动续订。已有有效订阅时，请按所选套餐的续费条件办理；不确定能否续费，可先联系客服确认。</p>
+            <a href="/help/renewal-before-expiry">查看续费说明 ›</a>
+          </div>
+          <div class="summary-answer" data-membership="pro">
+            <p>先在 ChatGPT「我的套餐」查看当前档位。通过 Apple 或 Google Play 订阅的，请回原商店确认续订状态。能否升级、何时生效、剩余天数能否抵扣，以原计费平台和所选套餐的确认为准。</p>
+            <a href="/help/plus-to-pro">查看升级说明 ›</a>
+          </div>
+        </details>
+        <details>
+          <summary><span>
+            <strong>付了款，没充上怎么办？</strong>
+            <small>未交付或交付失败，可在原订单申请全额退款。</small>
+          </span></summary>
+          <div class="summary-answer">
+            <p><b>订单显示「正在充值」</b><br>在原订单查看进度，无需再次付款。</p>
+            <p><b>订单显示失败</b><br>先看失败原因，再按原订单提示重试或申请售后。可申请金额和处理进度以订单页为准。</p>
+            <a href="/help/after-sales">查看售后说明 ›</a>
+          </div>
+        </details>
+      </div>
+      <div class="summary-total">
+        <span>应付金额</span>
+        <strong class="total-price"></strong>
+      </div>
+      <div class="lnav">
+        <button class="detail-primary" type="button" data-buy>购买</button>
+      </div>
+      <button class="coast-service" type="button" data-action="invoice" aria-haspopup="dialog">加客服微信开票 ›</button>
     </aside>
   </div>
 </div>
