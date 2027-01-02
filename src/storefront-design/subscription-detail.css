@@ -136,9 +136,9 @@
   mix-blend-mode: var(--coast-blend);
   filter: var(--coast-image,none);
 }
-#detail .opt:has([value="pro-5x"]) { --boat: 100% 0; }
-#detail .opt:has([value="pro-20x"]) { --boat: 0 50%; }
-#detail .opt:has([value="pro-25x"]) { --boat: 100% 50%; }
+#detail .opt:has([value="pro-5x"]), #detail [data-tier="pro-5x"] .summary-vessel { --boat: 100% 0; }
+#detail .opt:has([value="pro-20x"]), #detail [data-tier="pro-20x"] .summary-vessel { --boat: 0 50%; }
+#detail .opt:has([value="pro-25x"]), #detail [data-tier="pro-25x"] .summary-vessel { --boat: 100% 50%; }
 #detail #opts .opt input { grid-area: 1/4/3/5; position: static; width: 18px; height: 18px; opacity: 1; margin: 0; }
 #detail #opts .opt b { grid-area: 1/2; align-self: end; font-size: 18px; }
 #detail #opts .opt .d { display: block; grid-area: 2/2; align-self: start; font-size: 13px; color: var(--ink-2); }
@@ -150,6 +150,33 @@
 #detail .coast-choice { margin: 26px 0 12px; font-weight: 650; font-size: 19px; }
 #detail .coast-summary p { display: flex; justify-content: space-between; font-size: 14px; color: var(--ink-2); }
 #detail .summary-total { padding-top: 18px; border-top: 1px dashed var(--hair); }
+#detail .summary-product:has(.summary-vessel) { display: flex; align-items: center; gap: 13px; margin: 16px 0 18px; }
+#detail .summary-vessel {
+  flex: none; width: 53px; aspect-ratio: 1;
+  background: var(--coast-fleet) var(--boat,0 0) / 200% 300% no-repeat;
+  mix-blend-mode: var(--coast-blend); filter: var(--coast-image,none);
+}
+#detail .summary-product:has(.summary-vessel) .coast-choice { margin: 0; }
+#detail .summary-product:has(.summary-vessel) p { justify-content: start; gap: 8px; margin: 3px 0; }
+#detail .summary-questions { border-block: 1px solid var(--hair); }
+#detail .summary-questions details + details { border-top: 1px solid var(--hair); }
+#detail .summary-questions summary {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 11px;
+  padding: 13px 0; min-height: 44px; font-size: 14px; cursor: pointer; list-style: none;
+}
+#detail .summary-questions summary::-webkit-details-marker { display: none; }
+#detail .summary-questions summary::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin-right: 3px;
+  border: solid var(--shop-title); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg);
+}
+#detail .summary-questions [open] > summary::after { transform: translateY(2px) rotate(225deg); }
+#detail .summary-questions small { display: block; margin-top: 3px; color: var(--ink-2); font-size: 12px; line-height: 1.6; }
+#detail .summary-answer { padding-bottom: 14px; font-size: 13px; line-height: 1.7; }
+#detail .summary-answer p { display: block; margin: 0 0 6px; font-size: inherit; }
+#detail .summary-answer a { color: var(--shop-title); text-decoration: underline; text-underline-offset: 3px; }
+#detail .detail-offer:not([data-tier^="pro-"]) [data-membership="pro"],
+#detail .detail-offer[data-tier^="pro-"] [data-membership="plus"] { display: none; }
+#detail .summary-questions + .summary-total { border-top: 0; padding-top: 0; }
 #detail .total-price { font-family: var(--coast-number); }
 #detail .coast-summary .lnav { padding: 0; }
 #detail .coast-service { display: block; margin: 12px auto 0; color: var(--blue); background: none; border: 0; font-size: 14px; padding: 10px; cursor: pointer; }

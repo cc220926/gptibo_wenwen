@@ -298,6 +298,45 @@ check('Public Pro aliases preserve original plan IDs and prices with a legacy ca
   assert.match(await page.locator('#steps .purchase-reading').textContent(), /Pro 20X 对应官方 Pro 200/)
 })
 
+check('Order summary follows the selected membership and keeps refund help available on mobile', {
+  partner: false, route: '/product/chatgpt#plan-pro-20x',
+}, async page => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  const receipt = page.locator('#detail .coast-summary')
+  const membership = receipt.locator('details').first()
+  const refund = receipt.locator('details').last()
+  await membership.locator('summary').click()
+  for (const id of ['pro-20x', 'plus', 'pro-5x', 'pro-25x', 'plus']) {
+    const radio = page.locator('#opts input[value="' + id + '"]')
+    if (id === 'pro-20x') assert.ok(await radio.isChecked())
+    else await radio.check()
+    const plus = id === 'plus'
+    assert.match(await membership.locator('summary small:visible').innerText(), plus ? /不能直接叠加/ : /核对原订阅和生效时间/)
+    const guide = membership.locator('a:visible')
+    assert.equal(await guide.getAttribute('href'), plus ? '/help/renewal-before-expiry' : '/help/plus-to-pro')
+    assert.match(await membership.locator('p:visible').innerText(), plus ? /查看到期日/ : /剩余天数能否抵扣/)
+    assert.match(await refund.locator('summary').innerText(), /未交付或交付失败，可在原订单申请全额退款/)
+  }
+  await refund.locator('summary').focus()
+  await page.keyboard.press('Enter')
+  assert.match(await refund.innerText(), /无需再次付款/)
+  assert.equal(await refund.locator('a:visible').getAttribute('href'), '/help/after-sales')
+  assert.ok(await receipt.evaluate(el => el.scrollWidth <= el.clientWidth))
+})
+
+check('English subscription summary localizes renewal, upgrade and refund details', {
+  partner: false, locale: 'en', route: '/product/chatgpt#plan-plus',
+}, async page => {
+  const help = page.locator('#detail .summary-questions')
+  await help.waitFor()
+  for (const summary of await help.locator('summary').all()) await summary.click()
+  await help.getByRole('link', { name: /renewal guide/i }).waitFor()
+  await page.locator('#opts input[value="pro-5x"]').check()
+  await help.getByRole('link', { name: /upgrade guide/i }).waitFor()
+  await help.getByRole('link', { name: /after-sales guide/i }).waitFor()
+  assert.doesNotMatch(await help.innerText(), /[\p{Script=Han}]/u)
+})
+
 check('Credit cost explanation follows the current quote after a refresh', {
   partner: false, plans: credits, route: '/product/codex-credits',
 }, async (page, catalog, refresh) => {
@@ -1342,6 +1381,7 @@ check('Removing the selected plan shows its last shop quote and requires an expl
 check('A new plan fragment updates the selection on the same English detail page',
   { locale: 'en', route: '/product/chatgpt#plan-plus' }, async page => {
     await page.locator('#opts input[value=plus]:checked').waitFor()
+    assert.equal(await page.locator('#detail .summary-questions').count(), 0)
     await page.evaluate(() => { location.hash = 'plan-pro-5x' })
     await page.locator('#opts input[value=pro-5x]:checked').waitFor()
     assert.ok((await page.locator('#detail .summary-total .total-price').innerText()).includes('623'))
